@@ -5,6 +5,8 @@ Clients prepay an agent in a confidential stablecoin. The agent meters every cal
 
 Built for the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon) (Zama track: Confidential Onchain Finance) on **BNB Agent Studio** + **Zama Protocol** + **ERC-7984 cUSDC**, live on BSC testnet.
 
+Repository: https://github.com/ikhwanhsn/veiltab
+
 ![VeilTab web app](docs/web-app.png)
 
 ## Why
