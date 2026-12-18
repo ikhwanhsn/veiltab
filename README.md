@@ -1,0 +1,149 @@
+# VeilTab
+
+**Confidential prepaid tabs for AI agents on BNB Chain.**
+Clients prepay an agent in a confidential stablecoin. The agent meters every call against the tab with an encrypted price. Balances, per-client prices, total spend and agent revenue stay encrypted on-chain with Zama FHE; anyone can still verify that the rules were followed.
+
+Built for the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon) (Zama track: Confidential Onchain Finance) on **BNB Agent Studio** + **Zama Protocol** + **ERC-7984 cUSDC**, live on BSC testnet.
+
+![VeilTab web app](docs/web-app.png)
+
+## Why
+
+AI agents are starting to sell services on BNB Chain (Agent Studio, ERC-8004, ERC-8183, x402). Every payment rail they use today is public:
+
+- a competitor can read an agent's revenue, its price list and its biggest customers;
+- anyone can watch a company's agent bill and infer what it is building;
+- a client's remaining prepaid balance tells the agent (and everyone else) how much more it can charge.
+
+VeilTab keeps the money private and the rules public.
+
+## How it works
+
+```mermaid
+sequenceDiagram
+    participant C as Client (wallet / browser)
+    participant T as VeilTab contract (BSC testnet)
+    participant A as VeilTab agent (BNB Agent Studio)
+    participant Z as Zama relayer + KMS
+    C->>T: shield USDC to cUSDC, setOperator(tab)
+    C->>T: deposit(encrypted amount)
+    C->>A: POST /veiltab/call (signed requestId + job)
+    A->>T: charge(client, encrypted price, requestId)
+    Note over T: ok = price <= credit (FHE)<br/>credit -= select(ok, price, 0)<br/>revenue += same
+    A->>Z: user-decrypt "ok" (agent's EIP-712 permit)
+    Z-->>A: true / false
+    A-->>C: result (200) or "tab cannot cover" (402)
+    C->>Z: decrypt my credit / spend (client's permit)
+```
+
+| Data | On-chain form | Who can decrypt |
+| --- | --- | --- |
+| Tab credit per client | `euint64` | the client |
+| Price of each call (can differ per client) | encrypted input, never stored in clear | the agent (it chose it) |
+| Client's total spend | `euint64` | the client and the agent |
+| Outcome of each charge (covered or not) | `ebool` | the client and the agent |
+| Agent revenue (unwithdrawn and lifetime) | `euint64` | the agent, plus an auditor the agent appoints |
+| Deposits, payouts, refunds | ERC-7984 cUSDC transfers | sender and receiver |
+
+**What stays public (threat model):** client and agent addresses, the fact that a tab was funded, the number of charged calls per client, request ids, and timing. Confidential tokens hide amounts, not identities; that is what keeps KYT/AML screening working. A client who wants unlinkability should fund the tab from a fresh address.
+
+**Safety properties**
+
+- Only the agent can charge; each `requestId` can be charged once (`RequestAlreadyCharged`).
+- A charge the tab cannot cover deducts an encrypted zero; nothing reverts on encrypted state, so failure leaks nothing.
+- The agent only serves after decrypting `ok == true` for that exact charge; retries with the same signed request reuse the existing charge instead of charging again.
+- Requests are signed by the client (EIP-191), so nobody can spend someone else's tab.
+- Real custody: deposits, withdrawals and refunds move cUSDC with `confidentialTransferFrom` / `confidentialTransfer`, crediting the amount actually transferred.
+- The agent's Studio wallet signing policy is widened only for Zama's user-decryption permit (`UserDecryptRequestVerification` on the Zama Decryption contract); token approvals stay blocked.
+
+## Live on BSC testnet
+
+| Item | Value |
+| --- | --- |
+| VeilTab contract | [`0x8fae508e2211df38b969afb9809082fd8bb2488e`](https://testnet.bscscan.com/address/0x8fae508e2211df38b969afb9809082fd8bb2488e) |
+| Confidential token | cUSDCMock [`0xbD875FBC6048461f703691793049Da082CeF9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) (Zama registry) |
+| Agent wallet (Studio keystore) | [`0x6b2027a8d303d6eDB45916338A41cbabaaefF84f`](https://testnet.bscscan.com/address/0x6b2027a8d303d6eDB45916338A41cbabaaefF84f) |
+| ERC-8004 agent id | 3319 |
+
+Verified end-to-end runs (18 Dec 2026):
+
+| Step | Tx |
+| --- | --- |
+| Deploy VeilTab | [0x9a4b3b7b…](https://testnet.bscscan.com/tx/0x9a4b3b7bddf3a1b47bf6ede36f2adfd4c9663579ec597399216116fedd6b5539) |
+| Client deposits an encrypted 2 cUSDC | [0x4a2ef40b…](https://testnet.bscscan.com/tx/0x4a2ef40bb5fb51cc8a45ad4f4627830d6ae69304b2eb8aa28093a44de61bdcc7) |
+| Paid call (default price) | [0x29ade1a9…](https://testnet.bscscan.com/tx/0x29ade1a915939fe3b28ea5457a66f6b4f452c8417aa79cde5e3d3a9c7418a02a) |
+| Paid call (private per-client price) | [0x7986517c…](https://testnet.bscscan.com/tx/0x7986517cafe6e3f58de3e3c455bbe5032e3a191a7fdbd7a1de155a84a8ae17a8) |
+| Charge refused, nothing deducted (HTTP 402) | [0xc4d85f1b…](https://testnet.bscscan.com/tx/0xc4d85f1b2d10fd7cc0ac5f42980f76bf9e6fb492bd798fa01bbd56454c3125c7) |
+| Agent withdraws encrypted revenue | [0xdac133c2…](https://testnet.bscscan.com/tx/0xdac133c23fe063dfbd1e81f1d42145997dca64d5823a381333d42e8a887083f5) |
+| Paid call from the browser app | [0xa170e4d0…](https://testnet.bscscan.com/tx/0xa170e4d040e1ac44e5fa51a423de5b42122ff5efe2999932f3ebbbea9f0fcb4a) |
+| Client closes the tab, refund in cUSDC | [0x2b7750ad…](https://testnet.bscscan.com/tx/0x2b7750ad7ab9da22856613ff291a8d710ae8bedb9934becf7ed5a8aafa9b1e34) |
+
+A paid call takes about 12–15 s end to end (charge tx + KMS decryption of the outcome).
+
+## Repository
+
+| Path | What |
+| --- | --- |
+| [`contracts/`](contracts) | `VeilTab.sol` (Hardhat 3 + `@fhevm/solidity` + OpenZeppelin Confidential Contracts) and tests on the FHEVM mock |
+| [`app/agent/`](app/agent) | BNB Agent Studio seller agent (`bag init`). VeilTab lives in [`src/veiltab/`](app/agent/src/veiltab): Studio-wallet viem account, Zama SDK (node), charge + decrypt service, HTTP routes, the paid work (wallet exposure report) |
+| [`client/`](client) | CLI client: fund, call, status, close |
+| [`web/`](web) | Browser app (Vite + `@zama-fhe/sdk` web): connect or burner wallet, fund, pay, decrypt, observer feed. Served by the agent at `/veiltab/app/` |
+| [`shared/`](shared) | ABI + bytecode export and the testnet deployment record |
+
+## Run it
+
+Requirements: Node 22+, pnpm 10, `npm i -g @bnbagent/studio-cli` (bag 0.0.17).
+
+```bash
+pnpm install                       # agent, client, web
+(cd contracts && npm install && npx hardhat test)   # 6 FHE tests on the mock
+
+# agent wallet (encrypted keystore under .studio/, never committed)
+cd app/agent && bag wallet new --generate-password && bag wallet show
+# fund it with tBNB: send "I would like to get tBNB to my wallet <address>" to https://t.me/bnbchain_official_bot
+
+# deploy your own VeilTab (or keep the address in shared/deployments/bsc-testnet.json)
+(cd contracts && npm run export) && pnpm --filter veiltab-agent veiltab:deploy
+
+# build the web app and start the agent (serves A2A, /veiltab API and /veiltab/app/)
+pnpm --filter veiltab-web build
+cd app/agent && bag dev --host 0.0.0.0
+```
+
+Optional private price book (never committed): `.studio/veiltab-pricebook.json`
+
+```json
+{ "default": "50000", "0xClientAddress": "30000" }
+```
+
+Prices are cUSDC base units (6 decimals): 50000 = 0.05 cUSDC per call.
+
+## Demo script (3 minutes)
+
+1. Open `http://localhost:9000/veiltab/app/`, click **Use burner key**, send the burner ~0.005 tBNB.
+2. **Fund tab** with 1 USDC: mint, shield to cUSDC, set operator, encrypted deposit.
+3. **Call agent**: the agent charges an encrypted price and returns the exposure report.
+4. Compare **What everyone sees** (ciphertext handles) with **Decrypt my tab** (0.95 credit, 0.05 spent).
+5. Show the **Public observer feed**: no amounts anywhere.
+6. Agent side: `pnpm --filter veiltab-agent veiltab:books` decrypts revenue; `veiltab:books withdraw` pays it out; `veiltab:books auditor <addr>` grants an accountant read access to revenue only.
+
+CLI equivalent:
+
+```bash
+cd client
+pnpm veiltab address      # creates a throwaway client key in client/.env (gitignored); fund it with tBNB
+pnpm veiltab fund 2       # mint, shield, operator, encrypted deposit
+pnpm veiltab call 0xAnyBscAddress
+pnpm veiltab status       # public handles vs decrypted values
+pnpm veiltab close        # refund the rest
+```
+
+## Path to mainnet
+
+- Zama Protocol mainnet on BSC is planned for Q1 2027; `ZamaMultiChainConfig` already resolves chain 56, so the contract deploys unchanged against cUSDT/cUSDC wrappers.
+- Swap the burner/local flows for the Zama React SDK permit UX, and move the agent behind `bag deploy`.
+- Next: batch charges per block to cut gas, encrypted usage caps per client, and an ERC-8183 job adapter so Agent Studio buyers can pay through VeilTab natively.
+
+## License
+
+MIT

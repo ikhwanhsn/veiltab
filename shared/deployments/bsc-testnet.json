@@ -1,0 +1,9 @@
+{
+  "network": "bsc-testnet",
+  "chainId": 97,
+  "veilTab": "0x8fae508e2211df38b969afb9809082fd8bb2488e",
+  "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+  "agent": "0x6b2027a8d303d6eDB45916338A41cbabaaefF84f",
+  "deployTx": "0x9a4b3b7bddf3a1b47bf6ede36f2adfd4c9663579ec597399216116fedd6b5539",
+  "deployedAt": "2026-12-18T11:25:45.433Z"
+}

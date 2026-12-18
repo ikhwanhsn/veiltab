@@ -1,0 +1,23 @@
+{
+  "name": "veiltab-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Demo client for VeilTab: fund a confidential tab and pay an agent per call",
+  "scripts": {
+    "veiltab": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@zama-fhe/sdk": "3.9.2",
+    "viem": "2.58.14"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}

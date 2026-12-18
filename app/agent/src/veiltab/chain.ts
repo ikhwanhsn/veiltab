@@ -1,0 +1,67 @@
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { type Abi, type Address, getAddress, parseAbi } from "viem";
+import { bscTestnet } from "viem/chains";
+
+const here = dirname(fileURLToPath(import.meta.url));
+export const sharedDir = resolve(
+  process.env.VEILTAB_SHARED_DIR ?? resolve(here, "../../../../shared"),
+);
+
+export const chain = bscTestnet;
+export const rpcUrl =
+  process.env.VEILTAB_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com";
+
+/** Zama's confidential USDC mock on BSC testnet (ERC-7984 wrapper of USDCMock). */
+export const CUSDC: Address = "0xbD875FBC6048461f703691793049Da082CeF9e78";
+export const USDC: Address = "0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC";
+
+interface Artifact {
+  abi: Abi;
+  bytecode: `0x${string}`;
+}
+
+export function veilTabArtifact(): Artifact {
+  return JSON.parse(
+    readFileSync(resolve(sharedDir, "veiltab-artifact.json"), "utf8"),
+  ) as Artifact;
+}
+
+export const veilTabAbi = (): Abi => veilTabArtifact().abi;
+
+export const deploymentFile = resolve(sharedDir, "deployments/bsc-testnet.json");
+
+export interface Deployment {
+  network: string;
+  chainId: number;
+  veilTab: Address;
+  token: Address;
+  agent: Address;
+  deployTx: `0x${string}`;
+  deployedAt: string;
+}
+
+export function deployment(): Deployment {
+  const fromEnv = process.env.VEILTAB_ADDRESS;
+  if (existsSync(deploymentFile)) {
+    const dep = JSON.parse(readFileSync(deploymentFile, "utf8")) as Deployment;
+    return fromEnv ? { ...dep, veilTab: getAddress(fromEnv) } : dep;
+  }
+  throw new Error(
+    `VeilTab is not deployed yet: run \`pnpm veiltab:deploy\` (expected ${deploymentFile})`,
+  );
+}
+
+export const erc20Abi = parseAbi([
+  "function mint(address to, uint256 amount)",
+  "function approve(address spender, uint256 amount) returns (bool)",
+  "function balanceOf(address) view returns (uint256)",
+]);
+
+export const cTokenAbi = parseAbi([
+  "function wrap(address to, uint256 amount) returns (bytes32)",
+  "function setOperator(address operator, uint48 until)",
+  "function isOperator(address holder, address spender) view returns (bool)",
+  "function confidentialBalanceOf(address account) view returns (bytes32)",
+]);

@@ -1,0 +1,264 @@
+import { ZamaSDK, indexedDBStorage } from "@zama-fhe/sdk";
+import { bscTestnet as fheBscTestnet, type FheChain } from "@zama-fhe/sdk/chains";
+import { createConfig } from "@zama-fhe/sdk/viem";
+import { web } from "@zama-fhe/sdk/web";
+import {
+  type Account,
+  type Address,
+  createPublicClient,
+  createWalletClient,
+  custom,
+  type EIP1193Provider,
+  formatEther,
+  formatUnits,
+  getAddress,
+  type Hex,
+  http,
+  isAddress,
+  parseAbi,
+  parseUnits,
+  type WalletClient,
+} from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { bscTestnet } from "viem/chains";
+
+const RPC = "https://bsc-testnet-rpc.publicnode.com";
+const USDC: Address = "0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC";
+const CUSDC: Address = "0xbD875FBC6048461f703691793049Da082CeF9e78";
+
+const tabAbi = parseAbi([
+  "function deposit(bytes32 encAmount, bytes inputProof) returns (bytes32)",
+  "function closeTab() returns (bytes32)",
+  "function creditOf(address) view returns (bytes32)",
+  "function spentOf(address) view returns (bytes32)",
+  "function lastChargeOk(address) view returns (bytes32)",
+  "function chargeCount(address) view returns (uint256)",
+]);
+const usdcAbi = parseAbi(["function mint(address to, uint256 amount)", "function balanceOf(address) view returns (uint256)"]);
+const cTokenAbi = parseAbi(["function setOperator(address operator, uint48 until)", "function isOperator(address holder, address spender) view returns (bool)"]);
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const publicClient = createPublicClient({ chain: bscTestnet, transport: http(RPC) });
+
+let info: { tab: Address; agent: Address } | null = null;
+let account: Account | Address | null = null;
+let walletClient: WalletClient | null = null;
+let sdk: ZamaSDK | null = null;
+
+function log(msg: string, cls = "") {
+  $("log").innerHTML = `<span class="${cls}">${new Date().toLocaleTimeString()} · ${msg}</span>`;
+}
+
+function kv(id: string, rows: [string, string][]) {
+  $(id).innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+}
+
+const addr = () => (typeof account === "string" ? account : account!.address) as Address;
+const tx = (h: Hex) => `<a href="https://testnet.bscscan.com/tx/${h}" target="_blank">${h.slice(0, 10)}…</a>`;
+
+async function busy<T>(btn: string, fn: () => Promise<T>): Promise<T | undefined> {
+  const b = $<HTMLButtonElement>(btn);
+  b.disabled = true;
+  try {
+    return await fn();
+  } catch (e) {
+    console.error(e);
+    log((e as Error).message?.split("\n")[0] ?? String(e), "bad");
+  } finally {
+    b.disabled = false;
+  }
+}
+
+function needWallet() {
+  if (!walletClient || !sdk || !account) throw new Error("connect a wallet first");
+  if (!info) throw new Error("agent info not loaded");
+}
+
+function setup(wc: WalletClient, acct: Account | Address) {
+  walletClient = wc;
+  account = acct;
+  const fheChain = { ...fheBscTestnet, network: RPC } as const satisfies FheChain;
+  sdk = new ZamaSDK(
+    createConfig({
+      chains: [fheChain],
+      publicClient,
+      walletClient: wc,
+      storage: indexedDBStorage,
+      relayers: { [fheChain.id]: web() },
+      runtime: { singleThread: true },
+    }),
+  );
+  void showWallet();
+}
+
+async function showWallet() {
+  const a = addr();
+  const [bnb, usdc] = await Promise.all([
+    publicClient.getBalance({ address: a }),
+    publicClient.readContract({ address: USDC, abi: usdcAbi, functionName: "balanceOf", args: [a] }),
+  ]);
+  kv("wallet", [
+    ["address", `<a href="https://testnet.bscscan.com/address/${a}" target="_blank">${a}</a>`],
+    ["tBNB", formatEther(bnb)],
+    ["public USDCMock", formatUnits(usdc, 6)],
+    ["tab", info ? info.tab : "…"],
+  ]);
+  await showPublic();
+}
+
+async function send(address: Address, abi: readonly unknown[], functionName: string, args: unknown[]): Promise<Hex> {
+  const hash = await walletClient!.writeContract({
+    address,
+    abi: abi as never,
+    functionName: functionName as never,
+    args: args as never,
+    account: account as never,
+    chain: bscTestnet,
+  });
+  const r = await publicClient.waitForTransactionReceipt({ hash });
+  if (r.status !== "success") throw new Error(`${functionName} reverted`);
+  return hash;
+}
+
+$("connect-injected").onclick = () =>
+  busy("connect-injected", async () => {
+    const eth = (window as unknown as { ethereum?: EIP1193Provider }).ethereum;
+    if (!eth) throw new Error("no injected wallet found; use the burner key");
+    const [a] = await eth.request({ method: "eth_requestAccounts" });
+    try {
+      await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x61" }] });
+    } catch {
+      await eth.request({
+        method: "wallet_addEthereumChain",
+        params: [{ chainId: "0x61", chainName: "BNB Smart Chain Testnet", nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 }, rpcUrls: [RPC], blockExplorerUrls: ["https://testnet.bscscan.com"] }],
+      });
+    }
+    setup(createWalletClient({ account: getAddress(a!), chain: bscTestnet, transport: custom(eth) }), getAddress(a!));
+    log("wallet connected", "ok");
+  });
+
+$("connect-burner").onclick = () =>
+  busy("connect-burner", async () => {
+    let key = localStorage.getItem("veiltab-burner") as Hex | null;
+    if (!key) {
+      key = generatePrivateKey();
+      localStorage.setItem("veiltab-burner", key);
+    }
+    const acct = privateKeyToAccount(key);
+    setup(createWalletClient({ account: acct, chain: bscTestnet, transport: http(RPC) }), acct);
+    log(`burner ${acct.address} ready; send it ~0.005 tBNB for gas`, "ok");
+  });
+
+$("fund").onclick = () =>
+  busy("fund", async () => {
+    needWallet();
+    const units = parseUnits($<HTMLInputElement>("amount").value || "1", 6);
+    log("1/4 minting test USDC…");
+    await send(USDC, usdcAbi, "mint", [addr(), units]);
+    log("2/4 shielding into cUSDC (ERC-7984)…");
+    await sdk!.createWrappedToken(CUSDC).shield(units);
+    const isOp = await publicClient.readContract({ address: CUSDC, abi: cTokenAbi, functionName: "isOperator", args: [addr(), info!.tab] });
+    if (!isOp) {
+      log("3/4 letting the tab pull cUSDC…");
+      await send(CUSDC, cTokenAbi, "setOperator", [info!.tab, Math.floor(Date.now() / 1000) + 30 * 86400]);
+    }
+    log("4/4 encrypting the amount in your browser and depositing…");
+    const { encryptedValues, inputProof } = await sdk!.encrypt({
+      values: [{ value: units, type: "euint64" }],
+      contractAddress: info!.tab,
+      userAddress: addr(),
+    });
+    const h = await send(info!.tab, tabAbi, "deposit", [encryptedValues[0], inputProof]);
+    log(`tab funded with an encrypted deposit: ${tx(h)}`, "ok");
+    await showWallet();
+  });
+
+$("call").onclick = () =>
+  busy("call", async () => {
+    needWallet();
+    const raw = $<HTMLInputElement>("target").value.trim();
+    const target = raw && isAddress(raw) ? getAddress(raw) : addr();
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    const requestId = `0x${[...bytes].map((b) => b.toString(16).padStart(2, "0")).join("")}` as Hex;
+    const message = `VeilTab call\ntab: ${getAddress(info!.tab)}\nrequest: ${requestId}\ntarget: ${target}`;
+    const signature = await walletClient!.signMessage({ account: account as never, message });
+    log("agent is charging your tab with an encrypted price…");
+    const started = performance.now();
+    const res = await fetch("/veiltab/call", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ client: addr(), target, requestId, signature }),
+    });
+    const body = await res.json();
+    $("result").textContent = `HTTP ${res.status} · ${Math.round(performance.now() - started)} ms\n\n${JSON.stringify(body, null, 2)}`;
+    log(res.ok ? `paid call served: ${tx(body.chargeTx)}` : body.error, res.ok ? "ok" : "bad");
+    await showPublic();
+  });
+
+async function showPublic() {
+  if (!info || !account) return;
+  const a = addr();
+  const read = (fn: "creditOf" | "spentOf" | "lastChargeOk") => publicClient.readContract({ address: info!.tab, abi: tabAbi, functionName: fn, args: [a] });
+  const [credit, spent, count] = await Promise.all([
+    read("creditOf"),
+    read("spentOf"),
+    publicClient.readContract({ address: info.tab, abi: tabAbi, functionName: "chargeCount", args: [a] }),
+  ]);
+  kv("public", [
+    ["tab credit", credit],
+    ["total spent", spent],
+    ["calls charged", count.toString()],
+    ["price per call", "never on-chain in clear"],
+  ]);
+}
+
+$("decrypt").onclick = () =>
+  busy("decrypt", async () => {
+    needWallet();
+    const a = addr();
+    const handles = await Promise.all(
+      (["creditOf", "spentOf", "lastChargeOk"] as const).map((fn) =>
+        publicClient.readContract({ address: info!.tab, abi: tabAbi, functionName: fn, args: [a] }),
+      ),
+    );
+    const live = handles.filter((h) => BigInt(h) !== 0n);
+    if (live.length === 0) throw new Error("nothing to decrypt yet: fund the tab first");
+    log("sign the decryption permit (EIP-712) and wait for the Zama KMS…");
+    const clear = (await sdk!.decryption.decryptValues(live.map((encryptedValue) => ({ encryptedValue, contractAddress: info!.tab })))) as Record<string, unknown>;
+    const fmt = (h: Hex) => (BigInt(h) === 0n ? "0" : `${formatUnits(BigInt(clear[h] as bigint), 6)} cUSDC`);
+    const ok = BigInt(handles[2]) === 0n ? "n/a" : String(clear[handles[2]]);
+    kv("private", [
+      ["tab credit", fmt(handles[0])],
+      ["total spent", fmt(handles[1])],
+      ["last call covered", `<span class="${ok === "true" ? "ok" : "bad"}">${ok}</span>`],
+    ]);
+    log("decrypted locally for your address only", "ok");
+  });
+
+$("close").onclick = () =>
+  busy("close", async () => {
+    needWallet();
+    const h = await send(info!.tab, tabAbi, "closeTab", []);
+    log(`tab closed, remaining credit refunded as cUSDC: ${tx(h)}`, "ok");
+    await showPublic();
+  });
+
+async function loadEvents() {
+  const res = await fetch("/veiltab/observer");
+  const data = (await res.json()) as { events: { event: string; block: string; tx: Hex; args: Record<string, string> }[] };
+  const rows = data.events.slice(0, 25).map((e) => {
+    const who = e.args.client ?? e.args.to ?? e.args.auditor ?? "";
+    const payload = Object.entries(e.args)
+      .filter(([k]) => !["client", "to", "auditor"].includes(k))
+      .map(([k, v]) => `${k}: ${v}`)
+      .join("<br>");
+    return `<tr><td><a href="https://testnet.bscscan.com/tx/${e.tx}" target="_blank">${e.event}</a></td><td>${e.block}</td><td class="mono">${who.slice(0, 10)}…</td><td class="mono">${payload}</td></tr>`;
+  });
+  document.querySelector("#events tbody")!.innerHTML = rows.join("") || `<tr><td colspan="4" class="muted">no events yet</td></tr>`;
+}
+$("refresh").onclick = () => busy("refresh", loadEvents);
+
+const res = await fetch("/veiltab");
+info = await res.json();
+log(`agent ${info!.agent.slice(0, 10)}… · tab ${info!.tab}`);
+void loadEvents();

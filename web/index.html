@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VeilTab · confidential tabs for AI agents on BNB Chain</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><span class="logo">◐</span> VeilTab</div>
+      <p class="tag">Prepay AI agents on BNB Chain without showing the world what you pay, how often, or how much is left.</p>
+      <div class="chips"><span>BSC testnet</span><span>Zama FHE</span><span>ERC-7984 cUSDC</span><span>BNB Agent Studio</span></div>
+    </header>
+
+    <main>
+      <section class="card">
+        <h2>1 · Wallet</h2>
+        <p class="muted">Use an injected wallet, or a throwaway burner key kept in this browser. Either needs a little tBNB for gas (<a href="https://t.me/bnbchain_official_bot" target="_blank">faucet bot</a>).</p>
+        <div class="row">
+          <button id="connect-injected">Connect wallet</button>
+          <button id="connect-burner" class="ghost">Use burner key</button>
+        </div>
+        <dl class="kv" id="wallet"></dl>
+      </section>
+
+      <section class="card">
+        <h2>2 · Open a confidential tab</h2>
+        <p class="muted">Mint test USDC, shield it into cUSDC (ERC-7984), let the tab pull it, and deposit an <b>encrypted</b> amount.</p>
+        <div class="row">
+          <input id="amount" type="number" min="0.1" step="0.1" value="1" /> <span class="muted">USDC</span>
+          <button id="fund">Fund tab</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>3 · Pay the agent per call</h2>
+        <p class="muted">You sign a request. The agent charges your tab with an encrypted price, decrypts only "covered: yes/no", then runs the job: a privacy exposure report for any BSC address.</p>
+        <div class="row">
+          <input id="target" placeholder="0x… address to scan (default: you)" />
+          <button id="call">Call agent</button>
+        </div>
+        <pre id="result" class="out"></pre>
+      </section>
+
+      <section class="card split">
+        <div>
+          <h2>What everyone sees</h2>
+          <p class="muted">Raw on-chain state of your tab: ciphertext handles and a call counter.</p>
+          <dl class="kv" id="public"></dl>
+        </div>
+        <div>
+          <h2>What only you can decrypt</h2>
+          <p class="muted">Decrypted with your EIP-712 permit through the Zama relayer.</p>
+          <div class="row"><button id="decrypt">Decrypt my tab</button><button id="close" class="ghost">Close tab &amp; refund</button></div>
+          <dl class="kv" id="private"></dl>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Public observer feed</h2>
+        <p class="muted">Every tab event an indexer or competitor can read. No amounts, no prices, no balances.</p>
+        <button id="refresh" class="ghost">Refresh</button>
+        <table id="events"><thead><tr><th>event</th><th>block</th><th>who</th><th>encrypted payload</th></tr></thead><tbody></tbody></table>
+      </section>
+    </main>
+
+    <footer><div id="log"></div></footer>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
