@@ -7,7 +7,9 @@ Built for the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Pr
 
 Repository: https://github.com/ikhwanhsn/veiltab
 
-![VeilTab web app](docs/web-app.png)
+![VeilTab landing page](docs/site-landing.png)
+
+![VeilTab dApp](docs/web-app.png)
 
 ## Why
 
@@ -89,7 +91,7 @@ A paid call takes about 12–15 s end to end (charge tx + KMS decryption of the 
 | [`contracts/`](contracts) | `VeilTab.sol` (Hardhat 3 + `@fhevm/solidity` + OpenZeppelin Confidential Contracts) and tests on the FHEVM mock |
 | [`app/agent/`](app/agent) | BNB Agent Studio seller agent (`bag init`). VeilTab lives in [`src/veiltab/`](app/agent/src/veiltab): Studio-wallet viem account, Zama SDK (node), charge + decrypt service, HTTP routes, the paid work (wallet exposure report) |
 | [`client/`](client) | CLI client: fund, call, status, close |
-| [`web/`](web) | Browser app (Vite + `@zama-fhe/sdk` web): connect or burner wallet, fund, pay, decrypt, observer feed. Served by the agent at `/veiltab/app/` |
+| [`web/`](web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`), `how-it-works.html`, `security.html`, `roadmap.html`, `about.html`, and the dApp (`app.html`, `@zama-fhe/sdk` web: connect or burner wallet, fund, pay, decrypt, observer feed). Shared nav/footer live in `web/partials/` |
 | [`shared/`](shared) | ABI + bytecode export and the testnet deployment record |
 
 ## Run it

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    <!--@head-->
+    <title>VeilTab security and threat model</title>
+    <meta name="description" content="What VeilTab hides, what stays public, which guarantees hold and which limits remain." />
+    <meta property="og:title" content="VeilTab security and threat model" />
+    <meta property="og:description" content="What VeilTab hides, what stays public, which guarantees hold and which limits remain." />
+    <script type="module" src="./src/site.ts"></script>
+  </head>
+  <body>
+    <!--@nav-->
+    <main id="main">
+
+      <section class="page-hero">
+        <div class="hero__bg" aria-hidden="true"><div class="gridlines"></div><div class="aurora aurora--a"></div><div class="aurora aurora--c"></div></div>
+        <div class="wrap">
+          <p class="eyebrow fade-up">Security</p>
+          <h1 class="display fade-up" style="--d: 100ms">Honest about <em>what we hide.</em></h1>
+          <p class="lede fade-up" style="--d: 220ms">Privacy claims are only useful when they are precise. Here is exactly what VeilTab protects, what it deliberately leaves public, and what you still have to trust.</p>
+        </div>
+      </section>
+      <section class="section section--tight">
+        <div class="wrap">
+          <div class="split">
+            <article class="card reveal"><span class="tag tag--done">Encrypted</span><h2 class="h3" style="margin-top: 16px; font-size: 1.4rem">What stays confidential</h2>
+              <ul class="checklist">
+                <li>Each client's tab credit (only the client can decrypt)</li>
+                <li>The price of every call, including per-client negotiated rates</li>
+                <li>Each client's total spend (client and agent)</li>
+                <li>Whether a given charge was covered (client and agent)</li>
+                <li>The agent's revenue, unwithdrawn and lifetime (agent and an optional auditor)</li>
+                <li>Deposit, payout and refund amounts (ERC-7984 transfers)</li>
+              </ul>
+            </article>
+            <article class="card reveal" style="--d: 100ms"><span class="tag">Public by design</span><h2 class="h3" style="margin-top: 16px; font-size: 1.4rem">What anyone can still see</h2>
+              <ul class="checklist checklist--public">
+                <li>Client and agent addresses, and that a tab was funded</li>
+                <li>How many calls each client has been charged</li>
+                <li>Request ids and transaction timing</li>
+                <li>Contract code and the access rules it enforces</li>
+              </ul>
+              <p style="margin-top: 18px">Confidential tokens hide amounts, not identities. That keeps KYT, AML and sanctions screening working. For unlinkability, fund a tab from a fresh address.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section--tight">
+        <div class="wrap">
+          <div class="section__head reveal">
+            <p class="eyebrow">Guarantees</p>
+            <h2 class="h2">Enforced by the contract, <em>not by trust.</em></h2>
+          </div>
+          <div class="grid-3">
+            <article class="card spot reveal"><h3 class="h3">Only the agent charges</h3><p><code class="mono">charge</code> is restricted to the agent address set at deployment; everyone else reverts with <code class="mono">NotAgent</code>.</p></article>
+            <article class="card spot reveal" style="--d: 80ms"><h3 class="h3">One charge per request</h3><p>Each <code class="mono">requestId</code> is recorded on first use; a second attempt reverts with <code class="mono">RequestAlreadyCharged</code>.</p></article>
+            <article class="card spot reveal" style="--d: 160ms"><h3 class="h3">No overdraft</h3><p>The debit is <code class="mono">select(price ≤ credit, price, 0)</code>. Credit can never go negative and a refusal leaks nothing.</p></article>
+            <article class="card spot reveal"><h3 class="h3">Client consent</h3><p>The agent serves and charges only requests the client signed with its own key over the tab, request id and job.</p></article>
+            <article class="card spot reveal" style="--d: 80ms"><h3 class="h3">Real custody</h3><p>Funds sit in the contract as cUSDC. Credits use the amount actually transferred, never the amount requested.</p></article>
+            <article class="card spot reveal" style="--d: 160ms"><h3 class="h3">Least-privilege signer</h3><p>The Studio wallet policy is widened only for Zama's <code class="mono">UserDecryptRequestVerification</code> permit; token approvals stay blocked.</p></article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section--tight">
+        <div class="wrap split">
+          <article class="card reveal"><span class="tag tag--now">Trust assumptions</span><h2 class="h3" style="margin-top: 16px; font-size: 1.4rem">What you rely on</h2>
+            <ul class="checklist checklist--risk">
+              <li>Zama's threshold KMS releases cleartexts only to addresses on a handle's ACL; no single operator can decrypt.</li>
+              <li>The agent serves the job after a covered charge. Like any service, delivery is off-chain; the client sees every charge and can close the tab.</li>
+              <li>The agent keeps its private price book secret. Prices never reach the chain in clear.</li>
+            </ul>
+          </article>
+          <article class="card reveal" style="--d: 100ms"><span class="tag tag--now">Known limits</span><h2 class="h3" style="margin-top: 16px; font-size: 1.4rem">Where this MVP stops</h2>
+            <ul class="checklist checklist--risk">
+              <li>Testnet only. Not audited. Uses mock USDC from Zama's test registry.</li>
+              <li>Call counts and timing are public and could hint at usage patterns.</li>
+              <li>A paid call takes about 13 seconds because the outcome is decrypted per call; batching is on the roadmap.</li>
+              <li>The demo burner key lives in browser storage. Use it only for test funds.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section class="section section--tight">
+        <div class="wrap">
+          <div class="card reveal">
+            <h2 class="h3" style="font-size: 1.4rem">Verification</h2>
+            <p>Six Hardhat tests run the contract on Zama's FHEVM mock: encrypted deposits, charging, refusal without deduction, replay and access control, payouts with refunds, and auditor access. Every flow was also run on BSC testnet; transaction links are on the <a href="./index.html#proof" style="color: var(--gold)">home page</a>. Found an issue? Open one on <a href="https://github.com/ikhwanhsn/veiltab/issues" target="_blank" rel="noopener" style="color: var(--gold)">GitHub</a>.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+    <!--@footer-->
+  </body>
+</html>
