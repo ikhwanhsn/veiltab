@@ -22,11 +22,12 @@ Public by design: addresses, call counts, timing (so KYT/AML still works).
 **Deployed (BSC testnet):**
 - VeilTab: 0x8fae508e2211df38b969afb9809082fd8bb2488e
 - cUSDCMock: 0xbD875FBC6048461f703691793049Da082CeF9e78
-- Agent: 0x6b2027a8d303d6eDB45916338A41cbabaaefF84f (ERC-8004 agent id 3319)
+- Agent: 0x6b2027a8d303d6eDB45916338A41cbabaaefF84f (ERC-8004 agent id 3319, endpoint https://veiltab.vercel.app/.well-known/agent-card.json)
+- Hosted agent API: https://veiltab.vercel.app/veiltab
 
 **Required links (fill in before submitting):**
 - Project codebase: https://github.com/ikhwanhsn/veiltab
-- App website: _TODO: host the agent + /veiltab/app (e.g. `bag deploy` or any Node host) and paste the URL_
+- App website: https://veiltab.vercel.app (dApp: https://veiltab.vercel.app/app.html)
 - X post: _TODO_
 - Video pitch (3 min): _TODO, follow the demo script in README_
 
@@ -35,4 +36,4 @@ Public by design: addresses, call counts, timing (so KYT/AML still works).
 2/ Clients shield USDC into confidential cUSDC (ERC-7984) and deposit an encrypted amount. The agent charges every call with an encrypted, per-client price.
 3/ The contract checks price ≤ credit on ciphertexts. Can't cover it? It deducts an encrypted zero. Nothing reverts, nothing leaks.
 4/ The agent decrypts only "covered: yes/no". The client decrypts its own balance. An auditor can see revenue, nothing else.
-5/ Live on BSC testnet with BNB Agent Studio. Code + demo: <links> #BNBPrivacyHackathon
+5/ Live on BSC testnet with BNB Agent Studio. Try it: https://veiltab.vercel.app · Code: https://github.com/ikhwanhsn/veiltab #BNBPrivacyHackathon

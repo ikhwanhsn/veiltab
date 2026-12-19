@@ -1,0 +1,39 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm --filter veiltab-web build",
+  "outputDirectory": "web/dist",
+  "functions": {
+    "api/veiltab.ts": {
+      "maxDuration": 60,
+      "includeFiles": "{shared/**,app/agent/studio.toml}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/.well-known/agent-card.json",
+      "destination": "/api/veiltab"
+    },
+    {
+      "source": "/veiltab",
+      "destination": "/api/veiltab"
+    },
+    {
+      "source": "/veiltab/:path*",
+      "destination": "/api/veiltab"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/veiltab/app",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/veiltab/app/:path*",
+      "destination": "/:path*",
+      "permanent": false
+    }
+  ]
+}
