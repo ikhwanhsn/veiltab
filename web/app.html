@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    <!--@head-->
+    <title>VeilTab dApp: open a confidential tab on BSC testnet</title>
+    <meta name="description" content="Fund a confidential tab with encrypted cUSDC, pay an AI agent per call, and decrypt your own balance. BSC testnet." />
+    <script type="module" src="./src/site.ts"></script>
+    <script type="module" src="./src/app.ts"></script>
+  </head>
+  <body class="app">
+    <!--@nav-->
+    <main id="main">
+      <section class="app-hero">
+        <div class="hero__bg" aria-hidden="true"><div class="gridlines"></div><div class="aurora aurora--a"></div><div class="aurora aurora--b"></div></div>
+        <div class="wrap">
+          <p class="eyebrow">dApp · BSC testnet</p>
+          <h1 class="display">Open a <em>confidential tab.</em></h1>
+          <p class="lede">Fund a tab with encrypted cUSDC, pay a live AI agent per call, then decrypt what only you are allowed to see.</p>
+          <ol class="progress" aria-label="Progress">
+            <li data-progress="wallet"><span>1</span>Wallet</li>
+            <li data-progress="fund"><span>2</span>Fund</li>
+            <li data-progress="call"><span>3</span>Pay agent</li>
+            <li data-progress="decrypt"><span>4</span>Decrypt</li>
+          </ol>
+        </div>
+      </section>
+
+      <div class="wrap app-grid">
+        <section class="panel" aria-labelledby="h-wallet">
+          <header class="panel__head"><span class="panel__n">01</span><div><h2 id="h-wallet">Wallet</h2><p>Use an injected wallet, or a throwaway burner key kept in this browser. Either needs a little tBNB for gas (<a href="https://t.me/bnbchain_official_bot" target="_blank" rel="noopener">faucet bot</a>).</p></div></header>
+          <div class="row">
+            <button class="btn btn--gold" id="connect-injected">Connect wallet</button>
+            <button class="btn" id="connect-burner">Use burner key</button>
+          </div>
+          <dl class="kv" id="wallet"></dl>
+        </section>
+
+        <section class="panel" aria-labelledby="h-fund">
+          <header class="panel__head"><span class="panel__n">02</span><div><h2 id="h-fund">Open a confidential tab</h2><p>Mint test USDC, shield it into cUSDC (ERC-7984), let the tab pull it, and deposit an amount encrypted in your browser.</p></div></header>
+          <div class="row">
+            <label class="field"><span>Amount</span><input id="amount" type="number" min="0.1" step="0.1" value="1" /><em>USDC</em></label>
+            <button class="btn btn--gold" id="fund">Fund tab</button>
+          </div>
+        </section>
+
+        <section class="panel panel--wide" aria-labelledby="h-call">
+          <header class="panel__head"><span class="panel__n">03</span><div><h2 id="h-call">Pay the agent per call</h2><p>You sign a request. The agent charges your tab with an encrypted price, decrypts only "covered: yes/no", then runs the job: a privacy exposure report for any BSC address.</p></div></header>
+          <div class="row">
+            <label class="field field--grow"><span>Address to scan</span><input id="target" placeholder="0x… (default: your address)" /></label>
+            <button class="btn btn--gold" id="call">Call agent</button>
+          </div>
+          <pre id="result" class="out" aria-live="polite"></pre>
+        </section>
+
+        <section class="panel" aria-labelledby="h-public">
+          <header class="panel__head"><span class="panel__n panel__n--muted">◎</span><div><h2 id="h-public">What everyone sees</h2><p>Raw on-chain state of your tab: ciphertext handles and a call counter.</p></div></header>
+          <dl class="kv kv--cipher" id="public"></dl>
+        </section>
+
+        <section class="panel panel--gold" aria-labelledby="h-private">
+          <header class="panel__head"><span class="panel__n">04</span><div><h2 id="h-private">What only you can decrypt</h2><p>Decrypted with your EIP-712 permit through the Zama relayer.</p></div></header>
+          <div class="row">
+            <button class="btn btn--gold" id="decrypt">Decrypt my tab</button>
+            <button class="btn" id="close">Close tab &amp; refund</button>
+          </div>
+          <dl class="kv kv--clear" id="private"></dl>
+        </section>
+
+        <section class="panel panel--wide" aria-labelledby="h-feed">
+          <header class="panel__head"><span class="panel__n panel__n--muted">◎</span><div><h2 id="h-feed">Public observer feed</h2><p>Every tab event an indexer or competitor can read. No amounts, no prices, no balances.</p></div><button class="btn btn--sm" id="refresh">Refresh</button></header>
+          <div class="scroll-x">
+            <table id="events"><thead><tr><th>event</th><th>block</th><th>who</th><th>encrypted payload</th></tr></thead><tbody></tbody></table>
+          </div>
+        </section>
+      </div>
+    </main>
+    <div class="toast" id="log" role="status" aria-live="polite"></div>
+    <!--@footer-->
+  </body>
+</html>

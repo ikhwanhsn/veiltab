@@ -1,3 +1,4 @@
+import "./app.css";
 import { ZamaSDK, indexedDBStorage } from "@zama-fhe/sdk";
 import { bscTestnet as fheBscTestnet, type FheChain } from "@zama-fhe/sdk/chains";
 import { createConfig } from "@zama-fhe/sdk/viem";
@@ -45,8 +46,17 @@ let account: Account | Address | null = null;
 let walletClient: WalletClient | null = null;
 let sdk: ZamaSDK | null = null;
 
+let toastTimer = 0;
 function log(msg: string, cls = "") {
-  $("log").innerHTML = `<span class="${cls}">${new Date().toLocaleTimeString()} · ${msg}</span>`;
+  const t = $("log");
+  t.innerHTML = `<span class="${cls}">${msg}</span>`;
+  t.classList.add("is-on");
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => t.classList.remove("is-on"), cls === "bad" ? 9000 : 6000);
+}
+
+function progress(step: "wallet" | "fund" | "call" | "decrypt") {
+  document.querySelector(`[data-progress="${step}"]`)?.classList.add("is-done");
 }
 
 function kv(id: string, rows: [string, string][]) {
@@ -59,6 +69,7 @@ const tx = (h: Hex) => `<a href="https://testnet.bscscan.com/tx/${h}" target="_b
 async function busy<T>(btn: string, fn: () => Promise<T>): Promise<T | undefined> {
   const b = $<HTMLButtonElement>(btn);
   b.disabled = true;
+  b.classList.add("is-busy");
   try {
     return await fn();
   } catch (e) {
@@ -66,6 +77,7 @@ async function busy<T>(btn: string, fn: () => Promise<T>): Promise<T | undefined
     log((e as Error).message?.split("\n")[0] ?? String(e), "bad");
   } finally {
     b.disabled = false;
+    b.classList.remove("is-busy");
   }
 }
 
@@ -88,6 +100,7 @@ function setup(wc: WalletClient, acct: Account | Address) {
       runtime: { singleThread: true },
     }),
   );
+  progress("wallet");
   void showWallet();
 }
 
@@ -170,7 +183,9 @@ $("fund").onclick = () =>
     });
     const h = await send(info!.tab, tabAbi, "deposit", [encryptedValues[0], inputProof]);
     log(`tab funded with an encrypted deposit: ${tx(h)}`, "ok");
+    progress("fund");
     await showWallet();
+    void loadEvents();
   });
 
 $("call").onclick = () =>
@@ -192,7 +207,9 @@ $("call").onclick = () =>
     const body = await res.json();
     $("result").textContent = `HTTP ${res.status} · ${Math.round(performance.now() - started)} ms\n\n${JSON.stringify(body, null, 2)}`;
     log(res.ok ? `paid call served: ${tx(body.chargeTx)}` : body.error, res.ok ? "ok" : "bad");
+    if (res.ok) progress("call");
     await showPublic();
+    void loadEvents();
   });
 
 async function showPublic() {
@@ -233,6 +250,7 @@ $("decrypt").onclick = () =>
       ["last call covered", `<span class="${ok === "true" ? "ok" : "bad"}">${ok}</span>`],
     ]);
     log("decrypted locally for your address only", "ok");
+    progress("decrypt");
   });
 
 $("close").onclick = () =>
@@ -241,6 +259,7 @@ $("close").onclick = () =>
     const h = await send(info!.tab, tabAbi, "closeTab", []);
     log(`tab closed, remaining credit refunded as cUSDC: ${tx(h)}`, "ok");
     await showPublic();
+    void loadEvents();
   });
 
 async function loadEvents() {
@@ -258,7 +277,11 @@ async function loadEvents() {
 }
 $("refresh").onclick = () => busy("refresh", loadEvents);
 
-const res = await fetch("/veiltab");
-info = await res.json();
-log(`agent ${info!.agent.slice(0, 10)}… · tab ${info!.tab}`);
-void loadEvents();
+try {
+  const res = await fetch("/veiltab");
+  if (!res.ok) throw new Error(`agent API returned ${res.status}`);
+  info = await res.json();
+  void loadEvents();
+} catch {
+  log("agent API not reachable: start the agent (bag dev) to use the dApp", "bad");
+}
