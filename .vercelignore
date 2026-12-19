@@ -1,0 +1,9 @@
+.studio
+.env*
+*.env
+**/.env*
+agentcore/.env.local
+client/.env
+contracts/node_modules
+contracts/artifacts
+contracts/cache

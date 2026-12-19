@@ -35,8 +35,9 @@ interface DecodedLog {
 export function priceFor(client: Address): bigint {
   const file =
     process.env.VEILTAB_PRICEBOOK ?? resolve(here, "../../../../.studio/veiltab-pricebook.json");
-  if (!existsSync(file)) return DEFAULT_PRICE;
-  const book = JSON.parse(readFileSync(file, "utf8")) as Record<string, string>;
+  const raw = process.env.VEILTAB_PRICEBOOK_JSON ?? (existsSync(file) ? readFileSync(file, "utf8") : null);
+  if (!raw) return DEFAULT_PRICE;
+  const book = JSON.parse(raw) as Record<string, string>;
   const entry = Object.entries(book).find(([k]) => k.toLowerCase() === client.toLowerCase());
   return BigInt(entry?.[1] ?? book.default ?? DEFAULT_PRICE);
 }

@@ -94,6 +94,7 @@ max_per_day_usd = 3.0
 max_per_month_usd = 15.0
 
 [identity]
-endpoint = "https://9000-csa2nf6cm59tp662kw1xshlwqdkvw8yt.capysandbox.net"
-registered_at = "2026-12-18T11:38:32.315Z"
+endpoint = "https://veiltab.vercel.app"
+registered_at = "2026-12-19T00:20:12.836Z"
 agent_id = 3319
+last_register_tx = "0x725b5b718bbb6c6a9d7f6a2b21b2fc4ded8afe0f12f9be0c329795249728a5d6"

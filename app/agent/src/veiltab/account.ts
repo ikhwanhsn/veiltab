@@ -1,4 +1,4 @@
-import { getWallet } from "@bnbagent/studio-runtime/wallet";
+import { ensureKeystoreMaterialized, getWallet } from "@bnbagent/studio-runtime/wallet";
 import {
   type Hex,
   type LocalAccount,
@@ -13,6 +13,7 @@ import { chain } from "./chain.js";
  * The private key never leaves the Studio WalletProvider.
  */
 export function agentAccount(): LocalAccount {
+  ensureKeystoreMaterialized();
   const wallet = getWallet() as ReturnType<typeof getWallet> & {
     signTransaction(tx: Record<string, unknown>): Promise<{ rawTransaction: Hex }>;
     signMessage(message: string): Promise<{ signature: Hex }>;

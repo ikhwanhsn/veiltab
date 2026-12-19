@@ -5,6 +5,8 @@ Clients prepay an agent in a confidential stablecoin. The agent meters every cal
 
 Built for the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon) (Zama track: Confidential Onchain Finance) on **BNB Agent Studio** + **Zama Protocol** + **ERC-7984 cUSDC**, live on BSC testnet.
 
+**Live:** https://veiltab.vercel.app (site) · https://veiltab.vercel.app/app.html (dApp) · https://veiltab.vercel.app/veiltab (agent API) · [agent card](https://veiltab.vercel.app/.well-known/agent-card.json)
+
 Repository: https://github.com/ikhwanhsn/veiltab
 
 ![VeilTab landing page](docs/site-landing.png)
@@ -67,7 +69,8 @@ sequenceDiagram
 | VeilTab contract | [`0x8fae508e2211df38b969afb9809082fd8bb2488e`](https://testnet.bscscan.com/address/0x8fae508e2211df38b969afb9809082fd8bb2488e) |
 | Confidential token | cUSDCMock [`0xbD875FBC6048461f703691793049Da082CeF9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) (Zama registry) |
 | Agent wallet (Studio keystore) | [`0x6b2027a8d303d6eDB45916338A41cbabaaefF84f`](https://testnet.bscscan.com/address/0x6b2027a8d303d6eDB45916338A41cbabaaefF84f) |
-| ERC-8004 agent id | 3319 |
+| ERC-8004 agent id | 3319 (endpoint `https://veiltab.vercel.app/.well-known/agent-card.json`) |
+| Hosted app + agent API | https://veiltab.vercel.app (Vercel, auto-deploys from `main`) |
 
 Verified end-to-end runs (18 Dec 2026):
 
@@ -81,6 +84,8 @@ Verified end-to-end runs (18 Dec 2026):
 | Agent withdraws encrypted revenue | [0xdac133c2…](https://testnet.bscscan.com/tx/0xdac133c23fe063dfbd1e81f1d42145997dca64d5823a381333d42e8a887083f5) |
 | Paid call from the browser app | [0xa170e4d0…](https://testnet.bscscan.com/tx/0xa170e4d040e1ac44e5fa51a423de5b42122ff5efe2999932f3ebbbea9f0fcb4a) |
 | Client closes the tab, refund in cUSDC | [0x2b7750ad…](https://testnet.bscscan.com/tx/0x2b7750ad7ab9da22856613ff291a8d710ae8bedb9934becf7ed5a8aafa9b1e34) |
+| Paid call against the hosted Vercel agent (19 Dec) | [0xf45bf64b…](https://testnet.bscscan.com/tx/0xf45bf64b4ce35558a40bc1f7861a7b467f032a05df241cd59fde12c28395cd84) |
+| ERC-8004 endpoint moved to Vercel | [0x725b5b71…](https://testnet.bscscan.com/tx/0x725b5b718bbb6c6a9d7f6a2b21b2fc4ded8afe0f12f9be0c329795249728a5d6) |
 
 A paid call takes about 12–15 s end to end (charge tx + KMS decryption of the outcome).
 
@@ -122,9 +127,21 @@ Optional private price book (never committed): `.studio/veiltab-pricebook.json`
 
 Prices are cUSDC base units (6 decimals): 50000 = 0.05 cUSDC per call.
 
+## Hosting on Vercel
+
+`vercel.json` builds the static site from `web/` and runs the `/veiltab` API as one Node function ([`api/veiltab.ts`](api/veiltab.ts) → [`app/agent/src/veiltab/server.ts`](app/agent/src/veiltab/server.ts)), which also serves `/.well-known/agent-card.json` for the ERC-8004 endpoint. The agent still signs with its Studio keystore wallet and signing policy. The Studio runtime reads these production env vars (all secret, never committed):
+
+| Variable | Value |
+| --- | --- |
+| `WALLET_KEYSTORE_JSON` | the encrypted keystore JSON from `.studio/wallets/<address>.json` |
+| `WALLET_PASSWORD` | its unlock password |
+| `VEILTAB_PRICEBOOK_JSON` | optional private price book (same shape as above) |
+
+The A2A / ERC-8183 faces of the Studio agent run only under `bag dev` / `bag deploy`; the hosted function serves the VeilTab HTTP API.
+
 ## Demo script (3 minutes)
 
-1. Open `http://localhost:9000/veiltab/app/`, click **Use burner key**, send the burner ~0.005 tBNB.
+1. Open https://veiltab.vercel.app/app.html (or `http://localhost:9000/veiltab/app/app.html` locally), click **Use burner key**, send the burner ~0.005 tBNB.
 2. **Fund tab** with 1 USDC: mint, shield to cUSDC, set operator, encrypted deposit.
 3. **Call agent**: the agent charges an encrypted price and returns the exposure report.
 4. Compare **What everyone sees** (ciphertext handles) with **Decrypt my tab** (0.95 credit, 0.05 spent).
