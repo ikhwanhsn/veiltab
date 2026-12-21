@@ -6,7 +6,9 @@
   "description": "Demo client for VeilTab: fund a confidential tab and pay an agent per call",
   "scripts": {
     "veiltab": "tsx src/cli.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "buyer": "tsx src/buyer.ts",
+    "buyer:record": "tsx src/buyer.ts --log ../web/public/demo/buyer-run.jsonl"
   },
   "engines": {
     "node": ">=22"

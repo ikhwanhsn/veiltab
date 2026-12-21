@@ -326,3 +326,15 @@ explorer();
 matrix();
 timeline();
 toc();
+
+/**
+ * The agent API is a serverless function; a page view is the earliest hint that someone may pay
+ * for a call, so wake it in the background (the dApp shows the warm-up status itself).
+ */
+function prewarmAgent() {
+  if (document.body.classList.contains("app")) return;
+  const go = () => void fetch("/veiltab/warm", { cache: "no-store", keepalive: true }).catch(() => {});
+  if ("requestIdleCallback" in window) window.requestIdleCallback(go, { timeout: 3000 });
+  else setTimeout(go, 1500);
+}
+prewarmAgent();

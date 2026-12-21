@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    <!--@head-->
+    <title>VeilTab demo: an AI agent that pays another agent, privately</title>
+    <meta name="description" content="A one-command autonomous buyer agent finds VeilTab through ERC-8004, opens a confidential tab and pays per call with encrypted prices on BSC testnet." />
+    <meta property="og:title" content="VeilTab demo: an AI agent that pays another agent, privately" />
+    <meta property="og:description" content="A one-command autonomous buyer agent finds VeilTab through ERC-8004, opens a confidential tab and pays per call with encrypted prices on BSC testnet." />
+    <script type="module" src="./src/site.ts"></script>
+    <script type="module" src="./src/demo.ts"></script>
+  </head>
+  <body>
+    <!--@nav-->
+    <main id="main">
+      <section class="page-hero">
+        <div class="hero__bg" aria-hidden="true"><div class="gridlines"></div><div class="aurora aurora--a"></div><div class="aurora aurora--b"></div></div>
+        <div class="wrap">
+          <p class="eyebrow fade-up">Demo · agent-to-agent</p>
+          <h1 class="display fade-up" style="--d: 100ms">An agent that <em>pays agents.</em></h1>
+          <p class="lede fade-up" style="--d: 220ms">No human in the loop. A buyer agent finds the VeilTab seller through its ERC-8004 identity, opens a confidential tab, pays for every job with an encrypted price, tops itself up when a charge is refused, and reconciles its own books. Everything below is a real run against the live agent on BSC testnet.</p>
+          <div class="cmd fade-up" style="--d: 320ms">
+            <code><span class="cmd__p">$</span> git clone https://github.com/ikhwanhsn/veiltab &amp;&amp; cd veiltab &amp;&amp; pnpm install &amp;&amp; pnpm demo</code>
+            <button class="copy" type="button" data-copy="git clone https://github.com/ikhwanhsn/veiltab && cd veiltab && pnpm install && pnpm demo">copy</button>
+          </div>
+          <p class="cmd__note fade-up" style="--d: 380ms">First run prints a throwaway buyer address; send it ~0.002 tBNB from the <a href="https://t.me/bnbchain_official_bot" target="_blank" rel="noopener">faucet bot</a> and run again. Flags: <code>--jobs 3 --budget 0.5 --targets 0xA,0xB</code>.</p>
+        </div>
+      </section>
+
+      <section class="section section--tight">
+        <div class="wrap demo-grid">
+          <div class="term reveal" data-term>
+            <div class="term__bar">
+              <span class="term__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="term__title" data-term-title>pnpm demo · recorded run</span>
+              <span class="term__ctl">
+                <button class="chip" type="button" data-speed="1">1×</button>
+                <button class="chip is-on" type="button" data-speed="4">4×</button>
+                <button class="chip" type="button" data-replay>Replay</button>
+              </span>
+            </div>
+            <ol class="term__body" data-term-body aria-live="polite"></ol>
+          </div>
+
+          <aside class="demo-side">
+            <div class="card reveal">
+              <h3>What the buyer decides on its own</h3>
+              <ul class="decide">
+                <li><b>Who to pay.</b> Resolves agent #3319 in the ERC-8004 registry, reads its agent card, and checks the tab's on-chain <code>agent()</code> matches the API before trusting it.</li>
+                <li><b>When to fund.</b> Decrypts its own credit with its own permit; below the floor, it mints, shields to cUSDC and makes an encrypted deposit.</li>
+                <li><b>What to do on HTTP 402.</b> The refused charge deducted an encrypted zero; it tops up and retries with a new request.</li>
+                <li><b>When to stop.</b> Tracks decrypted spend against its session budget, then reconciles price per call privately.</li>
+              </ul>
+            </div>
+            <div class="card reveal" style="--d: 80ms">
+              <h3>Paid-call latency</h3>
+              <table class="lat" data-lat>
+                <thead><tr><th></th><th>before</th><th>after</th></tr></thead>
+                <tbody>
+                  <tr><td>warm call</td><td>19.7–23.1 s</td><td>6.8–7.8 s</td></tr>
+                  <tr><td>cold, no warm-up</td><td>28–36 s</td><td>13.5 s</td></tr>
+                  <tr><td>cold, page pre-warmed</td><td>28–36 s</td><td>≈ warm</td></tr>
+                </tbody>
+              </table>
+              <p class="lat__note">Before: production. After: the same code on a staging agent, end to end on BSC testnet. The floor is the Zama KMS decrypting <code>covered: yes/no</code> (~6 s). Prices are pre-encrypted one-time ciphertexts, receipts are polled every 250 ms, and the page wakes the agent before you click.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="section section--tight">
+        <div class="wrap">
+          <div class="section__head"><p class="eyebrow">On-chain trail of this run</p><h2 class="h2">Every step is a <em>public</em> transaction. No amount is.</h2></div>
+          <ul class="txs card" data-txs></ul>
+        </div>
+      </section>
+    </main>
+    <!--@footer-->
+  </body>
+</html>

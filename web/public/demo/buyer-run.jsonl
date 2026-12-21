@@ -1,0 +1,17 @@
+{"ms":0,"kind":"meta","text":"","recordedAt":"2026-12-21T08:07:53.240Z","seller":"https://veiltab.vercel.app/veiltab","buyer":"0x2025D6655e3526f05e5f40F2C153D8FBbf1D1794"}
+{"ms":26,"kind":"head","text":"VeilTab buyer agent · 0x2025D6655e3526f05e5f40F2C153D8FBbf1D1794"}
+{"ms":144,"kind":"step","text":"gas 0.0076 tBNB · session budget 0.5 cUSDC · 3 jobs"}
+{"ms":145,"kind":"think","text":"looking up seller agent #3319 in the ERC-8004 identity registry"}
+{"ms":193,"kind":"step","text":"registry: \"VeilTab agent\", owner 0x6b2027a8…F84f, card https://veiltab.vercel.app/.well-known/agent-card.json"}
+{"ms":373,"kind":"ok","text":"seller VeilTab agent at https://veiltab.vercel.app/veiltab, tab 0x8fae508e…488e, agent 0x6b2027a8…F84f (checked on-chain)"}
+{"ms":3386,"kind":"ok","text":"my tab (decrypted with my own permit): credit 1 cUSDC, spent 0 cUSDC, 0 calls"}
+{"ms":3386,"kind":"step","text":"job 1/3: privacy exposure report for 0x6b2027a8…F84f"}
+{"ms":23479,"kind":"ok","text":"paid & served in 20.1 s · exposure 50/100 · 22 txs sent · charge 0x00cdbfb3…e201","tx":"0x00cdbfb3111531e4a04cd75ec4845338e5747d438ec20a0ffd844ea9f733e201","latencyMs":20092,"score":50}
+{"ms":26499,"kind":"step","text":"job 2/3: privacy exposure report for 0x8FaE508E…488e"}
+{"ms":46179,"kind":"ok","text":"paid & served in 19.7 s · exposure 10/100 · contract · charge 0x6bb317f7…e1c4","tx":"0x6bb317f73fca595ec368f1128019b7fae9bffcf3c93b514f359fd533d0f2e1c4","latencyMs":19676,"score":10}
+{"ms":49072,"kind":"step","text":"job 3/3: privacy exposure report for 0xbD875FBC…9e78"}
+{"ms":68872,"kind":"ok","text":"paid & served in 19.8 s · exposure 60/100 · contract · charge 0xa894fc36…f40f","tx":"0xa894fc367ff2dc3cc5479fe98bc06a98d9e793dae8033c96d7672afefaf5f40f","latencyMs":19798,"score":60}
+{"ms":71352,"kind":"result","text":"most exposed address: 0xbD875FBC6048461f703691793049Da082CeF9e78 (60/100); advice: shield its public balances into cUSDC"}
+{"ms":71353,"kind":"result","text":"session: 3 paid calls, 0.15 cUSDC spent (0.05 cUSDC each, a price only I and the seller can decrypt), credit left 0.85 cUSDC","calls":3,"spent":"150000","credit":"850000"}
+{"ms":71353,"kind":"result","text":"latency per paid call: avg 19.9 s, best 19.7 s"}
+{"ms":71353,"kind":"result","text":"what a block explorer saw: credit 0x336519cf…0500, spent 0x91315755…0500 (ciphertext handles), 3 charges. No amounts."}

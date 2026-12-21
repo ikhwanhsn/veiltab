@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 
-const pages = ["index", "how-it-works", "security", "roadmap", "about", "app"];
+const pages = ["index", "how-it-works", "security", "roadmap", "about", "demo", "app"];
 
 function partials(): Plugin {
   const read = (name: string) => readFileSync(resolve(__dirname, "partials", `${name}.html`), "utf8");
@@ -37,6 +37,7 @@ export default defineConfig({
       "^/veiltab$": "http://127.0.0.1:9000",
       "/veiltab/call": "http://127.0.0.1:9000",
       "/veiltab/observer": "http://127.0.0.1:9000",
+      "/veiltab/warm": "http://127.0.0.1:9000",
     },
   },
 });

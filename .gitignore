@@ -29,3 +29,4 @@ client/.env
 .env*
 !.env.example
 .vercel
+client/.buyer.env
