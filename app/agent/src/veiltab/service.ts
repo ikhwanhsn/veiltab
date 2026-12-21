@@ -153,18 +153,25 @@ export class VeilTabAgent {
     return Object.fromEntries([...this.pool].map(([k, v]) => [k, v.length]));
   }
 
-  private warming: Promise<Record<string, number>> | null = null;
+  private primed: Promise<Record<string, number>> | null = null;
 
   /**
    * Cold-start primer: loads the FHE public key, signs the agent's decryption permit and fills the
-   * price pool, so the first paid call after a cold start costs the same as a warm one.
+   * price pool, so the first paid call after a cold start costs the same as a warm one. Later calls
+   * only top the pool back up (a no-op when it is full).
    */
-  warm(): Promise<Record<string, number>> {
-    this.warming ??= (async () => {
+  async warm(): Promise<Record<string, number>> {
+    const fill = () => Promise.all(knownPrices().map((p) => this.refillPrice(p)));
+    if (this.primed) {
+      const t0 = Date.now();
+      await Promise.all([this.primed, fill()]);
+      return { refill: Date.now() - t0 };
+    }
+    this.primed = (async () => {
       const timings: Record<string, number> = {};
       const t0 = Date.now();
       await Promise.all([
-        Promise.all(knownPrices().map((p) => this.refillPrice(p))).then(() => (timings.encryptPool = Date.now() - t0)),
+        fill().then(() => (timings.encryptPool = Date.now() - t0)),
         this.read<Hex>("lifetimeRevenue")
           .then((h) => withRetry("prime permit", () => decryptHandles(this.sdk, this.tab, [h]), 3, 1000))
           .then(() => (timings.decryptPermit = Date.now() - t0)),
@@ -172,10 +179,10 @@ export class VeilTabAgent {
       timings.total = Date.now() - t0;
       return timings;
     })().catch((e) => {
-      this.warming = null;
+      this.primed = null;
       throw e;
     });
-    return this.warming;
+    return this.primed;
   }
 
   /**

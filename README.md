@@ -5,7 +5,7 @@ Clients prepay an agent in a confidential stablecoin. The agent meters every cal
 
 Built for the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon) (Zama track: Confidential Onchain Finance) on **BNB Agent Studio** + **Zama Protocol** + **ERC-7984 cUSDC**, live on BSC testnet.
 
-**Live:** https://veiltab.vercel.app (site) · https://veiltab.vercel.app/app.html (dApp) · https://veiltab.vercel.app/veiltab (agent API) · [agent card](https://veiltab.vercel.app/.well-known/agent-card.json)
+**Live:** https://veiltab.vercel.app (site) · https://veiltab.vercel.app/app.html (dApp) · https://veiltab.vercel.app/demo.html (buyer-agent demo) · https://veiltab.vercel.app/veiltab (agent API) · [agent card](https://veiltab.vercel.app/.well-known/agent-card.json)
 
 Repository: https://github.com/ikhwanhsn/veiltab
 
@@ -87,7 +87,38 @@ Verified end-to-end runs (18 Dec 2026):
 | Paid call against the hosted Vercel agent (19 Dec) | [0xf45bf64b…](https://testnet.bscscan.com/tx/0xf45bf64b4ce35558a40bc1f7861a7b467f032a05df241cd59fde12c28395cd84) |
 | ERC-8004 endpoint moved to Vercel | [0x725b5b71…](https://testnet.bscscan.com/tx/0x725b5b718bbb6c6a9d7f6a2b21b2fc4ded8afe0f12f9be0c329795249728a5d6) |
 
-A paid call takes about 12–15 s end to end (charge tx + KMS decryption of the outcome).
+A warm paid call takes about 7 s end to end; see [Speed](#speed).
+
+## Buyer-agent demo
+
+An autonomous buyer agent ([`client/src/buyer.ts`](client/src/buyer.ts)) pays VeilTab per call with no human in the loop:
+
+```bash
+git clone https://github.com/ikhwanhsn/veiltab && cd veiltab && pnpm install && pnpm demo
+```
+
+1. **Discovers the seller** from its ERC-8004 identity (agent #3319 in the registry `0x8004A818…BD9e`): registration → agent card → `/veiltab`, then checks that the tab's on-chain `agent()` matches the API.
+2. **Opens or refills its tab** when its own decrypted credit is below a floor: mint USDCMock, shield to cUSDC, encrypted deposit.
+3. **Pays per job** (a privacy exposure report per address), streaming the agent's stages. On HTTP 402 (charge refused, an encrypted zero was deducted) it tops up and retries; on 500 it retries the same signed request, which is never charged twice.
+4. **Reconciles privately**: decrypts its spend and derives its own per-call price, which no observer can see.
+
+The first run creates a throwaway key in `client/.buyer.env` (gitignored) and prints its address to fund with ~0.002 tBNB. Flags: `pnpm demo --jobs 3 --budget 0.5 --top-up 0.3 --targets 0xA,0xB`; env `BUYER_PRIVATE_KEY`, `VEILTAB_AGENT_URL` (skip discovery). `pnpm --filter veiltab-client buyer:record` rewrites the run log replayed on [`/demo.html`](https://veiltab.vercel.app/demo.html).
+
+## Speed
+
+| Paid call | Before (production, 21 Dec) | After (same code on a staging agent, BSC testnet) |
+| --- | --- | --- |
+| Warm | 19.7–23.1 s | 6.8–7.8 s |
+| First call after idle, no warm-up | 28–36 s | 13.5 s |
+| First call after the page pre-warmed the agent | 28–36 s | same as warm |
+
+Where the time went and what changed:
+
+- **Encrypting the price** (~4 s: local ZK proof + relayer input proof). The agent now keeps one pre-encrypted, single-use ciphertext per price and refills it while the KMS decrypts the previous charge. Ciphertexts are keyed by price, never by client, and used once, so two charges can't be linked by a repeated handle.
+- **Waiting for the receipt** (up to 4 s): viem's default polling interval; BSC testnet blocks land in under a second, so the agent polls every 250 ms. The separate `simulateContract` round-trip is gone (gas estimation still surfaces `RequestAlreadyCharged` before broadcast).
+- **KMS user-decryption of `covered`** (~6 s) is the floor and stays: the agent must learn the outcome before it serves.
+- **Cold start**: `GET /veiltab/warm` loads the wallet, the FHE public key and the agent's decryption permit and fills the price pool. Every site page calls it in the background, and the dApp shows its status. Vercel Hobby crons run once a day, so [`.github/workflows/keep-warm.yml`](.github/workflows/keep-warm.yml) pings it every 5 minutes instead (best-effort GitHub schedule, no gas).
+- **Progress**: `POST /veiltab/call` with `Accept: application/x-ndjson` streams one line per real stage (`encrypting`, `charging`, `decrypting`, `serving`, then `done` with the usual status and body). The dApp turns it into a five-step tracker with per-step timings; plain JSON clients are unchanged and now also get a `timings` object.
 
 ## Repository
 
@@ -95,8 +126,8 @@ A paid call takes about 12–15 s end to end (charge tx + KMS decryption of the 
 | --- | --- |
 | [`contracts/`](contracts) | `VeilTab.sol` (Hardhat 3 + `@fhevm/solidity` + OpenZeppelin Confidential Contracts) and tests on the FHEVM mock |
 | [`app/agent/`](app/agent) | BNB Agent Studio seller agent (`bag init`). VeilTab lives in [`src/veiltab/`](app/agent/src/veiltab): Studio-wallet viem account, Zama SDK (node), charge + decrypt service, HTTP routes, the paid work (wallet exposure report) |
-| [`client/`](client) | CLI client: fund, call, status, close |
-| [`web/`](web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`), `how-it-works.html`, `security.html`, `roadmap.html`, `about.html`, and the dApp (`app.html`, `@zama-fhe/sdk` web: connect or burner wallet, fund, pay, decrypt, observer feed). Shared nav/footer live in `web/partials/` |
+| [`client/`](client) | CLI client (fund, call, status, close) and the autonomous buyer agent (`pnpm demo`) |
+| [`web/`](web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`), `how-it-works.html`, `security.html`, `roadmap.html`, `about.html`, `demo.html` (recorded buyer-agent run), and the dApp (`app.html`, `@zama-fhe/sdk` web: connect or burner wallet, fund, pay, decrypt, observer feed). Shared nav/footer live in `web/partials/` |
 | [`shared/`](shared) | ABI + bytecode export and the testnet deployment record |
 
 ## Run it
