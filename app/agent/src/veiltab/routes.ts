@@ -41,6 +41,27 @@ export function veilTabRouter(): Router {
     }
   });
 
+  /**
+   * Cold-start primer, safe to call often: loads the agent wallet, the FHE public key and the
+   * agent's decryption permit, and pre-encrypts the next price. The dApp pings it on page load.
+   */
+  router.get("/warm", async (_req, res) => {
+    const started = Date.now();
+    const cold = agent === null;
+    try {
+      const a = getAgent();
+      const timings = await a.warm();
+      res.set("cache-control", "no-store").json({ warm: true, cold, ms: Date.now() - started, timings, pool: a.pooledPrices() });
+    } catch (e) {
+      res.status(503).json({ warm: false, error: (e as Error).message });
+    }
+  });
+
+  /**
+   * Paid call. With `Accept: application/x-ndjson` the response streams one JSON line per real
+   * stage (encrypting, charging, decrypting, serving) and ends with a `done` line carrying the
+   * same body and status as the plain JSON response.
+   */
   router.post("/call", express.json(), async (req, res) => {
     const { client, target, requestId, signature } = (req.body ?? {}) as Record<string, string>;
     if (!isAddress(client ?? "") || !isAddress(target ?? "") || !isHex(requestId) || requestId.length !== 66 || !isHex(signature)) {
@@ -57,26 +78,48 @@ export function veilTabRouter(): Router {
       res.status(401).json({ error: "signature does not match client" });
       return;
     }
+
+    const stream = String(req.headers.accept ?? "").includes("application/x-ndjson");
+    const started = Date.now();
+    const emit = (line: Record<string, unknown>) => {
+      if (stream) res.write(JSON.stringify({ ...line, ms: Date.now() - started }) + "\n");
+    };
+    const finish = (status: number, body: Record<string, unknown>) => {
+      if (!stream) {
+        res.status(status).json(body);
+        return;
+      }
+      emit({ stage: "done", status, body });
+      res.end();
+    };
+    if (stream) {
+      res.status(200).set({ "content-type": "application/x-ndjson", "cache-control": "no-store", "x-accel-buffering": "no" });
+      res.flushHeaders();
+    }
+
     try {
-      const started = Date.now();
-      const charge = await a.charge(getAddress(client), requestId as Hex);
+      const charge = await a.charge(getAddress(client), requestId as Hex, (stage, detail) => emit({ stage, ...detail }));
       if (!charge.ok) {
-        res.status(402).json({
+        finish(402, {
           error: "tab cannot cover this call; nothing was deducted",
           chargeTx: charge.txHash,
+          timings: charge.timings,
           fundWith: "deposit cUSDCMock into the tab (POST deposit via the client CLI)",
         });
         return;
       }
+      emit({ stage: "serving" });
+      const t = Date.now();
       const report = await exposureReport(a.publicClient, getAddress(target));
-      res.json({ paid: true, resumed: charge.resumed, chargeTx: charge.txHash, chargeMs: Date.now() - started, result: report });
+      const timings = { ...charge.timings, serve: Date.now() - t, total: Date.now() - started };
+      finish(200, { paid: true, resumed: charge.resumed, chargeTx: charge.txHash, chargeMs: Date.now() - started, timings, result: report });
     } catch (e) {
       if (e instanceof RequestAlreadyChargedError) {
-        res.status(409).json({ error: "requestId already charged" });
+        finish(409, { error: "requestId already charged" });
         return;
       }
       console.error("[veiltab] call failed", e);
-      res.status(500).json({ error: "charge failed; retry the same request (it is idempotent per requestId)", requestId });
+      finish(500, { error: "charge failed; retry the same request (it is idempotent per requestId)", requestId });
     }
   });
 

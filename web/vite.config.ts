@@ -37,6 +37,7 @@ export default defineConfig({
       "^/veiltab$": "http://127.0.0.1:9000",
       "/veiltab/call": "http://127.0.0.1:9000",
       "/veiltab/observer": "http://127.0.0.1:9000",
+      "/veiltab/warm": "http://127.0.0.1:9000",
     },
   },
 });

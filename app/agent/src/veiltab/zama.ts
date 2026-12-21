@@ -13,7 +13,8 @@ import { chain, rpcUrl } from "./chain.js";
 
 export function clients(account: Account) {
   const transport = http(rpcUrl, { retryCount: 4 });
-  const publicClient = createPublicClient({ chain, transport });
+  // BSC testnet lands blocks in under a second; viem's 4 s default would idle most of that.
+  const publicClient = createPublicClient({ chain, transport, pollingInterval: 250 });
   const walletClient = createWalletClient({ account, chain, transport });
   return { publicClient, walletClient };
 }

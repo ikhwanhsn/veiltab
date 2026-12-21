@@ -188,6 +188,75 @@ $("fund").onclick = () =>
     void loadEvents();
   });
 
+type Stage = "signing" | "encrypting" | "charging" | "decrypting" | "serving";
+const STAGES: Stage[] = ["signing", "encrypting", "charging", "decrypting", "serving"];
+
+/** Drives the five-step tracker from the agent's streamed stage lines; each step shows its own duration. */
+function stageTracker() {
+  const list = $("stages");
+  list.hidden = false;
+  const items = new Map(STAGES.map((s) => [s, list.querySelector<HTMLElement>(`[data-stage="${s}"]`)!]));
+  for (const li of items.values()) {
+    li.classList.remove("is-active", "is-done", "is-failed");
+    li.querySelector("time")!.textContent = "";
+  }
+  let current: Stage | null = null;
+  let since = performance.now();
+  const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+  const tick = window.setInterval(() => {
+    if (current) items.get(current)!.querySelector("time")!.textContent = secs(performance.now() - since);
+  }, 100);
+  const close = (cls: "is-done" | "is-failed") => {
+    if (!current) return;
+    const li = items.get(current)!;
+    li.classList.remove("is-active");
+    li.classList.add(cls);
+    li.querySelector("time")!.textContent = secs(performance.now() - since);
+  };
+  return {
+    enter(stage: Stage, note?: string) {
+      if (stage === current) return;
+      close("is-done");
+      current = stage;
+      since = performance.now();
+      const li = items.get(stage)!;
+      li.classList.add("is-active");
+      if (note) li.title = note;
+    },
+    finish(ok: boolean) {
+      close(ok ? "is-done" : "is-failed");
+      current = null;
+      clearInterval(tick);
+    },
+  };
+}
+
+/** POST /veiltab/call asking for NDJSON stage lines; falls back to a plain JSON body (errors, older agents). */
+async function paidCall(payload: object, onStage: (stage: Stage, line: Record<string, unknown>) => void) {
+  const res = await fetch("/veiltab/call", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/x-ndjson" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.headers.get("content-type")?.includes("ndjson") || !res.body) {
+    return { status: res.status, body: (await res.json()) as Record<string, any> };
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (value) buf += value;
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = JSON.parse(buf.slice(0, nl)) as Record<string, any>;
+      buf = buf.slice(nl + 1);
+      if (line.stage === "done") return { status: line.status as number, body: line.body as Record<string, any> };
+      onStage(line.stage as Stage, line);
+    }
+    if (done) throw new Error("agent closed the stream before the call finished; retry (requests are idempotent)");
+  }
+}
+
 $("call").onclick = () =>
   busy("call", async () => {
     needWallet();
@@ -196,18 +265,23 @@ $("call").onclick = () =>
     const bytes = crypto.getRandomValues(new Uint8Array(32));
     const requestId = `0x${[...bytes].map((b) => b.toString(16).padStart(2, "0")).join("")}` as Hex;
     const message = `VeilTab call\ntab: ${getAddress(info!.tab)}\nrequest: ${requestId}\ntarget: ${target}`;
-    const signature = await walletClient!.signMessage({ account: account as never, message });
-    log("agent is charging your tab with an encrypted price…");
+    const stages = stageTracker();
+    $("result").textContent = "";
+    stages.enter("signing");
     const started = performance.now();
-    const res = await fetch("/veiltab/call", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ client: addr(), target, requestId, signature }),
-    });
-    const body = await res.json();
-    $("result").textContent = `HTTP ${res.status} · ${Math.round(performance.now() - started)} ms\n\n${JSON.stringify(body, null, 2)}`;
-    log(res.ok ? `paid call served: ${tx(body.chargeTx)}` : body.error, res.ok ? "ok" : "bad");
-    if (res.ok) progress("call");
+    let ok = false;
+    try {
+      const signature = await walletClient!.signMessage({ account: account as never, message });
+      const { status, body } = await paidCall({ client: addr(), target, requestId, signature }, (stage, line) =>
+        stages.enter(stage, stage === "encrypting" && line.pooled ? "pre-encrypted ciphertext, used once" : undefined),
+      );
+      ok = status === 200;
+      $("result").textContent = `HTTP ${status} · ${Math.round(performance.now() - started)} ms\n\n${JSON.stringify(body, null, 2)}`;
+      log(ok ? `paid call served: ${tx(body.chargeTx)}` : body.error, ok ? "ok" : "bad");
+    } finally {
+      stages.finish(ok);
+    }
+    if (ok) progress("call");
     await showPublic();
     void loadEvents();
   });
@@ -277,6 +351,25 @@ async function loadEvents() {
 }
 $("refresh").onclick = () => busy("refresh", loadEvents);
 
+/** Wake the serverless agent while the visitor is still reading, so their first paid call is a warm one. */
+async function warmAgent() {
+  const pill = $("agent-pill");
+  const text = $("agent-pill-text");
+  const started = performance.now();
+  try {
+    const res = await fetch("/veiltab/warm", { cache: "no-store" });
+    const body = (await res.json()) as { warm?: boolean; cold?: boolean };
+    if (!res.ok || !body.warm) throw new Error();
+    const secs = ((performance.now() - started) / 1000).toFixed(1);
+    pill.dataset.state = "ready";
+    text.textContent = body.cold ? `Agent ready: cold start absorbed in ${secs} s, before your first call` : `Agent warm (${secs} s): wallet, FHE key and permit loaded`;
+  } catch {
+    pill.dataset.state = "down";
+    text.textContent = "Agent warm-up failed; the first call may take longer";
+  }
+}
+
+void warmAgent();
 try {
   const res = await fetch("/veiltab");
   if (!res.ok) throw new Error(`agent API returned ${res.status}`);

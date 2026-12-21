@@ -22,6 +22,7 @@
             <li data-progress="call"><span>3</span>Pay agent</li>
             <li data-progress="decrypt"><span>4</span>Decrypt</li>
           </ol>
+          <p class="agent-pill" id="agent-pill" data-state="warming"><span class="agent-pill__dot" aria-hidden="true"></span><span id="agent-pill-text">Waking the agent: loading its wallet, the FHE key and its decryption permit…</span></p>
         </div>
       </section>
 
@@ -49,6 +50,13 @@
             <label class="field field--grow"><span>Address to scan</span><input id="target" placeholder="0x… (default: your address)" /></label>
             <button class="btn btn--gold" id="call">Call agent</button>
           </div>
+          <ol class="stages" id="stages" aria-label="Paid call progress" hidden>
+            <li data-stage="signing"><b>Sign request</b><span>your wallet signs the request id (EIP-191)</span><time></time></li>
+            <li data-stage="encrypting"><b>Encrypt price</b><span>agent picks a one-time FHE ciphertext of your private price</span><time></time></li>
+            <li data-stage="charging"><b>Charge on-chain</b><span>VeilTab.charge: credit −= select(price ≤ credit, price, 0)</span><time></time></li>
+            <li data-stage="decrypting"><b>Decrypt outcome</b><span>Zama KMS reveals only covered: yes/no to the agent</span><time></time></li>
+            <li data-stage="serving"><b>Serve result</b><span>the paid job runs only if the charge was covered</span><time></time></li>
+          </ol>
           <pre id="result" class="out" aria-live="polite"></pre>
         </section>
 
