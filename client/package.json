@@ -7,7 +7,8 @@
   "scripts": {
     "veiltab": "tsx src/cli.ts",
     "typecheck": "tsc --noEmit",
-    "buyer": "tsx src/buyer.ts"
+    "buyer": "tsx src/buyer.ts",
+    "buyer:record": "tsx src/buyer.ts --log ../web/public/demo/buyer-run.jsonl"
   },
   "engines": {
     "node": ">=22"

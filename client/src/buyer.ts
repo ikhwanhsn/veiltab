@@ -58,6 +58,7 @@ const budget = parseUnits(opts.budget!, 6);
 const topUp = parseUnits(opts["top-up"]!, 6);
 const minCredit = parseUnits(opts["min-credit"]!, 6);
 const logFile = opts.log ?? process.env.BUYER_LOG;
+if (logFile) writeFileSync(logFile, "");
 
 const tabAbi = parseAbi([
   "function agent() view returns (address)",
@@ -252,6 +253,10 @@ async function main() {
   say("step", `gas ${Number(formatEther(gas)).toFixed(4)} tBNB · session budget ${cusdc(budget)} · ${opts.jobs} jobs`);
 
   const seller = await discover();
+  if (logFile) {
+    const meta = { ms: 0, kind: "meta", text: "", recordedAt: new Date().toISOString(), seller: seller.api, buyer: account.address };
+    writeFileSync(logFile, JSON.stringify(meta) + "\n" + readFileSync(logFile, "utf8"));
+  }
   let tab = await myTab(seller.tab);
   say("ok", `my tab (decrypted with my own permit): credit ${cusdc(tab.credit)}, spent ${cusdc(tab.spent)}, ${tab.calls} calls`);
 
