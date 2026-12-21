@@ -5,7 +5,7 @@ Clients prepay an agent in a confidential stablecoin. The agent meters every cal
 
 Built for the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon) (Zama track: Confidential Onchain Finance) on **BNB Agent Studio** + **Zama Protocol** + **ERC-7984 cUSDC**, live on BSC testnet.
 
-**Live:** https://veiltab.vercel.app (site) · https://veiltab.vercel.app/app.html (dApp) · https://veiltab.vercel.app/demo.html (buyer-agent demo) · https://veiltab.vercel.app/veiltab (agent API) · [agent card](https://veiltab.vercel.app/.well-known/agent-card.json)
+**Live:** https://veiltab.vercel.app (site) · https://veiltab.vercel.app/app.html (dApp) · https://veiltab.vercel.app/demo.html (buyer-agent demo) · https://veiltab.vercel.app/auditor.html (auditor view) · https://veiltab.vercel.app/veiltab (agent API) · [agent card](https://veiltab.vercel.app/.well-known/agent-card.json)
 
 Repository: https://github.com/ikhwanhsn/veiltab
 
@@ -89,6 +89,19 @@ Verified end-to-end runs (18 Dec 2026):
 
 A warm paid call takes about 7 s end to end; see [Speed](#speed).
 
+## Auditor view (selective disclosure)
+
+[`/auditor.html`](https://veiltab.vercel.app/auditor.html) plays the auditor the agent appointed on-chain. It reads the contract's disclosure policy and decrypts the agent's revenue and lifetime revenue with the auditor's EIP-712 permit. It then asks the Zama KMS for a client's tab credit with the same permit, and the KMS refuses because the contract never granted that handle. The demo auditor key is derived from the public phrase `veiltab:demo-auditor:v1` so anyone can play the auditor on testnet. A real auditor connects its own wallet.
+
+The agent appoints the auditor through fixed code, `setVeilTabAuditor()` in [`app/agent/src/signing.ts`](app/agent/src/signing.ts). The only way to reach it is `POST /veiltab/admin/auditor` with `Authorization: Bearer $VEILTAB_ADMIN_SECRET`; the bearer is compared in constant time, and if the secret is unset the route returns 404. It is not an LLM or MCP tool. Locally, `pnpm --filter veiltab-agent veiltab:books auditor <addr>` does the same with the keystore.
+
+```bash
+# the secret is read from a file into a header, never placed in argv or shell history
+curl -sS -X POST https://veiltab.vercel.app/veiltab/admin/auditor \
+  -H @admin-auth.header -H 'content-type: application/json' \
+  -d '{"auditor":"0x…"}'   # admin-auth.header holds one line: Authorization: Bearer <secret>
+```
+
 ## Buyer-agent demo
 
 An autonomous buyer agent ([`client/src/buyer.ts`](client/src/buyer.ts)) pays VeilTab per call with no human in the loop:
@@ -127,7 +140,7 @@ Where the time went and what changed:
 | [`contracts/`](contracts) | `VeilTab.sol` (Hardhat 3 + `@fhevm/solidity` + OpenZeppelin Confidential Contracts) and tests on the FHEVM mock |
 | [`app/agent/`](app/agent) | BNB Agent Studio seller agent (`bag init`). VeilTab lives in [`src/veiltab/`](app/agent/src/veiltab): Studio-wallet viem account, Zama SDK (node), charge + decrypt service, HTTP routes, the paid work (wallet exposure report) |
 | [`client/`](client) | CLI client (fund, call, status, close) and the autonomous buyer agent (`pnpm demo`) |
-| [`web/`](web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`), `how-it-works.html`, `security.html`, `roadmap.html`, `about.html`, `demo.html` (recorded buyer-agent run), and the dApp (`app.html`, `@zama-fhe/sdk` web: connect or burner wallet, fund, pay, decrypt, observer feed). Shared nav/footer live in `web/partials/` |
+| [`web/`](web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`), `how-it-works.html`, `security.html`, `roadmap.html`, `about.html`, `demo.html` (recorded buyer-agent run), `auditor.html` (auditor decrypts revenue only), and the dApp (`app.html`, `@zama-fhe/sdk` web: connect or burner wallet, fund, pay, decrypt, observer feed). Shared nav/footer live in `web/partials/` |
 | [`shared/`](shared) | ABI + bytecode export and the testnet deployment record |
 
 ## Run it
@@ -167,6 +180,7 @@ Prices are cUSDC base units (6 decimals): 50000 = 0.05 cUSDC per call.
 | `WALLET_KEYSTORE_JSON` | the encrypted keystore JSON from `.studio/wallets/<address>.json` |
 | `WALLET_PASSWORD` | its unlock password |
 | `VEILTAB_PRICEBOOK_JSON` | optional private price book (same shape as above) |
+| `VEILTAB_ADMIN_SECRET` | 32+ char bearer for `POST /veiltab/admin/auditor`; unset disables admin routes |
 
 The A2A / ERC-8183 faces of the Studio agent run only under `bag dev` / `bag deploy`; the hosted function serves the VeilTab HTTP API.
 

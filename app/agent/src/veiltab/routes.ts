@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import express, { type Router } from "express";
@@ -7,6 +8,18 @@ import { exposureReport } from "./exposure.js";
 import { RequestAlreadyChargedError, requestMessage, VeilTabAgent } from "./service.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Admin bearer check against VEILTAB_ADMIN_SECRET (32+ chars). Constant-time on digests; the
+ * secret and the presented token are never logged or echoed. Unset secret disables admin routes.
+ */
+function adminState(authorization: string | undefined): "disabled" | "denied" | "ok" {
+  const secret = process.env.VEILTAB_ADMIN_SECRET;
+  if (!secret || secret.length < 32) return "disabled";
+  const token = authorization?.startsWith("Bearer ") ? authorization.slice(7) : "";
+  const digest = (v: string) => createHash("sha256").update(v).digest();
+  return token && timingSafeEqual(digest(token), digest(secret)) ? "ok" : "denied";
+}
 
 /**
  * VeilTab HTTP face. A client signs a request, the agent charges the client's confidential tab
@@ -120,6 +133,31 @@ export function veilTabRouter(): Router {
       }
       console.error("[veiltab] call failed", e);
       finish(500, { error: "charge failed; retry the same request (it is idempotent per requestId)", requestId });
+    }
+  });
+
+  /**
+   * Admin: appoint the revenue auditor. Bearer-protected, fixed code path into signing.ts, not an
+   * LLM or MCP tool. signing.ts is imported lazily so paid calls do not pay for it at cold start.
+   */
+  router.post("/admin/auditor", express.json(), async (req, res) => {
+    res.set("cache-control", "no-store");
+    const state = adminState(req.headers.authorization);
+    if (state !== "ok") {
+      res.status(state === "disabled" ? 404 : 401).json({ error: state === "disabled" ? "not found" : "unauthorized" });
+      return;
+    }
+    const { auditor } = (req.body ?? {}) as { auditor?: string };
+    if (!isAddress(auditor ?? "")) {
+      res.status(400).json({ error: "expected { auditor: address }" });
+      return;
+    }
+    try {
+      const { setVeilTabAuditor } = await import("../signing.js");
+      res.json(await setVeilTabAuditor(getAddress(auditor!)));
+    } catch (e) {
+      console.error("[veiltab] setAuditor failed:", (e as Error).message);
+      res.status(500).json({ error: "setAuditor failed" });
     }
   });
 
