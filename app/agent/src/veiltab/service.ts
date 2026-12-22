@@ -16,17 +16,21 @@ import {
 } from "viem";
 import { agentAccount } from "./account.js";
 import { CUSDC, deployment, type Deployment, veilTabAbi } from "./chain.js";
-import { clients, decryptHandles, encryptU64, encryptU64Background, zamaSdk } from "./zama.js";
+import { PricePool } from "./pricePool.js";
+import { clients, decryptHandles, encryptU64Background, zamaSdk } from "./zama.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_PRICE = 50_000n;
-/** Ciphertexts kept ready per price: one encryption takes ~10 s of CPU on a one-vCPU instance, so two cover a burst. */
-const POOL_DEPTH = 2;
+/**
+ * Background encryption budget within one invocation (vercel.json maxDuration: 60 s). Hitting the
+ * limit kills the instance and its pool, so start nothing after 40 s and let go by 55 s.
+ */
+const REFILL_START_MS = 40_000;
+const REFILL_END_MS = 55_000;
 
 export class RequestAlreadyChargedError extends Error {}
 
 export type ChargeStage = "encrypting" | "charging" | "decrypting";
-type EncryptedInput = { handle: Hex; inputProof: Hex };
 
 interface DecodedLog {
   eventName: string;
@@ -47,7 +51,7 @@ export function priceFor(client: Address): bigint {
   return BigInt(entry?.[1] ?? book.default ?? DEFAULT_PRICE);
 }
 
-/** Every distinct price in the private book (plus the default), for pre-encryption at warm-up. */
+/** Every distinct price in the private book, default first, for pre-encryption. */
 export function knownPrices(): bigint[] {
   const file =
     process.env.VEILTAB_PRICEBOOK ?? resolve(here, "../../../../.studio/veiltab-pricebook.json");
@@ -122,65 +126,40 @@ export class VeilTabAgent {
     return { hash, logs: parseEventLogs({ abi: this.abi, logs: receipt.logs }) as unknown as DecodedLog[] };
   }
 
-  /**
-   * One-time encrypted price inputs, keyed by cleartext price (never by client). Encrypting an
-   * input means a local ZK proof plus a relayer round-trip (4 s on a laptop, ~10 s of CPU on a
-   * one-vCPU function), so the agent keeps a few ready per price, refilled off-thread while the
-   * KMS decrypts the previous charge. Each ciphertext is used
-   * once, so observers cannot link two charges by a repeated handle.
-   */
-  private readonly pool = new Map<string, EncryptedInput[]>();
-  private readonly refilling = new Map<string, Promise<void>>();
-
-  private takeEncryptedPrice(price: bigint): EncryptedInput | undefined {
-    return this.pool.get(price.toString())?.shift();
-  }
-
-  refillPrice(price: bigint, target = POOL_DEPTH): Promise<void> {
-    const key = price.toString();
-    const running = this.refilling.get(key);
-    if (running) return running;
-    const job = (async () => {
-      while ((this.pool.get(key)?.length ?? 0) < target) {
-        const enc = await encryptU64Background(this.sdk, price, this.tab, this.account.address);
-        this.pool.set(key, [...(this.pool.get(key) ?? []), enc]);
-      }
-    })()
-      .catch((e) => console.warn("[veiltab] price pre-encryption failed", (e as Error).message))
-      .finally(() => this.refilling.delete(key));
-    this.refilling.set(key, job);
-    return job;
-  }
-
-  pooledPrices(): Record<string, number> {
-    return Object.fromEntries([...this.pool].map(([k, v]) => [k, v.length]));
-  }
-
-  private primed: Promise<Record<string, number>> | null = null;
+  private readonly pool = new PricePool((price) =>
+    encryptU64Background(this.sdk, price, this.tab, this.account.address),
+  );
 
   /**
-   * Cold-start primer: loads the FHE public key, signs the agent's decryption permit and fills the
-   * price pool, so the first paid call after a cold start costs the same as a warm one. Later calls
-   * only top the pool back up (a no-op when it is full).
+   * Top up the price pool on behalf of a request that started at `startedAt`. Hand the promise to
+   * the platform's waitUntil: a serverless instance is suspended once nothing is pending, and a
+   * refill makes no progress while suspended.
    */
-  async warm(): Promise<Record<string, number>> {
-    const fill = () => Promise.all(knownPrices().map((p) => this.refillPrice(p)));
-    if (this.primed) {
-      const t0 = Date.now();
-      await Promise.all([this.primed, fill()]);
-      return { refill: Date.now() - t0 };
-    }
-    this.primed = (async () => {
-      const timings: Record<string, number> = {};
-      const t0 = Date.now();
+  async refill(startedAt: number): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    const limit = new Promise<void>((r) => {
+      timer = setTimeout(r, Math.max(0, startedAt + REFILL_END_MS - Date.now()));
+    });
+    await Promise.race([this.pool.fill(knownPrices(), startedAt + REFILL_START_MS), limit]);
+    clearTimeout(timer);
+  }
+
+  private primed: Promise<void> | null = null;
+
+  /**
+   * Cold-start primer: loads the FHE public key, signs the agent's decryption permit and encrypts
+   * the default price once. It waits for nothing else, so neither the response nor its timing
+   * depends on the price book; `refill` pre-encrypts the rest.
+   */
+  warm(): Promise<void> {
+    this.primed ??= (async () => {
+      const price = knownPrices()[0]!;
       await Promise.all([
-        fill().then(() => (timings.encryptPool = Date.now() - t0)),
-        this.read<Hex>("lifetimeRevenue")
-          .then((h) => withRetry("prime permit", () => decryptHandles(this.sdk, this.tab, [h]), 3, 1000))
-          .then(() => (timings.decryptPermit = Date.now() - t0)),
+        this.pool.take(price).then((enc) => this.pool.put(price, enc)),
+        this.read<Hex>("lifetimeRevenue").then((h) =>
+          withRetry("prime permit", () => decryptHandles(this.sdk, this.tab, [h]), 3, 1000),
+        ),
       ]);
-      timings.total = Date.now() - t0;
-      return timings;
     })().catch((e) => {
       this.primed = null;
       throw e;
@@ -202,18 +181,17 @@ export class VeilTabAgent {
     const t0 = Date.now();
     const timings: Record<string, number> = {};
     const price = priceFor(client);
-    const pooled = this.takeEncryptedPrice(price);
-    onStage("encrypting", { pooled: Boolean(pooled) });
+    onStage("encrypting", { pooled: this.pool.has(price) });
     const [chargedFor, enc] = await Promise.all([
       this.read<Address>("chargedRequest", [requestId]),
-      pooled ? Promise.resolve(pooled) : encryptU64(this.sdk, price, this.tab, this.account.address),
+      this.pool.take(price),
     ]);
     timings.encrypt = Date.now() - t0;
     let txHash: Hex;
     let okHandle: Hex;
     let resumed = false;
     if (BigInt(chargedFor) !== 0n) {
-      if (pooled) this.pool.get(price.toString())?.unshift(pooled);
+      this.pool.put(price, enc);
       if (getAddress(chargedFor) !== getAddress(client)) throw new RequestAlreadyChargedError("request already charged");
       ({ txHash, okHandle } = await this.findCharge(requestId));
       resumed = true;
@@ -227,14 +205,11 @@ export class VeilTabAgent {
     }
     timings.charge = Date.now() - t0 - timings.encrypt;
     onStage("decrypting", { chargeTx: txHash });
-    // Refill the pool during the KMS wait. Proof generation runs in a worker thread; it still
-    // competes for a single vCPU, so start it once the decryption request is out.
-    const refill = new Promise<void>((r) => setTimeout(() => void this.refillPrice(price).then(r), 400));
+    // Refill the pool during the KMS wait. Encryption runs in a worker thread but still competes
+    // for a single vCPU, so start it once the decryption request is out.
+    setTimeout(() => void this.refill(t0).catch((e) => console.warn("[veiltab] refill failed", e)), 400);
     const clear = await withRetry("decrypt charge outcome", () => decryptHandles(this.sdk, this.tab, [okHandle]), 30, 1000);
     timings.decrypt = Date.now() - t0 - timings.encrypt - timings.charge;
-    // The next ciphertext is usually ready by now; give it a moment so a frozen serverless
-    // instance does not leave the pool empty, but never hold the response for long.
-    await Promise.race([refill, new Promise((r) => setTimeout(r, 1500))]);
     return { ok: clear[okHandle] === true, txHash, okHandle, resumed, timings };
   }
 

@@ -12,6 +12,7 @@
     "build": "tsc -p tsconfig.json",
     "veiltab:deploy": "tsx scripts/deploy-veiltab.ts",
     "veiltab:books": "tsx scripts/agent-books.ts",
+    "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "veiltab:appoint-auditor": "tsx scripts/appoint-auditor.ts"
   },
@@ -20,6 +21,7 @@
     "@aws-sdk/client-secrets-manager": "^3.600.0",
     "@bnbagent/sdk": "0.6.1",
     "@bnbagent/studio-runtime": "0.0.17",
+    "@vercel/functions": "4.0.7",
     "@zama-fhe/sdk": "3.9.2",
     "ai": "^7.0.29",
     "express": "^5.1.0",
