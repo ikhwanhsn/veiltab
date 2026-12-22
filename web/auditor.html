@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="no-js">
+<html lang="en">
   <head>
     <!--@head-->
     <title>VeilTab auditor view: selective disclosure on BSC testnet</title>
@@ -11,76 +11,107 @@
   </head>
   <body class="app">
     <!--@nav-->
-    <main id="main">
-      <section class="app-hero">
-        <div class="hero__bg" aria-hidden="true"><div class="gridlines"></div><div class="aurora aurora--a"></div><div class="aurora aurora--b"></div></div>
-        <div class="wrap">
-          <p class="eyebrow">Auditor view · selective disclosure</p>
-          <h1 class="display">See the revenue. <em>Nothing else.</em></h1>
-          <p class="lede">The agent can appoint one auditor on-chain: an accountant, a tax office, an investor. The contract shares exactly two ciphertexts with that address, the agent's withdrawable and lifetime revenue. Every client's balance, spend and price stays sealed, and the Zama KMS enforces it.</p>
-          <ol class="progress" aria-label="Progress">
-            <li data-progress="wallet"><span>1</span>Auditor wallet</li>
-            <li data-progress="revenue"><span>2</span>Decrypt revenue</li>
-            <li data-progress="denied"><span>3</span>Try a client's tab</li>
-          </ol>
+    <main id="main" class="wrap dapp">
+      <header class="dapp__head">
+        <h1>Auditor view</h1>
+        <p class="lede">The agent can appoint one auditor on-chain: an accountant, a tax office, an investor. The contract shares exactly two ciphertexts with that address, the agent's withdrawable revenue and its lifetime revenue. Every client's balance, spend and price stays sealed, and the Zama KMS enforces it.</p>
+        <dl class="statusbar statusbar--even">
+          <div><dt class="label">Contract</dt><dd id="tab-status" data-state="warming">Reading BSC testnet…</dd></div>
+          <div><dt class="label">Appointed auditor</dt><dd id="auditor-status" data-state="warming">Reading…</dd></div>
+          <div><dt class="label">Wallet</dt><dd id="wallet-status" data-state="idle">Not connected</dd></div>
+        </dl>
+        <div class="alert" id="chain-alert" role="alert" hidden>
+          <p><b>The VeilTab contract could not be read from BSC testnet.</b> The public RPC may be busy.</p>
+          <button class="btn btn--sm" id="chain-retry" type="button">Try again</button>
         </div>
-      </section>
+        <p class="msg" id="policy-note" data-tone="wait" hidden></p>
+      </header>
 
-      <div class="wrap app-grid">
-        <section class="panel" aria-labelledby="h-policy">
-          <header class="panel__head"><span class="panel__n panel__n--muted">◎</span><div><h2 id="h-policy">On-chain disclosure policy</h2><p>Public state of the VeilTab contract. Only the agent can change the auditor (<code>setAuditor</code> is <code>onlyAgent</code>).</p></div></header>
-          <dl class="kv" id="policy"><dt>auditor</dt><dd>loading…</dd></dl>
-        </section>
-
-        <section class="panel" aria-labelledby="h-wallet">
-          <header class="panel__head"><span class="panel__n">01</span><div><h2 id="h-wallet">Auditor wallet</h2><p>Decryption needs only a signature (EIP-712 permit), no gas. Connect the appointed auditor's wallet, or use the public demo auditor key.</p></div></header>
-          <div class="row">
-            <button class="btn btn--gold" id="connect-demo">Use demo auditor key</button>
-            <button class="btn" id="connect-injected">Connect wallet</button>
+      <div class="dapp__grid">
+        <section class="step" id="step-wallet" data-state="ready" aria-labelledby="h-wallet">
+          <span class="step__n" aria-hidden="true">1</span>
+          <div class="step__main">
+            <div class="step__title"><h2 id="h-wallet">Connect as the auditor</h2><span class="step__state"></span></div>
+            <p class="step__what">Decryption needs only a signature (an EIP-712 permit) and no gas. Use the public demo auditor key, or connect the wallet of the auditor that the agent appointed.</p>
+            <div class="actions">
+              <button class="btn btn--primary" id="connect-demo" type="button">Use the demo auditor key</button>
+              <button class="btn" id="connect-injected" type="button">Connect browser wallet</button>
+            </div>
+            <p class="hint">The demo key is derived from the public phrase <code>veiltab:demo-auditor:v1</code>, so anyone can play the auditor on testnet. A real auditor keeps its own key.</p>
+            <p class="msg" data-msg="wallet" role="status" hidden></p>
+            <dl class="kv" id="wallet"></dl>
           </div>
-          <p class="note">The demo auditor key is derived from a public phrase so anyone can play the auditor on testnet. A real auditor keeps its own key.</p>
-          <dl class="kv" id="wallet"></dl>
         </section>
 
-        <section class="panel" aria-labelledby="h-sealed">
-          <header class="panel__head"><span class="panel__n panel__n--muted">◎</span><div><h2 id="h-sealed">What everyone sees</h2><p>The agent's revenue as stored on-chain: ciphertext handles only.</p></div></header>
-          <dl class="kv kv--cipher" id="sealed"></dl>
-        </section>
-
-        <section class="panel panel--gold" aria-labelledby="h-revenue">
-          <header class="panel__head"><span class="panel__n">02</span><div><h2 id="h-revenue">What the auditor can decrypt</h2><p>The contract granted these two handles to the auditor's address. The Zama KMS re-encrypts them for this browser only.</p></div></header>
-          <div class="row"><button class="btn btn--gold" id="decrypt-revenue">Decrypt agent revenue</button></div>
-          <dl class="kv kv--clear" id="revenue"></dl>
-        </section>
-
-        <section class="panel panel--wide" aria-labelledby="h-denied">
-          <header class="panel__head"><span class="panel__n">03</span><div><h2 id="h-denied">Try to read a client's tab</h2><p>Same auditor, same permit flow, a client's credit handle. The contract never granted it, so the KMS refuses. That refusal is the feature.</p></div></header>
-          <div class="row">
-            <label class="field field--grow"><span>Client address</span><input id="client" placeholder="0x… (default: the latest client from the observer feed)" /></label>
-            <button class="btn btn--gold" id="try-client">Try to decrypt</button>
+        <section class="step" id="step-revenue" data-state="locked" aria-labelledby="h-revenue">
+          <span class="step__n" aria-hidden="true">2</span>
+          <div class="step__main">
+            <div class="step__title"><h2 id="h-revenue">Decrypt the agent's revenue</h2><span class="step__state"><span class="lock">Connect a wallet first</span></span></div>
+            <p class="step__what">The contract granted these two handles to the auditor's address. The Zama KMS re-encrypts them for this browser only.</p>
+            <div class="actions"><button class="btn btn--primary" id="decrypt-revenue" type="button" disabled>Decrypt agent revenue</button></div>
+            <p class="msg" data-msg="revenue" role="status" hidden></p>
           </div>
-          <dl class="kv" id="denied"></dl>
         </section>
 
-        <section class="panel panel--wide" aria-labelledby="h-matrix">
-          <header class="panel__head"><span class="panel__n panel__n--muted">◎</span><div><h2 id="h-matrix">Who can decrypt what</h2><p>Each value is a ciphertext with its own access list on-chain. Cells update as you run the checks above.</p></div></header>
-          <div class="scroll-x">
-            <table class="matrix" id="matrix">
-              <thead><tr><th>value</th><th>public</th><th>client</th><th>agent</th><th>auditor</th></tr></thead>
+        <aside class="sheet tabsheet" aria-labelledby="h-sheet">
+          <header class="st__head">
+            <div>
+              <h2 class="st__title" id="h-sheet">Agent revenue</h2>
+              <p class="st__sub">As stored in the VeilTab contract</p>
+            </div>
+          </header>
+          <div class="st__body">
+            <table class="st__table">
+              <thead><tr><th scope="col">Value</th><th scope="col">Public on-chain</th><th scope="col">Decrypted for the auditor</th></tr></thead>
               <tbody>
-                <tr><td>Agent revenue (withdrawable)</td><td class="no">sealed</td><td class="no">sealed</td><td class="yes">decrypts</td><td class="yes" data-cell="revenue">granted</td></tr>
-                <tr><td>Agent lifetime revenue</td><td class="no">sealed</td><td class="no">sealed</td><td class="yes">decrypts</td><td class="yes" data-cell="lifetime">granted</td></tr>
-                <tr><td>Client tab credit</td><td class="no">sealed</td><td class="yes">decrypts</td><td class="no">sealed</td><td class="no" data-cell="credit">sealed</td></tr>
-                <tr><td>Client total spend</td><td class="no">sealed</td><td class="yes">decrypts</td><td class="yes">decrypts</td><td class="no">sealed</td></tr>
-                <tr><td>Per-client price</td><td class="no">sealed</td><td class="no">sealed</td><td class="yes">private book</td><td class="no">sealed</td></tr>
-                <tr><td>Charge covered (yes/no)</td><td class="no">sealed</td><td class="yes">decrypts</td><td class="yes">decrypts</td><td class="no">sealed</td></tr>
+                <tr><th scope="row">Withdrawable revenue</th><td id="pub-revenue"><span class="muted">–</span></td><td id="prv-revenue"><span class="muted">–</span></td></tr>
+                <tr><th scope="row">Lifetime revenue</th><td id="pub-lifetime"><span class="muted">–</span></td><td id="prv-lifetime"><span class="muted">–</span></td></tr>
               </tbody>
             </table>
+            <h3 class="label sheet__sub">Disclosure policy on-chain</h3>
+            <dl class="kv" id="policy"><dt>Auditor</dt><dd>loading…</dd></dl>
+          </div>
+          <p class="st__foot">Only the agent can change the auditor: <code>setAuditor</code> is <code>onlyAgent</code>. Revenue never appears on-chain in clear.</p>
+        </aside>
+
+        <section class="step" id="step-denied" data-state="locked" aria-labelledby="h-denied">
+          <span class="step__n" aria-hidden="true">3</span>
+          <div class="step__main">
+            <div class="step__title"><h2 id="h-denied">Try to read a client's tab</h2><span class="step__state"><span class="lock">Connect a wallet first</span></span></div>
+            <p class="step__what">Same wallet, same permit flow, but the handle is a client's credit. The contract never granted it to the auditor, so the KMS should refuse.</p>
+            <div class="row">
+              <label class="field field--grow"><span class="label">Client address</span><span class="field__box"><input id="client" placeholder="0x… (empty: latest client in the feed)" autocomplete="off" spellcheck="false" disabled /></span></label>
+              <button class="btn btn--primary" id="try-client" type="button" disabled>Try to decrypt</button>
+            </div>
+            <p class="msg" data-msg="denied" role="status" hidden></p>
+            <dl class="kv" id="denied"></dl>
           </div>
         </section>
       </div>
+
+      <section class="feed" aria-labelledby="h-matrix">
+        <div class="feed__head">
+          <div>
+            <h2 id="h-matrix">Who can decrypt what</h2>
+            <p class="step__what">Each value is a ciphertext with its own access list on-chain. The auditor column updates as you run the checks above.</p>
+          </div>
+        </div>
+        <div class="scroll-x">
+          <table class="matrix" id="matrix">
+            <thead><tr><th scope="col">Value</th><th scope="col">Public</th><th scope="col">Client</th><th scope="col">Agent</th><th scope="col">Auditor</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Agent revenue (withdrawable)</th><td><span class="seal">sealed</span></td><td><span class="seal">sealed</span></td><td><span class="clear">decrypts</span></td><td data-cell="revenue"><span class="clear">granted</span></td></tr>
+              <tr><th scope="row">Agent lifetime revenue</th><td><span class="seal">sealed</span></td><td><span class="seal">sealed</span></td><td><span class="clear">decrypts</span></td><td data-cell="lifetime"><span class="clear">granted</span></td></tr>
+              <tr><th scope="row">Client tab credit</th><td><span class="seal">sealed</span></td><td><span class="clear">decrypts</span></td><td><span class="seal">sealed</span></td><td data-cell="credit"><span class="seal">sealed</span></td></tr>
+              <tr><th scope="row">Client total spend</th><td><span class="seal">sealed</span></td><td><span class="clear">decrypts</span></td><td><span class="clear">decrypts</span></td><td><span class="seal">sealed</span></td></tr>
+              <tr><th scope="row">Per-client price</th><td><span class="seal">sealed</span></td><td><span class="seal">sealed</span></td><td><span class="clear">private book</span></td><td><span class="seal">sealed</span></td></tr>
+              <tr><th scope="row">Charge covered (yes/no)</th><td><span class="seal">sealed</span></td><td><span class="clear">decrypts</span></td><td><span class="clear">decrypts</span></td><td><span class="seal">sealed</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="scroll-hint">The table scrolls sideways on a narrow screen.</p>
+      </section>
     </main>
-    <div class="toast" id="log" role="status" aria-live="polite"></div>
     <!--@footer-->
   </body>
 </html>

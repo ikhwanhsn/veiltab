@@ -50,19 +50,20 @@ async function replay(lines: Line[]) {
 }
 
 function trail(lines: Line[]) {
-  const list = document.querySelector<HTMLUListElement>("[data-txs]")!;
+  const list = document.querySelector<HTMLElement>("[data-txs]")!;
   const seen = new Set<string>();
   const rows = lines.filter((l) => l.tx && !seen.has(l.tx) && seen.add(l.tx));
   list.innerHTML = rows
     .map((l) => {
       const label = l.text.replace(/\s*0x[0-9a-f]{8}…[0-9a-f]{4}.*$/i, "").replace(/^·\s*/, "");
-      return `<li><a href="${scan(l.tx!)}" target="_blank" rel="noopener"><span class="ok">✓</span><span>${esc(label)}</span><span class="h">${l.tx!.slice(0, 10)}…</span></a></li>`;
+      return `<tr><td>${esc(label)}</td><td class="num"><a class="mono" href="${scan(l.tx!)}" target="_blank" rel="noopener">${l.tx!.slice(0, 10)}…${l.tx!.slice(-4)}</a></td></tr>`;
     })
     .join("");
 }
 
 async function main() {
   const res = await fetch("./demo/buyer-run.jsonl", { cache: "no-store" });
+  if (!res.ok) throw new Error(`recorded run returned ${res.status}`);
   const lines = (await res.text())
     .split("\n")
     .filter(Boolean)
@@ -72,10 +73,11 @@ async function main() {
   if (meta?.recordedAt) title.textContent = `pnpm demo · recorded ${meta.recordedAt.slice(0, 16).replace("T", " ")} UTC against ${new URL(meta.seller ?? location.href).host}`;
   trail(shown);
 
-  document.querySelectorAll<HTMLButtonElement>("[data-speed]").forEach((b) =>
+  const speeds = document.querySelectorAll<HTMLButtonElement>("[data-speed]");
+  speeds.forEach((b) =>
     b.addEventListener("click", () => {
       speed = Number(b.dataset.speed);
-      document.querySelectorAll("[data-speed]").forEach((x) => x.classList.toggle("is-on", x === b));
+      speeds.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       void replay(shown);
     }),
   );
@@ -90,4 +92,8 @@ async function main() {
   io.observe(body);
 }
 
-void main();
+main().catch((e) => {
+  console.error(e);
+  body.innerHTML = `<li class="k-fail"><time></time><span>The recorded run could not be loaded. Reload the page to try again.</span></li>`;
+  document.querySelector("[data-txs]")!.innerHTML = `<tr><td colspan="2" class="muted">The recorded run could not be loaded.</td></tr>`;
+});

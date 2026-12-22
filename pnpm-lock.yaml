@@ -75,15 +75,12 @@ importers:
 
   web:
     dependencies:
-      '@fontsource-variable/geist':
+      '@fontsource-variable/archivo':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource-variable/geist-mono':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/instrument-serif':
-        specifier: ^5.3.1
-        version: 5.3.1
+      '@fontsource/ibm-plex-mono':
+        specifier: ^5.3.2
+        version: 5.3.2
       '@zama-fhe/sdk':
         specifier: 3.9.2
         version: 3.9.2(typescript@5.9.3)(viem@2.58.14(typescript@5.9.3)(zod@4.6.7))
@@ -515,14 +512,11 @@ packages:
       viem:
         optional: true
 
-  '@fontsource-variable/geist-mono@5.3.1':
-    resolution: {integrity: sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw==}
+  '@fontsource-variable/archivo@5.3.1':
+    resolution: {integrity: sha512-kslyKExv7f1/M2puYDcNKh7cqWIBkkjKguP4cX2luuXuAW4Ogzz9DFvm6g8p92sozdTBUaxum0KNyrLvZt+DYg==}
 
-  '@fontsource-variable/geist@5.3.1':
-    resolution: {integrity: sha512-s87HOQJ5W0CjbcUleorSPFCZHs/P8i/a3Pl/OWU6U0LAKJAY01HuwVe2JRshu0agZCQnuf8SYDZDp0RuBWN38w==}
-
-  '@fontsource/instrument-serif@5.3.1':
-    resolution: {integrity: sha512-Z1xRLMeqGfl774ebhwMG7LeOjheQVb/y8vonL7stYirkT/tKA506JJr2Pa0gwHBaiYMMf6CN+cw9bpPhBKdhHQ==}
+  '@fontsource/ibm-plex-mono@5.3.2':
+    resolution: {integrity: sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w==}
 
   '@modelcontextprotocol/server@2.0.0-alpha.4':
     resolution: {integrity: sha512-/KEo3ZJ50HlagHp0lz2vPgfBZFtXHu6zTBXT9XqPc+4O9i4+IbBVWKq/a9yAfv/ifp0u3+mRo8SUk5kMKzhN8A==}
@@ -2181,11 +2175,9 @@ snapshots:
       typescript: 5.9.3
       viem: 2.58.14(mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
 
-  '@fontsource-variable/geist-mono@5.3.1': {}
+  '@fontsource-variable/archivo@5.3.1': {}
 
-  '@fontsource-variable/geist@5.3.1': {}
-
-  '@fontsource/instrument-serif@5.3.1': {}
+  '@fontsource/ibm-plex-mono@5.3.2': {}
 
   '@modelcontextprotocol/server@2.0.0-alpha.4':
     dependencies:

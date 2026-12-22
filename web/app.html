@@ -1,88 +1,146 @@
 <!doctype html>
-<html lang="en" class="no-js">
+<html lang="en">
   <head>
     <!--@head-->
-    <title>VeilTab dApp: open a confidential tab on BSC testnet</title>
-    <meta name="description" content="Fund a confidential tab with encrypted cUSDC, pay an AI agent per call, and decrypt your own balance. BSC testnet." />
+    <title>VeilTab dApp: open a tab and pay the agent on BSC testnet</title>
+    <meta name="description" content="Fund a tab with encrypted cUSDC, pay an AI agent for a call, and decrypt your own balance. BSC testnet, test tokens only." />
     <script type="module" src="./src/site.ts"></script>
     <script type="module" src="./src/app.ts"></script>
   </head>
   <body class="app">
     <!--@nav-->
-    <main id="main">
-      <section class="app-hero">
-        <div class="hero__bg" aria-hidden="true"><div class="gridlines"></div><div class="aurora aurora--a"></div><div class="aurora aurora--b"></div></div>
-        <div class="wrap">
-          <p class="eyebrow">dApp · BSC testnet</p>
-          <h1 class="display">Open a <em>confidential tab.</em></h1>
-          <p class="lede">Fund a tab with encrypted cUSDC, pay a live AI agent per call, then decrypt what only you are allowed to see.</p>
-          <ol class="progress" aria-label="Progress">
-            <li data-progress="wallet"><span>1</span>Wallet</li>
-            <li data-progress="fund"><span>2</span>Fund</li>
-            <li data-progress="call"><span>3</span>Pay agent</li>
-            <li data-progress="decrypt"><span>4</span>Decrypt</li>
-          </ol>
-          <p class="agent-pill" id="agent-pill" data-state="warming"><span class="agent-pill__dot" aria-hidden="true"></span><span id="agent-pill-text">Waking the agent: loading its wallet, the FHE key and its decryption permit…</span></p>
+    <main id="main" class="wrap dapp">
+      <header class="dapp__head">
+        <h1>Open a tab and pay the agent</h1>
+        <p class="lede">Deposit encrypted cUSDC, pay the live agent for one call, then compare what you can decrypt with what everyone else sees. Test tokens only.</p>
+        <dl class="statusbar">
+          <div><dt class="label">Network</dt><dd id="net-status" data-state="ready">BSC testnet, chain 97</dd></div>
+          <div><dt class="label">Agent</dt><dd id="agent-pill" data-state="warming"><span id="agent-pill-text">Waking the agent: loading its wallet, the FHE key and its decryption permit…</span></dd></div>
+          <div><dt class="label">Wallet</dt><dd id="wallet-status" data-state="idle">Not connected</dd></div>
+        </dl>
+        <div class="alert" id="api-alert" role="alert" hidden>
+          <p><b>The agent API is not reachable.</b> Funding, calls and the public feed need it. If you run VeilTab locally, start the agent with <code>bag dev</code>.</p>
+          <button class="btn btn--sm" id="api-retry" type="button">Try again</button>
         </div>
-      </section>
+        <div class="alert" id="net-alert" role="alert" hidden>
+          <p><b>Your wallet is on another network.</b> <span id="net-alert-text"></span> VeilTab only exists on BSC testnet (chain 97).</p>
+          <button class="btn btn--sm" id="net-switch" type="button">Switch to BSC testnet</button>
+        </div>
+      </header>
 
-      <div class="wrap app-grid">
-        <section class="panel" aria-labelledby="h-wallet">
-          <header class="panel__head"><span class="panel__n">01</span><div><h2 id="h-wallet">Wallet</h2><p>Use an injected wallet, or a throwaway burner key kept in this browser. Either needs a little tBNB for gas (<a href="https://t.me/bnbchain_official_bot" target="_blank" rel="noopener">faucet bot</a>).</p></div></header>
-          <div class="row">
-            <button class="btn btn--gold" id="connect-injected">Connect wallet</button>
-            <button class="btn" id="connect-burner">Use burner key</button>
+      <div class="dapp__grid">
+        <section class="step" id="step-wallet" data-state="ready" aria-labelledby="h-wallet">
+          <span class="step__n" aria-hidden="true">1</span>
+          <div class="step__main">
+            <div class="step__title"><h2 id="h-wallet">Connect a wallet</h2><span class="step__state"></span></div>
+            <p class="step__what">Use a browser wallet, or a burner key that is created and kept in this browser. Either one needs a little tBNB for gas, from the <a href="https://t.me/bnbchain_official_bot" target="_blank" rel="noopener">faucet bot</a>.</p>
+            <div class="actions">
+              <button class="btn btn--primary" id="connect-injected" type="button">Connect browser wallet</button>
+              <button class="btn" id="connect-burner" type="button">Use a burner key</button>
+            </div>
+            <p class="msg" data-msg="wallet" role="status" hidden></p>
+            <dl class="kv" id="wallet"></dl>
+            <button class="btn btn--sm step__aux" id="wallet-refresh" type="button" hidden>Refresh balances</button>
           </div>
-          <dl class="kv" id="wallet"></dl>
         </section>
 
-        <section class="panel" aria-labelledby="h-fund">
-          <header class="panel__head"><span class="panel__n">02</span><div><h2 id="h-fund">Open a confidential tab</h2><p>Mint test USDC, shield it into cUSDC (ERC-7984), let the tab pull it, and deposit an amount encrypted in your browser.</p></div></header>
-          <div class="row">
-            <label class="field"><span>Amount</span><input id="amount" type="number" min="0.1" step="0.1" value="1" /><em>USDC</em></label>
-            <button class="btn btn--gold" id="fund">Fund tab</button>
+        <section class="step" id="step-fund" data-state="locked" aria-labelledby="h-fund">
+          <span class="step__n" aria-hidden="true">2</span>
+          <div class="step__main">
+            <div class="step__title"><h2 id="h-fund">Fund the tab</h2><span class="step__state"><span class="lock">Connect a wallet first</span></span></div>
+            <p class="step__what">Four transactions: mint test USDC, shield it into cUSDC (ERC-7984), let the tab pull it, then deposit an amount that is encrypted in your browser.</p>
+            <div class="row">
+              <label class="field"><span class="label">Amount</span><span class="field__box"><input id="amount" type="number" inputmode="decimal" min="0.1" step="0.1" value="1" disabled /><em>USDC</em></span></label>
+              <button class="btn btn--primary" id="fund" type="button" disabled>Fund tab</button>
+            </div>
+            <ol class="substeps" id="fund-steps" hidden>
+              <li data-sub="mint"><span>Mint test USDC</span><em></em></li>
+              <li data-sub="shield"><span>Shield it into cUSDC</span><em></em></li>
+              <li data-sub="operator"><span>Let the tab pull cUSDC</span><em></em></li>
+              <li data-sub="deposit"><span>Encrypt the amount and deposit</span><em></em></li>
+            </ol>
+            <p class="msg" data-msg="fund" role="status" hidden></p>
           </div>
         </section>
 
-        <section class="panel panel--wide" aria-labelledby="h-call">
-          <header class="panel__head"><span class="panel__n">03</span><div><h2 id="h-call">Pay the agent per call</h2><p>You sign a request. The agent charges your tab with an encrypted price, decrypts only "covered: yes/no", then runs the job: a privacy exposure report for any BSC address.</p></div></header>
-          <div class="row">
-            <label class="field field--grow"><span>Address to scan</span><input id="target" placeholder="0x… (default: your address)" /></label>
-            <button class="btn btn--gold" id="call">Call agent</button>
+        <section class="step" id="step-call" data-state="locked" aria-labelledby="h-call">
+          <span class="step__n" aria-hidden="true">3</span>
+          <div class="step__main">
+            <div class="step__title"><h2 id="h-call">Call the agent</h2><span class="step__state"><span class="lock">Connect a wallet first</span></span></div>
+            <p class="step__what">You sign a request. The agent charges your tab with an encrypted price, learns only whether the charge was covered, then runs the job: a privacy exposure report for a BSC address.</p>
+            <div class="row">
+              <label class="field field--grow"><span class="label">Address to scan</span><span class="field__box"><input id="target" placeholder="0x… (empty: your own address)" autocomplete="off" spellcheck="false" disabled /></span></label>
+              <button class="btn btn--primary" id="call" type="button" disabled>Call agent</button>
+            </div>
+            <p class="hint">A call usually takes about 8 s, most of it waiting for the decryption. It took 12 to 25 s in the cases we measured where the agent had no pre-encrypted price ready.</p>
+            <p class="msg" data-msg="call" role="status" hidden></p>
+            <div class="sheet receipt" id="call-receipt" hidden>
+              <ol class="stages" id="stages" aria-label="Paid call progress">
+                <li data-stage="signing"><b>Sign request</b><span>Your wallet signs the request id (EIP-191). No gas.</span><time></time></li>
+                <li data-stage="encrypting"><b>Encrypt price</b><span>The agent picks a one-time FHE ciphertext of your private price.</span><time></time></li>
+                <li data-stage="charging"><b>Charge on-chain</b><span><code>credit −= select(price ≤ credit, price, 0)</code></span><time></time></li>
+                <li data-stage="decrypting"><b>Decrypt outcome</b><span>The Zama KMS reveals only covered: yes or no, to the agent. Usually about 7 s.</span><time></time></li>
+                <li data-stage="serving"><b>Serve result</b><span>The job runs only if the charge was covered.</span><time></time></li>
+              </ol>
+              <p class="receipt__total"><span>Total</span><time id="call-total"></time></p>
+            </div>
+            <div id="result" class="result" aria-live="polite"></div>
           </div>
-          <ol class="stages" id="stages" aria-label="Paid call progress" hidden>
-            <li data-stage="signing"><b>Sign request</b><span>your wallet signs the request id (EIP-191)</span><time></time></li>
-            <li data-stage="encrypting"><b>Encrypt price</b><span>agent picks a one-time FHE ciphertext of your private price</span><time></time></li>
-            <li data-stage="charging"><b>Charge on-chain</b><span>VeilTab.charge: credit −= select(price ≤ credit, price, 0)</span><time></time></li>
-            <li data-stage="decrypting"><b>Decrypt outcome</b><span>Zama KMS reveals only covered: yes/no to the agent</span><time></time></li>
-            <li data-stage="serving"><b>Serve result</b><span>the paid job runs only if the charge was covered</span><time></time></li>
-          </ol>
-          <pre id="result" class="out" aria-live="polite"></pre>
         </section>
 
-        <section class="panel" aria-labelledby="h-public">
-          <header class="panel__head"><span class="panel__n panel__n--muted">◎</span><div><h2 id="h-public">What everyone sees</h2><p>Raw on-chain state of your tab: ciphertext handles and a call counter.</p></div></header>
-          <dl class="kv kv--cipher" id="public"></dl>
-        </section>
-
-        <section class="panel panel--gold" aria-labelledby="h-private">
-          <header class="panel__head"><span class="panel__n">04</span><div><h2 id="h-private">What only you can decrypt</h2><p>Decrypted with your EIP-712 permit through the Zama relayer.</p></div></header>
-          <div class="row">
-            <button class="btn btn--gold" id="decrypt">Decrypt my tab</button>
-            <button class="btn" id="close">Close tab &amp; refund</button>
+        <aside class="sheet tabsheet" id="step-tab" data-state="locked" aria-labelledby="h-tab">
+          <header class="st__head">
+            <div>
+              <h2 class="st__title" id="h-tab">Your tab</h2>
+              <p class="st__sub" id="tab-owner">Connect a wallet to load it.</p>
+            </div>
+          </header>
+          <div class="st__body">
+            <table class="st__table">
+              <thead><tr><th scope="col">Value</th><th scope="col">Public on-chain</th><th scope="col">Decrypted for you</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Credit</th><td id="pub-credit"><span class="muted">–</span></td><td id="prv-credit"><span class="muted">–</span></td></tr>
+                <tr><th scope="row">Total spent</th><td id="pub-spent"><span class="muted">–</span></td><td id="prv-spent"><span class="muted">–</span></td></tr>
+                <tr><th scope="row">Last call covered</th><td id="pub-ok"><span class="muted">–</span></td><td id="prv-ok"><span class="muted">–</span></td></tr>
+                <tr><th scope="row">Calls charged</th><td id="pub-count"><span class="muted">–</span></td><td><span class="muted">public</span></td></tr>
+                <tr><th scope="row">Price per call</th><td><span class="muted">never on-chain in clear</span></td><td><span class="muted">agent only</span></td></tr>
+              </tbody>
+            </table>
+            <div class="actions">
+              <button class="btn btn--primary" id="decrypt" type="button" disabled>Decrypt my tab</button>
+            </div>
+            <p class="lock">Connect a wallet first.</p>
+            <p class="msg" data-msg="tab" role="status" hidden></p>
           </div>
-          <dl class="kv kv--clear" id="private"></dl>
-        </section>
+          <p class="st__foot">Decrypting asks for one EIP-712 signature and no gas. The Zama KMS re-encrypts the three values for this browser only; it takes a few seconds.</p>
+        </aside>
 
-        <section class="panel panel--wide" aria-labelledby="h-feed">
-          <header class="panel__head"><span class="panel__n panel__n--muted">◎</span><div><h2 id="h-feed">Public observer feed</h2><p>Every tab event an indexer or competitor can read. No amounts, no prices, no balances.</p></div><button class="btn btn--sm" id="refresh">Refresh</button></header>
-          <div class="scroll-x">
-            <table id="events"><thead><tr><th>event</th><th>block</th><th>who</th><th>encrypted payload</th></tr></thead><tbody></tbody></table>
+        <section class="step" id="step-close" data-state="locked" aria-labelledby="h-close">
+          <span class="step__n" aria-hidden="true">4</span>
+          <div class="step__main">
+            <div class="step__title"><h2 id="h-close">Close the tab</h2><span class="step__state"><span class="lock">Connect a wallet first</span></span></div>
+            <p class="step__what">One transaction refunds whatever credit is left to your wallet as cUSDC. You can open a new tab afterwards.</p>
+            <div class="actions">
+              <button class="btn" id="close" type="button" disabled>Close tab and refund</button>
+            </div>
+            <p class="msg" data-msg="close" role="status" hidden></p>
           </div>
         </section>
       </div>
+
+      <section class="feed" aria-labelledby="h-feed">
+        <div class="feed__head">
+          <div>
+            <h2 id="h-feed">Public feed</h2>
+            <p class="step__what">Every event of the VeilTab contract that an indexer or a competitor can read. It has addresses and ciphertext handles, and no amounts, prices or balances. <span id="feed-range"></span></p>
+          </div>
+          <button class="btn btn--sm" id="refresh" type="button">Refresh</button>
+        </div>
+        <div class="scroll-x">
+          <table id="events"><thead><tr><th scope="col">Event</th><th scope="col">Block</th><th scope="col">Who</th><th scope="col">Encrypted payload</th></tr></thead><tbody><tr><td colspan="4" class="muted">Loading…</td></tr></tbody></table>
+        </div>
+      </section>
     </main>
-    <div class="toast" id="log" role="status" aria-live="polite"></div>
     <!--@footer-->
   </body>
 </html>

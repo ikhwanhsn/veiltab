@@ -144,7 +144,7 @@ Where the time went and what changed:
 | [`contracts/`](contracts) | `VeilTab.sol` (Hardhat 3 + `@fhevm/solidity` + OpenZeppelin Confidential Contracts) and tests on the FHEVM mock |
 | [`app/agent/`](app/agent) | BNB Agent Studio seller agent (`bag init`). VeilTab lives in [`src/veiltab/`](app/agent/src/veiltab): Studio-wallet viem account, Zama SDK (node), charge + decrypt service, HTTP routes, the paid work (wallet exposure report) |
 | [`client/`](client) | CLI client (fund, call, status, close) and the autonomous buyer agent (`pnpm demo`) |
-| [`web/`](web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`), `how-it-works.html`, `security.html`, `roadmap.html`, `about.html`, `demo.html` (recorded buyer-agent run), `auditor.html` (auditor decrypts revenue only), and the dApp (`app.html`, `@zama-fhe/sdk` web: connect or burner wallet, fund, pay, decrypt, observer feed). Shared nav/footer live in `web/partials/` |
+| [`web/`](web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`, a tab statement read as public, client, agent or auditor), `how-it-works.html`, `security.html`, `roadmap.html` (roadmap and about; `about.html` redirects there), `demo.html` (recorded buyer-agent run), `auditor.html` (auditor decrypts revenue only), and the dApp (`app.html`, `@zama-fhe/sdk` web: connect or burner wallet, fund, pay, decrypt, close, observer feed). Shared nav/footer live in `web/partials/`, design tokens in `web/src/styles/base.css`. `vite dev` and `vite preview` proxy `/veiltab` to a local agent, or to `VEILTAB_API=https://veiltab.vercel.app` |
 | [`shared/`](shared) | ABI + bytecode export and the testnet deployment record |
 
 ## Run it

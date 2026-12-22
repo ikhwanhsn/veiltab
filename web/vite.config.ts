@@ -4,6 +4,10 @@ import { defineConfig, type Plugin } from "vite";
 
 const pages = ["index", "how-it-works", "security", "roadmap", "about", "demo", "auditor", "app"];
 
+/** Where /veiltab requests go in `vite dev` and `vite preview`: a local agent by default, or VEILTAB_API=https://veiltab.vercel.app. */
+const api = process.env.VEILTAB_API ?? "http://127.0.0.1:9000";
+const proxy = Object.fromEntries(["^/veiltab$", "/veiltab/call", "/veiltab/observer", "/veiltab/warm"].map((path) => [path, { target: api, changeOrigin: true }]));
+
 function partials(): Plugin {
   const read = (name: string) => readFileSync(resolve(__dirname, "partials", `${name}.html`), "utf8");
   return {
@@ -32,12 +36,6 @@ export default defineConfig({
     },
   },
   worker: { format: "es" },
-  server: {
-    proxy: {
-      "^/veiltab$": "http://127.0.0.1:9000",
-      "/veiltab/call": "http://127.0.0.1:9000",
-      "/veiltab/observer": "http://127.0.0.1:9000",
-      "/veiltab/warm": "http://127.0.0.1:9000",
-    },
-  },
+  server: { proxy },
+  preview: { proxy },
 });

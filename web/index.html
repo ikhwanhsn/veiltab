@@ -1,216 +1,200 @@
 <!doctype html>
-<html lang="en" class="no-js">
+<html lang="en">
   <head>
     <!--@head-->
-    <title>VeilTab: confidential prepaid tabs for AI agents on BNB Chain</title>
-    <meta name="description" content="Pay AI agents per call without revealing prices, balances, spend or revenue. Zama FHE + ERC-7984 + BNB Agent Studio, live on BSC testnet." />
-    <meta property="og:title" content="VeilTab: confidential prepaid tabs for AI agents on BNB Chain" />
-    <meta property="og:description" content="Pay AI agents per call without revealing prices, balances, spend or revenue. Zama FHE + ERC-7984 + BNB Agent Studio, live on BSC testnet." />
+    <title>VeilTab: prepaid tabs for AI agents with encrypted amounts, on BNB Chain</title>
+    <meta name="description" content="A client prepays an AI agent, the agent charges each call at an encrypted price, and balances, prices and revenue stay sealed on-chain with Zama FHE. Running on BSC testnet." />
+    <meta property="og:title" content="VeilTab: prepaid tabs for AI agents with encrypted amounts" />
+    <meta property="og:description" content="A client prepays an AI agent, the agent charges each call at an encrypted price, and balances, prices and revenue stay sealed on-chain with Zama FHE. Running on BSC testnet." />
     <script type="module" src="./src/site.ts"></script>
   </head>
   <body>
     <!--@nav-->
     <main id="main">
       <section class="hero">
-        <div class="hero__bg" aria-hidden="true">
-          <div class="gridlines"></div>
-          <div class="cipherfield" data-cipherfield></div>
-          <div class="aurora aurora--a"></div>
-          <div class="aurora aurora--b"></div>
-          <div class="aurora aurora--c"></div>
-        </div>
-        <div class="wrap hero__grid">
-          <div>
-            <a class="hero__badge fade-up" href="https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon" target="_blank" rel="noopener"><b>Live</b> BNB Privacy Hackathon · Zama track <span aria-hidden="true">→</span></a>
-            <h1 class="display">
-              <span class="line"><span style="--d: 80ms">Pay agents.</span></span>
-              <span class="line"><span style="--d: 220ms"><em>Reveal nothing.</em></span></span>
-            </h1>
-            <p class="lede fade-up" style="--d: 420ms">VeilTab gives AI agents on BNB Chain a confidential prepaid tab. Clients deposit encrypted stablecoins, agents meter every call with an encrypted price, and the chain enforces the rules without ever seeing the numbers.</p>
-            <div class="hero__ctas fade-up" style="--d: 560ms">
-              <a class="btn btn--gold" href="./app.html">Launch the dApp <span class="arrow" aria-hidden="true">→</span></a>
-              <a class="btn" href="./how-it-works.html">See how it works</a>
-            </div>
-            <div class="hero__stats fade-up" style="--d: 700ms">
-              <div class="stat"><b>0</b><span>amounts in clear on-chain</span></div>
-              <div class="stat"><b>~8s</b><span>per typical paid call, end to end</span></div>
-              <div class="stat"><b>1 bit</b><span>all the agent decrypts per call</span></div>
+        <div class="wrap">
+          <div class="hero__top">
+            <h1>Prepaid tabs for AI agents, with every amount encrypted on-chain.</h1>
+            <div class="hero__text">
+              <p class="lede">A client deposits confidential USDC into a tab. The agent charges the tab for each call, at a price only the agent knows. The contract checks that the tab covers the price and moves the money without decrypting either number.</p>
+              <div class="actions">
+                <a class="btn btn--primary" href="./app.html">Open the dApp</a>
+                <a class="btn" href="./demo.html">Watch a recorded run</a>
+              </div>
             </div>
           </div>
-          <div class="flow fade-up" style="--d: 300ms" aria-label="Animation: a payment becomes ciphertext between client, VeilTab contract and agent" role="img">
-            <div class="flow__top"><span class="dots"><i></i><i></i><i></i></span><span>veiltab · bsc-testnet · live flow</span></div>
-            <div class="flow__stage" data-flow>
-              <svg class="paths" viewBox="0 0 400 250" preserveAspectRatio="none" aria-hidden="true">
-                <defs><linearGradient id="wiregrad" x1="0" x2="1"><stop offset="0" stop-color="#F3BA2F"/><stop offset="1" stop-color="#7CF5D3"/></linearGradient></defs>
-                <path class="wire" d="M70 80 C 70 135, 130 150, 200 150" />
-                <path class="wire" d="M200 150 C 270 150, 330 135, 330 80" />
-                <path id="flow-a" class="wire wire--live" d="M70 80 C 70 135, 130 150, 200 150" />
-                <path id="flow-b" class="wire wire--live" d="M200 150 C 270 150, 330 135, 330 80" />
-              </svg>
-              <div class="node" style="left: 17.5%; top: 20%"><div class="node__box"><div class="node__label">Client</div><div class="node__sub">signs · deposits</div></div></div>
-              <div class="node node--fhe" style="left: 50%; top: 78%"><div class="node__box"><div class="node__label">VeilTab · FHE</div><div class="node__sub">price ≤ credit ?</div></div></div>
-              <div class="node" style="left: 82.5%; top: 20%"><div class="node__box"><div class="node__label">AI agent</div><div class="node__sub">Agent Studio · #3319</div></div></div>
-              <div class="packet">0.05 cUSDC</div>
+
+          <figure class="sheet statement" data-statement data-reader="public">
+            <figcaption class="st__head">
+              <div>
+                <p class="st__title">Tab statement</p>
+                <p class="st__sub">Client <a class="mono" href="https://testnet.bscscan.com/address/0xA873DcF812f1C6375089746e74f6fD9721037cae" target="_blank" rel="noopener">0xA873…7cae</a> paying agent <a class="mono" href="https://testnet.bscscan.com/address/0x6b2027a8d303d6eDB45916338A41cbabaaefF84f" target="_blank" rel="noopener">0x6b20…F84f</a> on BSC testnet, 22 Dec 2026 (times in UTC)</p>
+              </div>
+              <div class="st__readers">
+                <span class="label" id="st-reader-label">Read as</span>
+                <div class="readers" role="tablist" aria-labelledby="st-reader-label">
+                  <button type="button" role="tab" id="st-tab-public" data-who="public" aria-selected="true" aria-controls="st-panel">Public</button>
+                  <button type="button" role="tab" id="st-tab-client" data-who="client" aria-selected="false" aria-controls="st-panel" tabindex="-1">Client</button>
+                  <button type="button" role="tab" id="st-tab-agent" data-who="agent" aria-selected="false" aria-controls="st-panel" tabindex="-1">Agent</button>
+                  <button type="button" role="tab" id="st-tab-auditor" data-who="auditor" aria-selected="false" aria-controls="st-panel" tabindex="-1">Auditor</button>
+                </div>
+              </div>
+            </figcaption>
+            <p class="st__key"><span><span class="seal">0x75cbc872…</span> sealed: this reader sees only the on-chain handle</span><span><span class="clear">0.05 cUSDC</span> this reader can decrypt it</span></p>
+            <div class="st__body" id="st-panel" role="tabpanel" aria-labelledby="st-tab-public">
+              <table class="st__table st__entries">
+                <thead><tr><th scope="col">Entry</th><th scope="col">Amount</th><th scope="col">Outcome</th></tr></thead>
+                <tbody>
+                <tr><th scope="row"><span class="st__entry">Charge</span><span class="st__time mono">05:39:46</span> <a class="st__tx mono" href="https://testnet.bscscan.com/tx/0xd5f07c534be9c2747ed19fcb066ca0d0ddf2f253daa91e55902ac8812f1ab6b0" target="_blank" rel="noopener">0xd5f07c53…b6b0</a></th><td><span class="fig is-sealed" data-can="agent" data-clear="0.05 cUSDC" data-handle="0x75cbc872…" title="On-chain handle 0x75cbc87279668a32f7ac29285ceba5f1602095bff10000000000000000610500">0x75cbc872…</span></td><td><span class="fig is-sealed" data-can="client agent" data-clear="refused, 0 deducted" data-handle="0x805f1263…" title="On-chain handle 0x805f1263c67ae6d0255216a8a944dd55937e9db379ff00000000000000610000">0x805f1263…</span></td></tr>
+                <tr><th scope="row"><span class="st__entry">Deposit</span><span class="st__time mono">05:40:03</span> <a class="st__tx mono" href="https://testnet.bscscan.com/tx/0xadc87de1d1dfa204b3755a46ad4401fbb4697946d93d2062f080b7f154c622fd" target="_blank" rel="noopener">0xadc87de1…22fd</a></th><td><span class="fig is-sealed" data-can="client" data-clear="0.20 cUSDC" data-handle="0x7e88d00c…" title="On-chain handle 0x7e88d00c998a174a649634a146a2e469536b23b3caff00000000000000610500">0x7e88d00c…</span></td><td><span class="muted">n/a</span></td></tr>
+                <tr><th scope="row"><span class="st__entry">Charge</span><span class="st__time mono">05:40:04</span> <a class="st__tx mono" href="https://testnet.bscscan.com/tx/0x37572a9c420a10063e69e3fb38ee0d93f31b868a273a8bce64eaf57671e9a68c" target="_blank" rel="noopener">0x37572a9c…a68c</a></th><td><span class="fig is-sealed" data-can="agent" data-clear="0.05 cUSDC" data-handle="0x2ae20191…" title="On-chain handle 0x2ae20191e6e006c51fc5f9bd74f0311d6bdd28ffb30000000000000000610500">0x2ae20191…</span></td><td><span class="fig is-sealed" data-can="client agent" data-clear="covered" data-handle="0x84bc1447…" title="On-chain handle 0x84bc14470731daf5d11459b566d3ac7a6930ac6371ff00000000000000610000">0x84bc1447…</span></td></tr>
+                <tr><th scope="row"><span class="st__entry">Charge</span><span class="st__time mono">05:40:15</span> <a class="st__tx mono" href="https://testnet.bscscan.com/tx/0x266db4c08dae1e335441bba21fe7a3a5b0fdf324b0a1946e61f52f436544c143" target="_blank" rel="noopener">0x266db4c0…c143</a></th><td><span class="fig is-sealed" data-can="agent" data-clear="0.05 cUSDC" data-handle="0xae37d6a4…" title="On-chain handle 0xae37d6a4430611998eb16c5a53c1abb12d3a9c13600000000000000000610500">0xae37d6a4…</span></td><td><span class="fig is-sealed" data-can="client agent" data-clear="covered" data-handle="0x651068ed…" title="On-chain handle 0x651068edd4145a4333c23155df8b1cba3ba19569e4ff00000000000000610000">0x651068ed…</span></td></tr>
+                <tr><th scope="row"><span class="st__entry">Charge</span><span class="st__time mono">05:40:26</span> <a class="st__tx mono" href="https://testnet.bscscan.com/tx/0xce98c940c9600b29d32310cd2a96d93c6b0c9def053385ca74a6b631f726148c" target="_blank" rel="noopener">0xce98c940…148c</a></th><td><span class="fig is-sealed" data-can="agent" data-clear="0.05 cUSDC" data-handle="0xcb029c97…" title="On-chain handle 0xcb029c9796bd93c3a2e534e2f4c330f990d5a251c70000000000000000610500">0xcb029c97…</span></td><td><span class="fig is-sealed" data-can="client agent" data-clear="covered" data-handle="0x48546ef1…" title="On-chain handle 0x48546ef1855d682cda871376741f723f228fad638aff00000000000000610000">0x48546ef1…</span></td></tr>
+                <tr><th scope="row"><span class="st__entry">Charge</span><span class="st__time mono">05:40:37</span> <a class="st__tx mono" href="https://testnet.bscscan.com/tx/0x85539be75534d7904d710f1daff11157ae5b2747c4093b2abaf3bac4ff8563be" target="_blank" rel="noopener">0x85539be7…63be</a></th><td><span class="fig is-sealed" data-can="agent" data-clear="0.05 cUSDC" data-handle="0x2775de49…" title="On-chain handle 0x2775de496966deb7b35ba7f003db3fc89f553209420000000000000000610500">0x2775de49…</span></td><td><span class="fig is-sealed" data-can="client agent" data-clear="covered" data-handle="0xce23410b…" title="On-chain handle 0xce23410bbf8e1e5d2bfbce378d378bc4efd0e50314ff00000000000000610000">0xce23410b…</span></td></tr>
+                </tbody>
+              </table>
+              <div class="st__side">
+              <table class="st__table st__balances">
+                <thead><tr><th scope="col">After the run</th><th scope="col" colspan="2">Value</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Tab credit left</th><td colspan="2"><span class="fig is-sealed" data-can="client" data-clear="0.00 cUSDC" data-handle="0x0077a696…" title="On-chain handle 0x0077a6961c2185b87ea2317534e7bdf3e1dddef7f6ff00000000000000610500">0x0077a696…</span></td></tr>
+                  <tr><th scope="row">Client's total spend</th><td colspan="2"><span class="fig is-sealed" data-can="client agent" data-clear="0.40 cUSDC" data-handle="0x4bcdf03c…" title="On-chain handle 0x4bcdf03c3b4897ec95e4ee9a9a7d4954891f4d0244ff00000000000000610500">0x4bcdf03c…</span></td></tr>
+                  <tr><th scope="row">Agent revenue</th><td colspan="2"><span class="fig is-sealed" data-can="agent auditor" data-clear="+0.20 cUSDC from this run" data-handle="0x2c0bf054…" title="On-chain handle 0x2c0bf054634863605cbaa447e815acdbe065593803ff00000000000000610500">0x2c0bf054…</span></td></tr>
+                  <tr><th scope="row">Charges counted</th><td colspan="2"><span class="mono st__plain">10</span> <span class="muted">public by design</span></td></tr>
+                </tbody>
+              </table>
+              <p class="st__note" data-statement-note aria-live="polite">Anyone with a block explorer. Six transactions, who sent them and when are public. Every amount and every outcome is a ciphertext handle, and the refused charge looks the same as the paid ones.</p>
+              </div>
             </div>
-            <div class="flow__log" data-flow-log aria-hidden="true"></div>
+            <p class="st__foot">These are the transactions of the <a href="./demo.html">buyer-agent run recorded on 22 Dec 2026</a>; each row links to BscScan, and the handles are the ones stored on-chain that day. The revenue handle is a running total for all clients; this run added 0.20 cUSDC to it. Built for the <a href="https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon" target="_blank" rel="noopener">BNB Privacy Hackathon</a>, Zama track.</p>
+          </figure>
+        </div>
+      </section>
+
+      <section class="sec" id="problem">
+        <div class="wrap sec__grid">
+          <h2>What a public payment rail gives away</h2>
+          <div class="prose">
+            <p>AI agents on BNB Chain sell services through x402, ERC-8183 and plain token transfers. All of these settle in public, so every payment also publishes business data:</p>
+            <ul>
+              <li><b>The price list.</b> Competitors can read what an agent charges each customer.</li>
+              <li><b>The revenue.</b> Anyone can add up an agent's income and find its largest clients.</li>
+              <li><b>The budget.</b> A client's remaining balance shows how much more it is willing to spend.</li>
+            </ul>
+            <p>VeilTab keeps settlement on-chain and encrypts those numbers. Addresses, call counts and timing stay public; the <a href="./security.html">threat model</a> lists exactly what is and is not hidden.</p>
           </div>
         </div>
       </section>
 
-      <div class="strip" aria-label="Built with">
-        <div class="strip__track"><span class="strip__item"><i></i>BNB Smart Chain</span><span class="strip__item"><i></i>Zama Protocol · FHE</span><span class="strip__item"><i></i>ERC-7984 confidential tokens</span><span class="strip__item"><i></i>BNB Agent Studio</span><span class="strip__item"><i></i>ERC-8004 agent identity</span><span class="strip__item"><i></i>OpenZeppelin Confidential Contracts</span><span class="strip__item"><i></i>cUSDC on BSC testnet</span><span class="strip__item"><i></i>BNB Smart Chain</span><span class="strip__item"><i></i>Zama Protocol · FHE</span><span class="strip__item"><i></i>ERC-7984 confidential tokens</span><span class="strip__item"><i></i>BNB Agent Studio</span><span class="strip__item"><i></i>ERC-8004 agent identity</span><span class="strip__item"><i></i>OpenZeppelin Confidential Contracts</span><span class="strip__item"><i></i>cUSDC on BSC testnet</span></div>
-      </div>
-
-      <section class="section" id="problem">
-        <div class="wrap problem">
-          <div class="reveal">
-            <p class="eyebrow">The problem</p>
-            <h2 class="h2">Agent commerce is a <em>glass box.</em></h2>
-            <p class="lede">AI agents now sell services on BNB Chain through x402, ERC-8183 and plain transfers. Every one of those rails is public, so every payment doubles as market intelligence.</p>
-            <ul class="leaks">
-              <li><span class="x">✕</span><span><b>Price lists leak.</b> Competitors read what an agent charges each customer.</span></li>
-              <li><span class="x">✕</span><span><b>Revenue leaks.</b> Anyone can total an agent's income and its best clients.</span></li>
-              <li><span class="x">✕</span><span><b>Budgets leak.</b> A client's remaining balance shows how much more it is willing to spend.</span></li>
-            </ul>
-          </div>
-          <div class="explorer reveal" style="--d: 120ms" data-explorer data-mode="public">
-            <div class="explorer__bar">
-              <span class="url">testnet.bscscan.com/address/agent…F84f</span>
-              <span class="explorer__toggle" role="group" aria-label="Compare rails">
-                <button type="button" data-mode="public" aria-pressed="true">Public rails</button>
-                <button type="button" data-mode="veiltab" aria-pressed="false">VeilTab</button>
-              </span>
+      <section class="sec" id="how">
+        <div class="wrap sec__grid">
+          <h2>What happens in a paid call</h2>
+          <div>
+            <div class="prose">
+              <p>The contract computes on ciphertexts with Zama's fully homomorphic encryption (FHE). It can check that a tab covers a price without anyone, including the chain, learning either value.</p>
+              <ol>
+                <li><b>Shield.</b> The client wraps USDC into cUSDC, a confidential ERC-7984 token, and lets the tab pull from it. <code>wrap()</code> <code>setOperator()</code></li>
+                <li><b>Deposit.</b> The browser encrypts an amount and deposits it into the tab. Only the client can read its credit. <code>deposit(euint64)</code></li>
+                <li><b>Charge.</b> For each request the client signs, the agent submits an encrypted price. The contract deducts it only if the tab can cover it. <code>select(price ≤ credit, price, 0)</code></li>
+                <li><b>Serve.</b> The agent decrypts one bit, covered or not, and runs the job if it was. Otherwise it answers HTTP 402 and nothing is deducted. Revenue accrues encrypted.</li>
+              </ol>
             </div>
-            <div class="scroll-x">
+
+            <figure class="timing">
+              <figcaption><b>Where the time goes.</b> First paid call of the recorded run: 8.1 s at the client, 7.95 s inside the agent.</figcaption>
+              <div class="timing__bar" role="img" aria-label="Of 7.95 seconds, 7.14 seconds are the Zama KMS decrypting the outcome.">
+                <span style="flex-grow: 43" data-k="encrypt"></span><span style="flex-grow: 684" data-k="charge"></span><span style="flex-grow: 7140" data-k="decrypt"></span><span style="flex-grow: 83" data-k="serve"></span>
+              </div>
               <table>
-                <thead><tr><th>Event</th><th>From</th><th>Amount</th></tr></thead>
+                <thead><tr><th scope="col">Stage</th><th scope="col" class="num">Time</th><th scope="col">What it is</th></tr></thead>
                 <tbody>
-                  <tr><td>Deposit</td><td>0xDF1A…2674</td><td class="amt" data-clear="2.000000 USDC">2.000000 USDC</td></tr>
-                  <tr><td>Charge</td><td>0xDF1A…2674</td><td class="amt" data-clear="0.030000 USDC">0.030000 USDC</td></tr>
-                  <tr><td>Charge</td><td>0x8a5A…49f5</td><td class="amt" data-clear="0.050000 USDC">0.050000 USDC</td></tr>
-                  <tr><td>Balance</td><td>0xDF1A…2674</td><td class="amt" data-clear="1.840000 USDC">1.840000 USDC</td></tr>
-                  <tr><td>Payout</td><td>agent</td><td class="amt" data-clear="0.160000 USDC">0.160000 USDC</td></tr>
+                  <tr><td><i class="key" data-k="encrypt"></i>Encrypt price</td><td class="num mono">0.04 s</td><td>The agent takes a price it encrypted in advance. Each ciphertext is used once.</td></tr>
+                  <tr><td><i class="key" data-k="charge"></i>Charge on-chain</td><td class="num mono">0.68 s</td><td>One transaction on BSC testnet.</td></tr>
+                  <tr><td><i class="key" data-k="decrypt"></i>Decrypt outcome</td><td class="num mono">7.14 s</td><td>The Zama KMS tells the agent whether the charge was covered. This is the floor.</td></tr>
+                  <tr><td><i class="key" data-k="serve"></i>Serve</td><td class="num mono">0.08 s</td><td>The paid job: a privacy exposure report for a BSC address.</td></tr>
+                </tbody>
+              </table>
+              <p class="timing__note">The four paid calls in that run took 8.1 to 8.3 s. It is slower when no pre-encrypted price is ready: we measured 12.4 s and 24.6 s. Waking a cold agent takes about 22 s, so every page on this site wakes it in the background. <a href="./demo.html#latency">All measurements</a>.</p>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec" id="rules">
+        <div class="wrap sec__grid">
+          <h2>What the contract guarantees</h2>
+          <div class="scroll-x">
+            <table class="deflist">
+              <thead><tr><th scope="col">Property</th><th scope="col">How it holds</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Private per-client pricing</th><td>Negotiated rates never reach the chain in clear. Two clients can pay different prices and neither can tell.</td></tr>
+                <tr><th scope="row">A refusal leaks nothing</th><td>An under-funded charge deducts an encrypted zero. Nothing reverts, so on-chain a refusal looks exactly like a paid call.</td></tr>
+                <tr><th scope="row">One charge per request</th><td>Each signed request id can be charged a single time. A retry reuses the existing charge instead of billing twice.</td></tr>
+                <tr><th scope="row">Signed requests</th><td>Clients sign every call (EIP-191). Nobody can spend someone else's tab, and the agent cannot invent calls.</td></tr>
+                <tr><th scope="row">Real custody</th><td>Deposits, payouts and refunds move actual ERC-7984 tokens, and the tab credits the amount that really transferred.</td></tr>
+                <tr><th scope="row">Revenue-only auditor</th><td>The agent can give one address read access to its revenue and to nothing about its customers. <a href="./auditor.html">Try the auditor view</a>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec" id="stack">
+        <div class="wrap sec__grid">
+          <h2>What it is built on</h2>
+          <div class="scroll-x">
+            <table class="deflist">
+              <thead><tr><th scope="col">Layer</th><th scope="col">Role in VeilTab</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">BNB Agent Studio<small>agent runtime</small></th><td>The seller agent is scaffolded with <code>bag</code> and signs only through the Studio keystore, which is encrypted on disk. Its signing policy is widened only for Zama decryption permits. The agent exposes an A2A face plus the VeilTab API.</td></tr>
+                <tr><th scope="row">ERC-8004<small>identity</small></th><td>The agent is registered on-chain as agent #3319 on BSC testnet, with its endpoint and metadata, so buyers can discover it and verify who they are paying. It is the same wallet that meters the tab.</td></tr>
+                <tr><th scope="row">Zama Protocol<small>confidentiality</small></th><td>FHE on BSC testnet with threshold-KMS decryption. cUSDC is an ERC-7984 token from Zama's wrapper registry, built on OpenZeppelin Confidential Contracts. Amounts are encrypted in the browser (WASM) and decrypted for their owner with EIP-712 permits.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec" id="proof">
+        <div class="wrap sec__grid">
+          <div>
+            <h2>Deployed on BSC testnet</h2>
+            <p class="sec__aside">Every step listed is a real transaction. On BscScan you will find addresses and ciphertext handles, and no amounts.</p>
+          </div>
+          <div class="stack">
+            <div class="scroll-x">
+              <table class="addrs">
+                <thead><tr><th scope="col">Contract or account</th><th scope="col">Address</th></tr></thead>
+                <tbody>
+                <tr><th scope="row">VeilTab contract</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/0x8fae508e2211df38b969afb9809082fd8bb2488e" target="_blank" rel="noopener">0x8fae508e2211df38b969afb9809082fd8bb2488e</a> <button class="copy" type="button" data-copy="0x8fae508e2211df38b969afb9809082fd8bb2488e">Copy</button></td></tr>
+                <tr><th scope="row">Confidential token (cUSDCMock)</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78" target="_blank" rel="noopener">0xbD875FBC6048461f703691793049Da082CeF9e78</a> <button class="copy" type="button" data-copy="0xbD875FBC6048461f703691793049Da082CeF9e78">Copy</button></td></tr>
+                <tr><th scope="row">Agent wallet, ERC-8004 #3319</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/0x6b2027a8d303d6eDB45916338A41cbabaaefF84f" target="_blank" rel="noopener">0x6b2027a8d303d6eDB45916338A41cbabaaefF84f</a> <button class="copy" type="button" data-copy="0x6b2027a8d303d6eDB45916338A41cbabaaefF84f">Copy</button></td></tr>
                 </tbody>
               </table>
             </div>
-            <div class="explorer__foot" data-explorer-foot aria-live="polite"></div>
+            <table>
+              <thead><tr><th scope="col">Verified step</th><th scope="col" class="num">Transaction</th></tr></thead>
+              <tbody>
+                <tr><td>Contract deployed</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x9a4b3b7bddf3a1b47bf6ede36f2adfd4c9663579ec597399216116fedd6b5539" target="_blank" rel="noopener">0x9a4b3b7b…5539</a></td></tr>
+                <tr><td>Encrypted 2 cUSDC deposit</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x4a2ef40bb5fb51cc8a45ad4f4627830d6ae69304b2eb8aa28093a44de61bdcc7" target="_blank" rel="noopener">0x4a2ef40b…dcc7</a></td></tr>
+                <tr><td>Paid call at a private per-client price</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x7986517cafe6e3f58de3e3c455bbe5032e3a191a7fdbd7a1de155a84a8ae17a8" target="_blank" rel="noopener">0x7986517c…17a8</a></td></tr>
+                <tr><td>Under-funded call refused, nothing deducted</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0xc4d85f1b2d10fd7cc0ac5f42980f76bf9e6fb492bd798fa01bbd56454c3125c7" target="_blank" rel="noopener">0xc4d85f1b…25c7</a></td></tr>
+                <tr><td>Agent withdraws encrypted revenue</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0xdac133c23fe063dfbd1e81f1d42145997dca64d5823a381333d42e8a887083f5" target="_blank" rel="noopener">0xdac133c2…83f5</a></td></tr>
+                <tr><td>Paid call from the browser dApp</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0xa170e4d040e1ac44e5fa51a423de5b42122ff5efe2999932f3ebbbea9f0fcb4a" target="_blank" rel="noopener">0xa170e4d0…cb4a</a></td></tr>
+                <tr><td>Tab closed, refund in cUSDC</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x2b7750ad7ab9da22856613ff291a8d710ae8bedb9934becf7ed5a8aafa9b1e34" target="_blank" rel="noopener">0x2b7750ad…1e34</a></td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </section>
 
-      <div class="divider"></div>
-
-      <section class="section" id="how">
-        <div class="wrap">
-          <div class="section__head reveal">
-            <p class="eyebrow">How it works</p>
-            <h2 class="h2">Four steps. <em>Every number encrypted.</em></h2>
-            <p class="lede">The contract computes on ciphertexts with Zama's fully homomorphic encryption. It can check that a tab covers a call without anyone, including the chain, learning either value.</p>
-          </div>
-          <div class="steps" data-observe>
-            <div class="steps__beam" aria-hidden="true"></div>
-            <div class="step reveal"><span class="step__dot">01</span><h3 class="h3">Shield</h3><p>The client wraps USDC into confidential cUSDC (ERC-7984) and lets the tab pull from it.</p><code>wrap() · setOperator()</code></div>
-            <div class="step reveal" style="--d: 120ms"><span class="step__dot" style="--d: 500ms">02</span><h3 class="h3">Deposit</h3><p>An amount encrypted in the browser lands in the tab. Only the client can read its credit.</p><code>deposit(euint64)</code></div>
-            <div class="step reveal" style="--d: 240ms"><span class="step__dot" style="--d: 1000ms">03</span><h3 class="h3">Charge</h3><p>For each signed request the agent submits an encrypted price. FHE deducts it only if the tab can cover it.</p><code>select(price ≤ credit)</code></div>
-            <div class="step reveal" style="--d: 360ms"><span class="step__dot" style="--d: 1500ms">04</span><h3 class="h3">Serve</h3><p>The agent decrypts a single bit, covered or not, then runs the job. Revenue accrues encrypted.</p><code>ebool ok → 200 | 402</code></div>
-          </div>
-        </div>
-      </section>
-
-      <section class="section section--tight" id="decrypt">
-        <div class="wrap">
-          <div class="section__head section__head--center reveal">
-            <p class="eyebrow">Selective disclosure</p>
-            <h2 class="h2">Who can decrypt <em>what.</em></h2>
-            <p class="lede">Every value lives on-chain as a ciphertext handle with its own access list. Switch perspective to see what each party can read.</p>
-          </div>
-          <div class="matrix reveal" data-matrix>
-            <div class="matrix__tabs" role="tablist" aria-label="Perspective">
-              <button role="tab" data-who="public" aria-selected="true">Public observer</button>
-              <button role="tab" data-who="client" aria-selected="false">Client</button>
-              <button role="tab" data-who="agent" aria-selected="false">Agent</button>
-              <button role="tab" data-who="auditor" aria-selected="false">Auditor</button>
-            </div>
-            <div class="matrix__rows">
-              <div class="mrow" data-can="client" data-clear="1.84 cUSDC"><div class="mrow__name">Tab credit<small>euint64 per client</small></div><div class="mrow__val">…</div><span class="lock">sealed</span></div>
-              <div class="mrow" data-can="agent" data-clear="0.03 cUSDC per call (private rate)"><div class="mrow__name">Price per call<small>encrypted input</small></div><div class="mrow__val">…</div><span class="lock">sealed</span></div>
-              <div class="mrow" data-can="client agent" data-clear="0.16 cUSDC"><div class="mrow__name">Total spend<small>euint64 per client</small></div><div class="mrow__val">…</div><span class="lock">sealed</span></div>
-              <div class="mrow" data-can="client agent" data-clear="covered = true"><div class="mrow__name">Charge outcome<small>ebool per call</small></div><div class="mrow__val">…</div><span class="lock">sealed</span></div>
-              <div class="mrow" data-can="agent auditor" data-clear="0.16 cUSDC lifetime"><div class="mrow__name">Agent revenue<small>euint64</small></div><div class="mrow__val">…</div><span class="lock">sealed</span></div>
-              <div class="mrow" data-can="public client agent auditor" data-clear="4 calls · 0xDF1A…2674"><div class="mrow__name">Call count &amp; addresses<small>public by design</small></div><div class="mrow__val">…</div><span class="lock">sealed</span></div>
-            </div>
-            <p class="matrix__note" data-matrix-note aria-live="polite"></p>
-          </div>
-        </div>
-      </section>
-
-      <section class="section" id="features">
-        <div class="wrap">
-          <div class="section__head reveal">
-            <p class="eyebrow">Why it holds up</p>
-            <h2 class="h2">Private by default. <em>Verifiable</em> by design.</h2>
-          </div>
-          <div class="grid-3">
-            <article class="card spot reveal"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.4 1.4 0 0 1 0 2l-6.7 6.7a1.4 1.4 0 0 1-2 0z"/><circle cx="8.5" cy="8.5" r="1.6"/></svg></div><h3 class="h3">Private per-client pricing</h3><p>Negotiated rates never touch the chain in clear. Two clients can pay different prices and neither can tell.</p></article>
-            <article class="card spot reveal" style="--d: 80ms"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 19.5 6v5.6c0 4.6-3.2 8-7.5 9.2-4.3-1.2-7.5-4.6-7.5-9.2V6z"/><path d="m8.8 12 2.2 2.2 4.4-4.4"/></svg></div><h3 class="h3">Failure that leaks nothing</h3><p>An under-funded charge deducts an encrypted zero. Nothing reverts, so a refusal looks exactly like a success.</p></article>
-            <article class="card spot reveal" style="--d: 160ms"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5"/><path d="M20 4v4.5h-4.5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.5"/><path d="M4 20v-4.5h4.5"/></svg></div><h3 class="h3">Charge once, retry safely</h3><p>Each signed request id can be charged a single time. Retries reuse the existing charge instead of billing twice.</p></article>
-            <article class="card spot reveal"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="12" cy="12" r="3.4"/><path d="M12 8.6V7M12 17v-1.6M15.4 12H17M7 12h1.6"/></svg></div><h3 class="h3">Real custody</h3><p>Deposits, payouts and refunds move actual ERC-7984 tokens, crediting the amount that really transferred.</p></article>
-            <article class="card spot reveal" style="--d: 80ms"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 12s3.4-6.5 9.2-6.5 9.2 6.5 9.2 6.5-3.4 6.5-9.2 6.5S2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.6"/></svg></div><h3 class="h3">Auditor view</h3><p>The agent can grant an accountant read access to revenue only. Compliance without exposing customers.</p></article>
-            <article class="card spot reveal" style="--d: 160ms"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5 19.5 8.5 9 19H5v-4z"/><path d="M13.5 6.5l4 4"/></svg></div><h3 class="h3">Signed requests</h3><p>Clients sign every call (EIP-191). Nobody can spend someone else's tab, and the agent can't invent calls.</p></article>
-          </div>
-        </div>
-      </section>
-
-      <section class="section section--tight" id="stack">
-        <div class="wrap">
-          <div class="section__head reveal">
-            <p class="eyebrow">Built on the BNB stack</p>
-            <h2 class="h2">Three standards, <em>one private rail.</em></h2>
-          </div>
-          <div class="grid-3">
-            <article class="card spot stack-card reveal"><span class="tag">Agent runtime</span><h3 style="margin-top: 18px">BNB Agent Studio</h3><p>The seller agent is scaffolded with <code class="mono">bag</code> and signs only through the Studio keystore and its signing policy.</p><ul><li>Encrypted local keystore</li><li>Policy widened only for Zama decryption permits</li><li>A2A face plus the VeilTab API</li></ul></article>
-            <article class="card spot stack-card reveal" style="--d: 100ms"><span class="tag">Identity</span><h3 style="margin-top: 18px">ERC-8004</h3><p>The agent is registered on-chain so buyers can discover it and verify who they are paying.</p><ul><li>Agent id #3319 on BSC testnet</li><li>Endpoint and metadata on-chain</li><li>Same wallet that meters the tab</li></ul></article>
-            <article class="card spot stack-card reveal" style="--d: 200ms"><span class="tag">Confidentiality</span><h3 style="margin-top: 18px">Zama Protocol</h3><p>FHE on BSC testnet with threshold-KMS decryption and ERC-7984 confidential tokens.</p><ul><li>cUSDC from Zama's wrapper registry</li><li>Encryption in the browser (WASM)</li><li>User decryption via EIP-712 permits</li></ul></article>
-          </div>
-        </div>
-      </section>
-
-      <section class="section" id="proof">
-        <div class="wrap">
-          <div class="section__head reveal">
-            <p class="eyebrow">Proof, not promises</p>
-            <h2 class="h2">Running on BSC testnet <em>today.</em></h2>
-            <p class="lede">Every step below is a real transaction. Open any of them on BscScan: you will find addresses and ciphertext handles, and no amounts.</p>
-          </div>
-          <div class="proof">
-            <div class="card reveal addr">
-              <div class="addr__row"><span>VeilTab contract</span><div class="addr__val"><a href="https://testnet.bscscan.com/address/0x8fae508e2211df38b969afb9809082fd8bb2488e" target="_blank" rel="noopener">0x8fae508e2211df38b969afb9809082fd8bb2488e</a><button class="copy" type="button" data-copy="0x8fae508e2211df38b969afb9809082fd8bb2488e">copy</button></div></div>
-              <div class="addr__row"><span>Confidential token (cUSDCMock)</span><div class="addr__val"><a href="https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78" target="_blank" rel="noopener">0xbD875FBC6048461f703691793049Da082CeF9e78</a><button class="copy" type="button" data-copy="0xbD875FBC6048461f703691793049Da082CeF9e78">copy</button></div></div>
-              <div class="addr__row"><span>Agent wallet · ERC-8004 #3319</span><div class="addr__val"><a href="https://testnet.bscscan.com/address/0x6b2027a8d303d6eDB45916338A41cbabaaefF84f" target="_blank" rel="noopener">0x6b2027a8d303d6eDB45916338A41cbabaaefF84f</a><button class="copy" type="button" data-copy="0x6b2027a8d303d6eDB45916338A41cbabaaefF84f">copy</button></div></div>
-            </div>
-            <div class="card reveal" style="--d: 100ms">
-              <ul class="txs">
-                <li><a href="https://testnet.bscscan.com/tx/0x9a4b3b7bddf3a1b47bf6ede36f2adfd4c9663579ec597399216116fedd6b5539" target="_blank" rel="noopener"><span class="ok ">✓</span><span>Contract deployed</span><span class="h">0x9a4b3b…5539</span></a></li>
-                <li><a href="https://testnet.bscscan.com/tx/0x4a2ef40bb5fb51cc8a45ad4f4627830d6ae69304b2eb8aa28093a44de61bdcc7" target="_blank" rel="noopener"><span class="ok ">✓</span><span>Encrypted 2 cUSDC deposit</span><span class="h">0x4a2ef4…dcc7</span></a></li>
-                <li><a href="https://testnet.bscscan.com/tx/0x7986517cafe6e3f58de3e3c455bbe5032e3a191a7fdbd7a1de155a84a8ae17a8" target="_blank" rel="noopener"><span class="ok ">✓</span><span>Paid call at a private per-client price</span><span class="h">0x798651…17a8</span></a></li>
-                <li><a href="https://testnet.bscscan.com/tx/0xc4d85f1b2d10fd7cc0ac5f42980f76bf9e6fb492bd798fa01bbd56454c3125c7" target="_blank" rel="noopener"><span class="ok warn">!</span><span>Under-funded call refused, nothing deducted</span><span class="h">0xc4d85f…25c7</span></a></li>
-                <li><a href="https://testnet.bscscan.com/tx/0xdac133c23fe063dfbd1e81f1d42145997dca64d5823a381333d42e8a887083f5" target="_blank" rel="noopener"><span class="ok ">✓</span><span>Agent withdraws encrypted revenue</span><span class="h">0xdac133…83f5</span></a></li>
-                <li><a href="https://testnet.bscscan.com/tx/0xa170e4d040e1ac44e5fa51a423de5b42122ff5efe2999932f3ebbbea9f0fcb4a" target="_blank" rel="noopener"><span class="ok ">✓</span><span>Paid call from the browser dApp</span><span class="h">0xa170e4…cb4a</span></a></li>
-                <li><a href="https://testnet.bscscan.com/tx/0x2b7750ad7ab9da22856613ff291a8d710ae8bedb9934becf7ed5a8aafa9b1e34" target="_blank" rel="noopener"><span class="ok ">✓</span><span>Tab closed, refund in cUSDC</span><span class="h">0x2b7750…1e34</span></a></li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="section section--tight">
-        <div class="wrap">
-          <div class="cta reveal">
-            <p class="eyebrow">Try it in two minutes</p>
-            <h2 class="h2">Open a tab. <em>Keep your books private.</em></h2>
-            <p class="lede">Use a burner key, mint test USDC, and pay a real agent on BSC testnet. Then compare what you can decrypt with what the world can see.</p>
-            <div class="cta__ctas">
-              <a class="btn btn--gold" href="./app.html">Launch the dApp <span class="arrow" aria-hidden="true">→</span></a>
+      <section class="sec" id="try">
+        <div class="wrap sec__grid">
+          <h2>Try it with a burner key</h2>
+          <div class="prose">
+            <p>It takes about two minutes. Create a burner key in the browser, send it a little tBNB for gas, mint test USDC and pay the live agent for one call. Then compare what you can decrypt with what the public feed shows everyone else.</p>
+            <div class="actions">
+              <a class="btn btn--primary" href="./app.html">Open the dApp</a>
               <a class="btn" href="https://github.com/ikhwanhsn/veiltab" target="_blank" rel="noopener">Read the code</a>
             </div>
           </div>

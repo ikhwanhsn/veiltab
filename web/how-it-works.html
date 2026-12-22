@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="no-js">
+<html lang="en">
   <head>
     <!--@head-->
     <title>How VeilTab works: FHE-metered payments for AI agents</title>
@@ -11,108 +11,109 @@
   <body>
     <!--@nav-->
     <main id="main">
-
-      <section class="page-hero">
-        <div class="hero__bg" aria-hidden="true"><div class="gridlines"></div><div class="aurora aurora--a"></div><div class="aurora aurora--c"></div></div>
+      <header class="page-head">
         <div class="wrap">
-          <p class="eyebrow fade-up">Docs · How it works</p>
-          <h1 class="display fade-up" style="--d: 100ms">Money moves. <em>Numbers don't show.</em></h1>
-          <p class="lede fade-up" style="--d: 220ms">A technical tour of VeilTab: the moving parts, the life of a paid call, the contract interface and how to run the whole thing yourself.</p>
+          <h1>How VeilTab works</h1>
+          <p class="lede">The parts, the life of one paid call, the contract and agent interfaces, and how to run all of it yourself. To see it instead of reading it, <a href="./app.html">open the dApp</a>.</p>
         </div>
-      </section>
-      <section class="section section--tight">
-        <div class="wrap doc">
-          <nav class="toc" aria-label="On this page">
-            <strong>On this page</strong>
-            <a href="#architecture">Architecture</a>
-            <a href="#lifecycle">Life of a paid call</a>
-            <a href="#contract">Contract API</a>
-            <a href="#agent">Agent API</a>
-            <a href="#quickstart">Quickstart</a>
-            <a href="#faq">FAQ</a>
-          </nav>
-          <div class="prose">
-            <section id="architecture" class="reveal">
-              <h2>Architecture</h2>
-              <p>Three parties and one coprocessor. The client and the agent never trust each other with amounts; the contract enforces the rules on ciphertexts, and Zama's relayer and threshold KMS only release a cleartext to an address that the contract's access list allows.</p>
-              <div class="arch" role="img" aria-label="Architecture: client browser, VeilTab agent and VeilTab contract on BSC testnet, with the Zama relayer and KMS">
-              <svg viewBox="0 0 760 330" width="100%">
+      </header>
+
+      <div class="wrap doc">
+        <nav class="toc" aria-label="On this page">
+          <strong>On this page</strong>
+          <a href="#architecture">Architecture</a>
+          <a href="#lifecycle">Life of a paid call</a>
+          <a href="#contract">Contract API</a>
+          <a href="#agent">Agent API</a>
+          <a href="#quickstart">Quickstart</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <div class="prose">
+          <section id="architecture">
+            <h2>Architecture</h2>
+            <p>There are three parties and one coprocessor. The client and the agent never trust each other with amounts. The contract enforces the rules on ciphertexts, and Zama's relayer and threshold KMS release a cleartext only to an address that the contract's access list allows.</p>
+            <div class="arch scroll-x" tabindex="0" role="img" aria-label="Architecture: the client sends a signed request to the VeilTab agent. The client deposits an encrypted amount into the VeilTab contract on BSC testnet, and the agent charges it with an encrypted price. Decryption goes through the Zama relayer and KMS and is gated by the contract's access list.">
+              <svg viewBox="0 0 760 344" width="100%" aria-hidden="true">
                 <defs>
-                  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8a91a1"/></marker>
-                  <linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#f3ba2f" stop-opacity=".18"/><stop offset="1" stop-color="#f3ba2f" stop-opacity=".04"/></linearGradient>
-                  <linearGradient id="g2" x1="0" x2="1"><stop offset="0" stop-color="#7cf5d3" stop-opacity=".16"/><stop offset="1" stop-color="#7cf5d3" stop-opacity=".03"/></linearGradient>
+                  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#141412" /></marker>
                 </defs>
-                <g font-size="13" fill="#eceef2">
-                  <rect x="10" y="20" width="200" height="120" rx="16" fill="url(#g1)" stroke="rgba(243,186,47,.45)"/>
-                  <text x="30" y="50" font-weight="600">Client</text>
-                  <text x="30" y="74" fill="#b8bdc9" font-size="12">Browser · @zama-fhe/sdk (WASM)</text>
-                  <text x="30" y="96" fill="#b8bdc9" font-size="12">encrypts deposit</text>
-                  <text x="30" y="118" fill="#b8bdc9" font-size="12">signs requests (EIP-191)</text>
-
-                  <rect x="550" y="20" width="200" height="120" rx="16" fill="url(#g1)" stroke="rgba(243,186,47,.45)"/>
-                  <text x="570" y="50" font-weight="600">VeilTab agent</text>
-                  <text x="570" y="74" fill="#b8bdc9" font-size="12">BNB Agent Studio · ERC-8004</text>
-                  <text x="570" y="96" fill="#b8bdc9" font-size="12">encrypts price, charges tab</text>
-                  <text x="570" y="118" fill="#b8bdc9" font-size="12">decrypts 1 bit, serves job</text>
-
-                  <rect x="250" y="190" width="260" height="120" rx="16" fill="url(#g2)" stroke="rgba(124,245,211,.45)"/>
-                  <text x="270" y="220" font-weight="600">VeilTab.sol · BSC testnet</text>
-                  <text x="270" y="244" fill="#b8bdc9" font-size="12">credit, spend, revenue: euint64</text>
-                  <text x="270" y="266" fill="#b8bdc9" font-size="12">ok = FHE.le(price, credit)</text>
-                  <text x="270" y="288" fill="#b8bdc9" font-size="12">custody: ERC-7984 cUSDC</text>
-
-                  <rect x="250" y="20" width="260" height="90" rx="16" fill="rgba(155,140,255,.07)" stroke="rgba(155,140,255,.4)"/>
-                  <text x="270" y="50" font-weight="600">Zama relayer + threshold KMS</text>
-                  <text x="270" y="74" fill="#b8bdc9" font-size="12">input proofs · user decryption</text>
-                  <text x="270" y="94" fill="#b8bdc9" font-size="12">only for handles you are allowed</text>
+                <g fill="#ffffff" stroke="#141412">
+                  <rect x="10.5" y="20.5" width="200" height="120" />
+                  <rect x="549.5" y="20.5" width="200" height="120" />
+                  <rect x="250.5" y="84.5" width="260" height="84" fill="#f2f3f0" stroke-dasharray="5 4" />
+                  <rect x="250.5" y="222.5" width="260" height="112" fill="#141412" />
                 </g>
-                <g stroke="#8a91a1" stroke-width="1.4" fill="none" marker-end="url(#ah)">
-                  <path d="M210 80 H545"/>
-                  <path d="M120 140 C120 220, 180 250, 245 250"/>
-                  <path d="M640 140 C640 220, 580 250, 515 250"/>
-                  <path d="M380 185 V115" stroke-dasharray="4 5"/>
+                <g font-family="Archivo Variable, Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#44463f">
+                  <text x="26" y="48" font-size="14" font-weight="650" fill="#141412">Client</text>
+                  <text x="26" y="72">Browser, Zama SDK (WASM)</text>
+                  <text x="26" y="94">encrypts the deposit</text>
+                  <text x="26" y="116">signs requests (EIP-191)</text>
+
+                  <text x="565" y="48" font-size="14" font-weight="650" fill="#141412">VeilTab agent</text>
+                  <text x="565" y="72">BNB Agent Studio, ERC-8004</text>
+                  <text x="565" y="94">encrypts price, charges tab</text>
+                  <text x="565" y="116">decrypts 1 bit, serves job</text>
+
+                  <text x="266" y="110" font-size="14" font-weight="650" fill="#141412">Zama relayer + threshold KMS</text>
+                  <text x="266" y="132">input proofs, user decryption</text>
+                  <text x="266" y="152">only for handles you are allowed</text>
+
+                  <text x="266" y="250" font-size="14" font-weight="650" fill="#ffffff">VeilTab.sol on BSC testnet</text>
+                  <text x="266" y="274" fill="#cdcfc6">credit, spend, revenue: euint64</text>
+                  <text x="266" y="296" fill="#cdcfc6">ok = FHE.le(price, credit)</text>
+                  <text x="266" y="318" fill="#cdcfc6">custody: ERC-7984 cUSDC</text>
                 </g>
-                <g font-size="11" fill="#8a91a1" font-family="Geist Mono Variable, monospace">
-                  <text x="300" y="132">signed request</text>
-                  <text x="60" y="210">deposit(enc)</text>
-                  <text x="600" y="210">charge(enc)</text>
-                  <text x="388" y="160">ACL-gated</text>
+                <g stroke="#141412" stroke-width="1.25" fill="none" marker-end="url(#ah)">
+                  <path d="M211 52 H548" />
+                  <path d="M110 141 V278 H249" />
+                  <path d="M650 141 V278 H512" />
+                  <path d="M380 222 V170" stroke-dasharray="4 4" />
+                </g>
+                <g font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11.5" fill="#141412">
+                  <text x="380" y="44" text-anchor="middle">signed request</text>
+                  <text x="120" y="296">deposit(enc)</text>
+                  <text x="640" y="296" text-anchor="end">charge(enc)</text>
+                  <text x="390" y="200">ACL-gated</text>
                 </g>
               </svg>
             </div>
-              <div class="callout"><b>Design rule:</b> encrypted conditions never revert. The contract picks between outcomes with <code>FHE.select</code>, so a failed charge is indistinguishable from a successful one on-chain.</div>
-            </section>
-            <section id="lifecycle" class="reveal">
-              <h2>Life of a paid call</h2>
-              <ol>
-                <li><b>Shield.</b> The client wraps USDCMock into cUSDCMock (Zama's ERC-7984 wrapper) and calls <code>setOperator(tab, until)</code>.</li>
-                <li><b>Deposit.</b> The browser encrypts the amount for the tab contract and calls <code>deposit(handle, proof)</code>. The contract pulls the tokens with <code>confidentialTransferFrom</code> and credits what actually moved.</li>
-                <li><b>Request.</b> The client signs <code>VeilTab call · tab · requestId · target</code> and posts it to the agent.</li>
-                <li><b>Charge.</b> The agent looks up the client's private rate, encrypts it and calls <code>charge(client, price, proof, requestId)</code>. The contract computes <code>ok = price ≤ credit</code>, then <code>debit = select(ok, price, 0)</code>.</li>
-                <li><b>Decide.</b> The agent decrypts only <code>ok</code> from the <code>Charged</code> event through the relayer. True: it runs the job and returns the result. False: HTTP 402, nothing deducted.</li>
-                <li><b>Settle.</b> The agent withdraws encrypted revenue in cUSDC whenever it likes; the client can <code>closeTab()</code> for a refund of whatever is left.</li>
-              </ol>
-              <p>On testnet a paid call usually takes about 8 seconds end to end: one transaction plus a KMS decryption. When no pre-encrypted price is ready it is slower: we measured 12 and 25 seconds.</p>
-            </section>
-            <section id="contract" class="reveal">
-              <h2>Contract API</h2>
-              <div class="scroll-x">
-              <table>
-                <thead><tr><th>Function</th><th>Caller</th><th>What it does</th></tr></thead>
+            <p class="scroll-hint">The diagram scrolls sideways on a narrow screen.</p>
+            <p class="note"><b>Design rule:</b> encrypted conditions never revert. The contract picks between outcomes with <code>FHE.select</code>, so a failed charge is indistinguishable from a successful one on-chain.</p>
+          </section>
+
+          <section id="lifecycle">
+            <h2>Life of a paid call</h2>
+            <ol>
+              <li><b>Shield.</b> The client wraps USDCMock into cUSDCMock (Zama's ERC-7984 wrapper) and calls <code>setOperator(tab, until)</code>.</li>
+              <li><b>Deposit.</b> The browser encrypts the amount for the tab contract and calls <code>deposit(handle, proof)</code>. The contract pulls the tokens with <code>confidentialTransferFrom</code> and credits what actually moved.</li>
+              <li><b>Request.</b> The client signs <code>VeilTab call · tab · requestId · target</code> and posts it to the agent.</li>
+              <li><b>Charge.</b> The agent looks up the client's private rate, encrypts it and calls <code>charge(client, price, proof, requestId)</code>. The contract computes <code>ok = price ≤ credit</code>, then <code>debit = select(ok, price, 0)</code>.</li>
+              <li><b>Decide.</b> The agent decrypts only <code>ok</code> from the <code>Charged</code> event through the relayer. True: it runs the job and returns the result. False: HTTP 402, nothing deducted.</li>
+              <li><b>Settle.</b> The agent withdraws encrypted revenue in cUSDC whenever it likes. The client can call <code>closeTab()</code> for a refund of whatever is left.</li>
+            </ol>
+            <p>On testnet a paid call usually takes about 8 seconds end to end: one transaction plus a KMS decryption. When no pre-encrypted price is ready it is slower: we measured 12 and 25 seconds. The <a href="./demo.html#latency">recorded run</a> has the full table.</p>
+          </section>
+
+          <section id="contract">
+            <h2>Contract API</h2>
+            <div class="scroll-x">
+              <table class="api">
+                <thead><tr><th scope="col">Function</th><th scope="col">Caller</th><th scope="col">What it does</th></tr></thead>
                 <tbody>
                   <tr><td><code>deposit(externalEuint64, bytes)</code></td><td>client</td><td>Pulls an encrypted amount of cUSDC into the caller's tab.</td></tr>
                   <tr><td><code>charge(address, externalEuint64, bytes, bytes32)</code></td><td>agent</td><td>Charges one request with an encrypted price; emits <code>Charged(client, requestId, ok)</code>.</td></tr>
                   <tr><td><code>withdrawRevenue(address)</code></td><td>agent</td><td>Pays accumulated revenue out in cUSDC.</td></tr>
                   <tr><td><code>closeTab()</code></td><td>client</td><td>Refunds the remaining credit in cUSDC.</td></tr>
                   <tr><td><code>setAuditor(address)</code></td><td>agent</td><td>Grants read access to revenue handles only.</td></tr>
-                  <tr><td><code>creditOf · spentOf · lastChargeOk · revenue · lifetimeRevenue</code></td><td>anyone</td><td>Return ciphertext handles; decryption is ACL-gated.</td></tr>
+                  <tr><td><code>creditOf</code> <code>spentOf</code> <code>lastChargeOk</code> <code>revenue</code> <code>lifetimeRevenue</code></td><td>anyone</td><td>Return ciphertext handles; decryption is ACL-gated.</td></tr>
                 </tbody>
               </table>
-              </div>
-            </section>
-            <section id="agent" class="reveal">
-              <h2>Agent API</h2>
-              <p>The agent is a BNB Agent Studio seller (A2A face on port 9000) with a VeilTab router mounted at <code>/veiltab</code>.</p>
+            </div>
+          </section>
+
+          <section id="agent">
+            <h2>Agent API</h2>
+            <p>The agent is a BNB Agent Studio seller (A2A face on port 9000) with a VeilTab router mounted at <code>/veiltab</code>.</p>
 <pre><code><span class="cm"># discover the tab, token and signing format</span>
 <span class="kw">GET</span>  /veiltab
 <span class="cm"># pay one call (idempotent per requestId)</span>
@@ -121,46 +122,34 @@
   → <span class="st">402</span> { error: "tab cannot cover this call; nothing was deducted" }
 <span class="cm"># what any observer can see</span>
 <span class="kw">GET</span>  /veiltab/observer</code></pre>
-            </section>
-            <section id="quickstart" class="reveal">
-              <h2>Quickstart</h2>
+          </section>
+
+          <section id="quickstart">
+            <h2>Quickstart</h2>
 <pre><code><span class="cm"># Node 22+, pnpm 10, bag 0.0.17</span>
 npm i -g @bnbagent/studio-cli
-git clone https://github.com/ikhwanhsn/veiltab && cd veiltab
+git clone https://github.com/ikhwanhsn/veiltab &amp;&amp; cd veiltab
 pnpm install
-(cd contracts && npm install && npx hardhat test)   <span class="cm"># 6 FHE tests</span>
+(cd contracts &amp;&amp; npm install &amp;&amp; npx hardhat test)   <span class="cm"># 6 FHE tests</span>
 
-cd app/agent && bag wallet new --generate-password
+cd app/agent &amp;&amp; bag wallet new --generate-password
 <span class="cm"># fund the printed address with tBNB from the BNB Chain faucet bot</span>
 pnpm --filter veiltab-web build
 bag dev --host 0.0.0.0                              <span class="cm"># site + dApp at /veiltab/app/</span></code></pre>
-              <p>The full walkthrough, the CLI client and the private price book format are in the <a href="https://github.com/ikhwanhsn/veiltab#readme" target="_blank" rel="noopener" style="color: var(--gold)">README</a>.</p>
-            </section>
-            <section id="faq" class="reveal">
-              <h2>FAQ</h2>
-              <h3>Why not just use a private payment pool?</h3>
-              <p>Pools hide who paid whom for one-off transfers. Agents need metering: many small charges against a balance, with prices that differ per client. VeilTab keeps that running state encrypted while the contract still enforces it.</p>
-              <h3>Can the agent overcharge me?</h3>
-              <p>It can only charge requests you signed, once each, and only up to your credit. Your total spend is readable by you at any time, so an unexpected rate is visible immediately, and you can close the tab whenever you like.</p>
-              <h3>Is this on mainnet?</h3>
-              <p>Not yet. Zama Protocol plans BSC mainnet for Q1 2027; the contract already resolves chain 56 and needs no changes. See the <a href="./roadmap.html" style="color: var(--gold)">roadmap</a>.</p>
-            </section>
-          </div>
-        </div>
-      </section>
+            <p>The full walkthrough, the CLI client and the private price book format are in the <a href="https://github.com/ikhwanhsn/veiltab#readme" target="_blank" rel="noopener">README</a>.</p>
+          </section>
 
-      <section class="section section--tight">
-        <div class="wrap">
-          <div class="cta reveal">
-            <h2 class="h2">Read it. <em>Then run it.</em></h2>
-            <p class="lede">The dApp walks through the exact flow on this page against a live agent on BSC testnet.</p>
-            <div class="cta__ctas">
-              <a class="btn btn--gold" href="./app.html">Launch the dApp <span class="arrow" aria-hidden="true">→</span></a>
-              <a class="btn" href="https://github.com/ikhwanhsn/veiltab" target="_blank" rel="noopener">View on GitHub</a>
-            </div>
-          </div>
+          <section id="faq">
+            <h2>FAQ</h2>
+            <h3>Why not just use a private payment pool?</h3>
+            <p>Pools hide who paid whom for one-off transfers. Agents need metering: many small charges against a balance, with prices that differ per client. VeilTab keeps that running state encrypted while the contract still enforces it.</p>
+            <h3>Can the agent overcharge me?</h3>
+            <p>It can only charge requests you signed, once each, and only up to your credit. Your total spend is readable by you at any time, so an unexpected rate is visible immediately, and you can close the tab whenever you like.</p>
+            <h3>Is this on mainnet?</h3>
+            <p>Not yet. Zama Protocol plans BSC mainnet for Q1 2027; the contract already resolves chain 56 and needs no changes. See the <a href="./roadmap.html">roadmap</a>.</p>
+          </section>
         </div>
-      </section>
+      </div>
     </main>
     <!--@footer-->
   </body>
