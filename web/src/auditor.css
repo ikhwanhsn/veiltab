@@ -1,0 +1,67 @@
+.note {
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin: 12px 0 0;
+}
+.muted {
+  color: var(--muted);
+}
+.mono {
+  font-family: var(--mono);
+  word-break: break-all;
+}
+.matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  min-width: 620px;
+}
+.matrix th,
+.matrix td {
+  text-align: left;
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.matrix th {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 500;
+}
+.matrix td:first-child {
+  color: var(--text);
+}
+.matrix td.yes,
+.matrix td.no {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+}
+.matrix td.yes {
+  color: var(--cipher);
+}
+.matrix td.no {
+  color: var(--soft);
+  opacity: 0.7;
+}
+.matrix td.is-verified {
+  opacity: 1;
+  animation: verified 0.9s ease;
+}
+.matrix td.no.is-verified {
+  color: var(--gold);
+}
+@keyframes verified {
+  from {
+    background: rgba(124, 245, 211, 0.18);
+  }
+  to {
+    background: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .matrix td.is-verified {
+    animation: none;
+  }
+}

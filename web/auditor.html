@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    <!--@head-->
+    <title>VeilTab auditor view: selective disclosure on BSC testnet</title>
+    <meta name="description" content="An auditor appointed by the agent decrypts the agent's revenue, and nothing else. Client balances, spend and prices stay sealed by the contract's ACL." />
+    <meta property="og:title" content="VeilTab auditor view: selective disclosure on BSC testnet" />
+    <meta property="og:description" content="An auditor appointed by the agent decrypts the agent's revenue, and nothing else. Client balances, spend and prices stay sealed by the contract's ACL." />
+    <script type="module" src="./src/site.ts"></script>
+    <script type="module" src="./src/auditor.ts"></script>
+  </head>
+  <body class="app">
+    <!--@nav-->
+    <main id="main">
+      <section class="app-hero">
+        <div class="hero__bg" aria-hidden="true"><div class="gridlines"></div><div class="aurora aurora--a"></div><div class="aurora aurora--b"></div></div>
+        <div class="wrap">
+          <p class="eyebrow">Auditor view · selective disclosure</p>
+          <h1 class="display">See the revenue. <em>Nothing else.</em></h1>
+          <p class="lede">The agent can appoint one auditor on-chain: an accountant, a tax office, an investor. The contract shares exactly two ciphertexts with that address, the agent's withdrawable and lifetime revenue. Every client's balance, spend and price stays sealed, and the Zama KMS enforces it.</p>
+          <ol class="progress" aria-label="Progress">
+            <li data-progress="wallet"><span>1</span>Auditor wallet</li>
+            <li data-progress="revenue"><span>2</span>Decrypt revenue</li>
+            <li data-progress="denied"><span>3</span>Try a client's tab</li>
+          </ol>
+        </div>
+      </section>
+
+      <div class="wrap app-grid">
+        <section class="panel" aria-labelledby="h-policy">
+          <header class="panel__head"><span class="panel__n panel__n--muted">◎</span><div><h2 id="h-policy">On-chain disclosure policy</h2><p>Public state of the VeilTab contract. Only the agent can change the auditor (<code>setAuditor</code> is <code>onlyAgent</code>).</p></div></header>
+          <dl class="kv" id="policy"><dt>auditor</dt><dd>loading…</dd></dl>
+        </section>
+
+        <section class="panel" aria-labelledby="h-wallet">
+          <header class="panel__head"><span class="panel__n">01</span><div><h2 id="h-wallet">Auditor wallet</h2><p>Decryption needs only a signature (EIP-712 permit), no gas. Connect the appointed auditor's wallet, or use the public demo auditor key.</p></div></header>
+          <div class="row">
+            <button class="btn btn--gold" id="connect-demo">Use demo auditor key</button>
+            <button class="btn" id="connect-injected">Connect wallet</button>
+          </div>
+          <p class="note">The demo auditor key is derived from a public phrase so anyone can play the auditor on testnet. A real auditor keeps its own key.</p>
+          <dl class="kv" id="wallet"></dl>
+        </section>
+
+        <section class="panel" aria-labelledby="h-sealed">
+          <header class="panel__head"><span class="panel__n panel__n--muted">◎</span><div><h2 id="h-sealed">What everyone sees</h2><p>The agent's revenue as stored on-chain: ciphertext handles only.</p></div></header>
+          <dl class="kv kv--cipher" id="sealed"></dl>
+        </section>
+
+        <section class="panel panel--gold" aria-labelledby="h-revenue">
+          <header class="panel__head"><span class="panel__n">02</span><div><h2 id="h-revenue">What the auditor can decrypt</h2><p>The contract granted these two handles to the auditor's address. The Zama KMS re-encrypts them for this browser only.</p></div></header>
+          <div class="row"><button class="btn btn--gold" id="decrypt-revenue">Decrypt agent revenue</button></div>
+          <dl class="kv kv--clear" id="revenue"></dl>
+        </section>
+
+        <section class="panel panel--wide" aria-labelledby="h-denied">
+          <header class="panel__head"><span class="panel__n">03</span><div><h2 id="h-denied">Try to read a client's tab</h2><p>Same auditor, same permit flow, a client's credit handle. The contract never granted it, so the KMS refuses. That refusal is the feature.</p></div></header>
+          <div class="row">
+            <label class="field field--grow"><span>Client address</span><input id="client" placeholder="0x… (default: the latest client from the observer feed)" /></label>
+            <button class="btn btn--gold" id="try-client">Try to decrypt</button>
+          </div>
+          <dl class="kv" id="denied"></dl>
+        </section>
+
+        <section class="panel panel--wide" aria-labelledby="h-matrix">
+          <header class="panel__head"><span class="panel__n panel__n--muted">◎</span><div><h2 id="h-matrix">Who can decrypt what</h2><p>Each value is a ciphertext with its own access list on-chain. Cells update as you run the checks above.</p></div></header>
+          <div class="scroll-x">
+            <table class="matrix" id="matrix">
+              <thead><tr><th>value</th><th>public</th><th>client</th><th>agent</th><th>auditor</th></tr></thead>
+              <tbody>
+                <tr><td>Agent revenue (withdrawable)</td><td class="no">sealed</td><td class="no">sealed</td><td class="yes">decrypts</td><td class="yes" data-cell="revenue">granted</td></tr>
+                <tr><td>Agent lifetime revenue</td><td class="no">sealed</td><td class="no">sealed</td><td class="yes">decrypts</td><td class="yes" data-cell="lifetime">granted</td></tr>
+                <tr><td>Client tab credit</td><td class="no">sealed</td><td class="yes">decrypts</td><td class="no">sealed</td><td class="no" data-cell="credit">sealed</td></tr>
+                <tr><td>Client total spend</td><td class="no">sealed</td><td class="yes">decrypts</td><td class="yes">decrypts</td><td class="no">sealed</td></tr>
+                <tr><td>Per-client price</td><td class="no">sealed</td><td class="no">sealed</td><td class="yes">private book</td><td class="no">sealed</td></tr>
+                <tr><td>Charge covered (yes/no)</td><td class="no">sealed</td><td class="yes">decrypts</td><td class="yes">decrypts</td><td class="no">sealed</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+    <div class="toast" id="log" role="status" aria-live="polite"></div>
+    <!--@footer-->
+  </body>
+</html>

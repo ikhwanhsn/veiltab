@@ -11,8 +11,9 @@ if (cmd === "withdraw") {
   const { hash } = await agent.send("withdrawRevenue", [agent.account.address]);
   console.log(`revenue withdrawn to ${agent.account.address}: ${hash}`);
 } else if (cmd === "auditor") {
-  const { hash } = await agent.send("setAuditor", [getAddress(arg!)]);
-  console.log(`auditor set to ${arg}: ${hash}`);
+  const { setVeilTabAuditor } = await import("../src/signing.js");
+  const { txHash } = await setVeilTabAuditor(getAddress(arg!));
+  console.log(`auditor set to ${arg}: ${txHash}`);
 } else if (cmd === "spend") {
   console.log(`client ${arg} spent ${formatUnits(await agent.clientSpend(getAddress(arg!)), 6)} cUSDCMock`);
 } else {

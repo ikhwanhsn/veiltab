@@ -6,6 +6,7 @@
  *     signQuote(...)    EIP-191 sign the validated negotiated offer
  *     submitResult(...) build manifest → upload → on-chain `submit`
  *     settle(...)       claim payment after the dispute window
+ *     setVeilTabAuditor(...) appoint the VeilTab revenue auditor (admin route only)
  *
  * These functions are NEVER registered as LLM-callable tools (`tools.ts` holds
  * only read-only tools). The price is FIXED by studio.toml — canonical
@@ -49,6 +50,10 @@ import {
   resolveSellerPolicy,
 } from "@bnbagent/studio-runtime/policy";
 import { getWallet } from "@bnbagent/studio-runtime/wallet";
+import { type Address, getAddress, type Hex } from "viem";
+import { agentAccount } from "./veiltab/account.js";
+import { deployment, veilTabAbi } from "./veiltab/chain.js";
+import { clients } from "./veiltab/zama.js";
 
 const MAX_UINT256 = (1n << 256n) - 1n;
 
@@ -489,4 +494,25 @@ export async function submitResult(
  */
 export async function settle(jobId: number): Promise<string> {
   return settleWorkflow(jobId, { action: "approve" });
+}
+
+// ── VeilTab selective disclosure ─────────────────────────────────────────────
+
+/**
+ * Appoint the auditor who may decrypt the agent's revenue (and nothing else) on the VeilTab
+ * contract. Fixed code: the only input is the auditor address, the target and function are
+ * hard-wired. Reached only from the secret-protected admin route, never from an LLM tool.
+ */
+export async function setVeilTabAuditor(auditor: Address): Promise<{ txHash: Hex; auditor: Address }> {
+  const account = agentAccount();
+  const { publicClient, walletClient } = clients(account);
+  const tab = deployment().veilTab;
+  const target = getAddress(auditor);
+  const request = { address: tab, abi: veilTabAbi(), functionName: "setAuditor", args: [target], account } as const;
+  await publicClient.simulateContract(request);
+  const gasPrice = await publicClient.getGasPrice();
+  const txHash = await walletClient.writeContract({ ...request, chain: walletClient.chain, type: "legacy", gasPrice });
+  const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+  if (receipt.status !== "success") throw new Error(`setAuditor reverted: ${txHash}`);
+  return { txHash, auditor: target };
 }
