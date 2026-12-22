@@ -333,15 +333,15 @@ $("fund").onclick = () =>
     if (units <= 0n) throw new Error("Enter an amount above zero.");
     $("fund-steps").hidden = false;
     FUND_STEPS.forEach((s) => fundStep(s, "todo"));
-    say("fund", injected ? "Confirm each transaction in your wallet as it appears." : "Sending four transactions from the burner key. Keep this tab open.", "wait");
+    say("fund", injected ? "Confirm each transaction in your wallet as it appears." : "Sending up to five transactions from the burner key. Keep this tab open.", "wait");
     let current: FundStep = "mint";
     const enter = (s: FundStep, note: string) => fundStep((current = s), "active", note);
     try {
       enter("mint", "waiting for the transaction…");
       fundStep("mint", "done", tx(await send(USDC, usdcAbi, "mint", [addr(), units])));
       enter("shield", "wrapping into ERC-7984…");
-      await sdk!.createWrappedToken(CUSDC).shield(units);
-      fundStep("shield", "done", "shielded");
+      const shielded = await sdk!.createWrappedToken(CUSDC).shield(units);
+      fundStep("shield", "done", tx(shielded.txHash));
       enter("operator", "checking…");
       const isOp = await publicClient.readContract({ address: CUSDC, abi: cTokenAbi, functionName: "isOperator", args: [addr(), info!.tab] });
       if (isOp) fundStep("operator", "done", "already allowed");
