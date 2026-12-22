@@ -87,7 +87,7 @@ Verified end-to-end runs (18 Dec 2026):
 | Paid call against the hosted Vercel agent (19 Dec) | [0xf45bf64b…](https://testnet.bscscan.com/tx/0xf45bf64b4ce35558a40bc1f7861a7b467f032a05df241cd59fde12c28395cd84) |
 | ERC-8004 endpoint moved to Vercel | [0x725b5b71…](https://testnet.bscscan.com/tx/0x725b5b718bbb6c6a9d7f6a2b21b2fc4ded8afe0f12f9be0c329795249728a5d6) |
 
-A warm paid call takes about 7 s end to end; see [Speed](#speed).
+A warm paid call usually takes about 9 s end to end on production, and 23–24 s when no pre-encrypted price is ready; see [Speed](#speed).
 
 ## Buyer-agent demo
 
@@ -106,17 +106,18 @@ The first run creates a throwaway key in `client/.buyer.env` (gitignored) and pr
 
 ## Speed
 
-| Paid call | Before (production, 21 Dec) | After (same code on a staging agent, BSC testnet) |
+| Warm call | Before (production, 21 Dec) | After (production, 22 Dec) |
 | --- | --- | --- |
-| Warm | 19.7–23.1 s | 6.8–7.8 s |
-| First call after idle, no warm-up | 28–36 s | 13.5 s |
-| First call after the page pre-warmed the agent | 28–36 s | same as warm |
+| Pre-encrypted price ready | 19.7–23.1 s | 8.8–9.9 s (12 of 14 calls) |
+| No price ready, encrypted during the call | 19.7–23.1 s | 22.7–24.2 s (2 of 14 calls) |
+
+"Before" encrypted the price during every call. "After" covers 4 paid and 10 refused (HTTP 402) calls on BSC testnet, which run the same encrypt, charge and decrypt stages. A first call on a cold instance took 28–36 s before and has not been re-measured on production.
 
 Where the time went and what changed:
 
-- **Encrypting the price** (~4 s: local ZK proof + relayer input proof). The agent now keeps one pre-encrypted, single-use ciphertext per price and refills it while the KMS decrypts the previous charge. Ciphertexts are keyed by price, never by client, and used once, so two charges can't be linked by a repeated handle.
+- **Encrypting the price** (~4 s on a laptop, 14–15 s on the one-vCPU production function: local ZK proof + relayer input proof). The agent now keeps two pre-encrypted, single-use ciphertexts per price and refills them in a worker thread while the KMS decrypts the previous charge. If the refill falls behind, the call encrypts its own price and takes the slower path above. Ciphertexts are keyed by price, never by client, and used once, so two charges can't be linked by a repeated handle.
 - **Waiting for the receipt** (up to 4 s): viem's default polling interval; BSC testnet blocks land in under a second, so the agent polls every 250 ms. The separate `simulateContract` round-trip is gone (gas estimation still surfaces `RequestAlreadyCharged` before broadcast).
-- **KMS user-decryption of `covered`** (~6 s) is the floor and stays: the agent must learn the outcome before it serves.
+- **KMS user-decryption of `covered`** (~7 s) is the floor and stays: the agent must learn the outcome before it serves.
 - **Cold start**: `GET /veiltab/warm` loads the wallet, the FHE public key and the agent's decryption permit and fills the price pool. Every site page calls it in the background, and the dApp shows its status. Vercel Hobby crons run once a day, so [`.github/workflows/keep-warm.yml`](.github/workflows/keep-warm.yml) pings it every 5 minutes instead (best-effort GitHub schedule, no gas).
 - **Progress**: `POST /veiltab/call` with `Accept: application/x-ndjson` streams one line per real stage (`encrypting`, `charging`, `decrypting`, `serving`, then `done` with the usual status and body). The dApp turns it into a five-step tracker with per-step timings; plain JSON clients are unchanged and now also get a `timings` object.
 
