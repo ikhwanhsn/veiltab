@@ -22,6 +22,9 @@ importers:
       '@bnbagent/studio-runtime':
         specifier: 0.0.17
         version: 0.0.17(@bnbagent/sdk@0.6.1(mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76))(express@5.3.0)(typescript@5.9.3)(zod@3.25.76)
+      '@vercel/functions':
+        specifier: 4.0.7
+        version: 4.0.7(@aws-sdk/credential-provider-web-identity@3.973.2)(ws@8.23.1)
       '@zama-fhe/sdk':
         specifier: 3.9.2
         version: 3.9.2(typescript@5.9.3)(viem@2.58.14)
@@ -751,12 +754,35 @@ packages:
   '@vercel/cli-config@0.6.1':
     resolution: {integrity: sha512-2hW9CjHi0Ry+94F6BKIqVJg3s5X9Pe80AOHns3lNHaM3R/GLh5xVsOi0sY2uo97Vd6F50OmKaYKYt12BdMF5Ww==}
 
+  '@vercel/cli-config@0.6.3':
+    resolution: {integrity: sha512-dnXAmYu1qQwAorYnPvD/8A1RwAabbwBlbd1PZv/xwuc/NG1k95DecHoQG/3VT0IMiPNuD00Y0IafNwPUGzWw7w==}
+
   '@vercel/cli-exec@2.0.2':
     resolution: {integrity: sha512-aHF6cO0yruJlX3qAQ3PvPMmOE089gIeWCMFmfqSXOpFPtBaHkh8Tdf2+k7dFDW8qzjWNpG9i7vFNrsYO2m8ywA==}
     engines: {node: '>= 22'}
 
+  '@vercel/cli-exec@2.0.4':
+    resolution: {integrity: sha512-Fxduw9HQo3egHqXGwLKhHLFJDFpAyAqaCRVMo8X5iCqgeMvX6YUYVhXz9pelvGlnFi/izO0x8Bh8NyvBt3/qDw==}
+    engines: {node: '>= 22'}
+
+  '@vercel/functions@4.0.7':
+    resolution: {integrity: sha512-Awj4HK0skKRqzhjaAbLFrPOvqhNXAdb6UARXLiu6mc9EVON62macRlgUrNthF6bUgxi7XdbjVNLo3llHi6OFhg==}
+    engines: {node: '>= 22'}
+    peerDependencies:
+      '@aws-sdk/credential-provider-web-identity': '*'
+      ws: '>=8'
+    peerDependenciesMeta:
+      '@aws-sdk/credential-provider-web-identity':
+        optional: true
+      ws:
+        optional: true
+
   '@vercel/oidc@6.0.3':
     resolution: {integrity: sha512-fZ1vuZwhE7QKQgMJyyS4gb/cE8nWrQx1GdANKe6IoflYa0LwzC6PvUW2F3tWQkWMgKoEQ31ouZP6ZugBhKVsaA==}
+    engines: {node: '>= 22'}
+
+  '@vercel/oidc@6.0.7':
+    resolution: {integrity: sha512-PqpMfte/FAuhwsRyXIrhl/kGip2cYNqnBF9FjyxN3ixs5D03vwKMXIenOsRxvY+QtNC1/hyA3honabkqwAmujg==}
     engines: {node: '>= 22'}
 
   '@workflow/serde@4.1.0':
@@ -2363,14 +2389,35 @@ snapshots:
       xdg-app-paths: 5.1.0
       zod: 4.6.7
 
+  '@vercel/cli-config@0.6.3':
+    dependencies:
+      xdg-app-paths: 5.1.0
+      zod: 4.6.7
+
   '@vercel/cli-exec@2.0.2':
     dependencies:
       execa: 5.1.1
+
+  '@vercel/cli-exec@2.0.4':
+    dependencies:
+      execa: 5.1.1
+
+  '@vercel/functions@4.0.7(@aws-sdk/credential-provider-web-identity@3.973.2)(ws@8.23.1)':
+    dependencies:
+      '@vercel/oidc': 6.0.7
+    optionalDependencies:
+      '@aws-sdk/credential-provider-web-identity': 3.973.2
+      ws: 8.23.1
 
   '@vercel/oidc@6.0.3':
     dependencies:
       '@vercel/cli-config': 0.6.1
       '@vercel/cli-exec': 2.0.2
+
+  '@vercel/oidc@6.0.7':
+    dependencies:
+      '@vercel/cli-config': 0.6.3
+      '@vercel/cli-exec': 2.0.4
 
   '@workflow/serde@4.1.0': {}
 

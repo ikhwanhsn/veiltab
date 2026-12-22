@@ -1,12 +1,31 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import express, { type Router } from "express";
+import { waitUntil } from "@vercel/functions";
+import express, { type Response, type Router } from "express";
 import { type Address, getAddress, type Hex, isAddress, isHex, verifyMessage } from "viem";
 import { CUSDC, USDC } from "./chain.js";
 import { exposureReport } from "./exposure.js";
 import { RequestAlreadyChargedError, requestMessage, VeilTabAgent } from "./service.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Errors can quote the price book, the keystore or an RPC URL, so public bodies stay generic and
+ * the detail goes to the server log.
+ */
+function fail(res: Response, status: number, error: string, e: unknown, extra: Record<string, unknown> = {}) {
+  console.error(`[veiltab] ${error}`, e);
+  res.status(status).json({ ...extra, error });
+}
+
+/** Keep a serverless instance running after the response until the price pool is topped up. */
+function refillAfter(res: Response, agent: VeilTabAgent, startedAt: number) {
+  waitUntil(
+    new Promise<void>((r) => res.once("close", r))
+      .then(() => agent.refill(startedAt))
+      .catch((e) => console.warn("[veiltab] refill failed", e)),
+  );
+}
 
 /**
  * VeilTab HTTP face. A client signs a request, the agent charges the client's confidential tab
@@ -37,23 +56,25 @@ export function veilTabRouter(): Router {
         },
       });
     } catch (e) {
-      res.status(503).json({ error: (e as Error).message });
+      fail(res, 503, "agent unavailable", e);
     }
   });
 
   /**
    * Cold-start primer, safe to call often: loads the agent wallet, the FHE public key and the
-   * agent's decryption permit, and pre-encrypts the next price. The dApp pings it on page load.
+   * agent's decryption permit, and pre-encrypts prices. The dApp pings it on page load. Public, so
+   * it reports readiness only: nothing about prices, how many there are, or how many are ready.
    */
   router.get("/warm", async (_req, res) => {
     const started = Date.now();
     const cold = agent === null;
     try {
       const a = getAgent();
-      const timings = await a.warm();
-      res.set("cache-control", "no-store").json({ warm: true, cold, ms: Date.now() - started, timings, pool: a.pooledPrices() });
+      refillAfter(res, a, started);
+      await a.warm();
+      res.set("cache-control", "no-store").json({ warm: true, cold, ms: Date.now() - started });
     } catch (e) {
-      res.status(503).json({ warm: false, error: (e as Error).message });
+      fail(res, 503, "agent warm-up failed", e, { warm: false });
     }
   });
 
@@ -81,6 +102,7 @@ export function veilTabRouter(): Router {
 
     const stream = String(req.headers.accept ?? "").includes("application/x-ndjson");
     const started = Date.now();
+    refillAfter(res, a, started);
     const emit = (line: Record<string, unknown>) => {
       if (stream) res.write(JSON.stringify({ ...line, ms: Date.now() - started }) + "\n");
     };
@@ -127,7 +149,7 @@ export function veilTabRouter(): Router {
     try {
       res.json(await getAgent().observerView());
     } catch (e) {
-      res.status(500).json({ error: (e as Error).message });
+      fail(res, 500, "observer view unavailable", e);
     }
   });
 
