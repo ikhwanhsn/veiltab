@@ -16,10 +16,12 @@ import {
 } from "viem";
 import { agentAccount } from "./account.js";
 import { CUSDC, deployment, type Deployment, veilTabAbi } from "./chain.js";
-import { clients, decryptHandles, encryptU64, zamaSdk } from "./zama.js";
+import { clients, decryptHandles, encryptU64, encryptU64Background, zamaSdk } from "./zama.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_PRICE = 50_000n;
+/** Ciphertexts kept ready per price: one encryption takes ~10 s of CPU on a one-vCPU instance, so two cover a burst. */
+const POOL_DEPTH = 2;
 
 export class RequestAlreadyChargedError extends Error {}
 
@@ -122,8 +124,9 @@ export class VeilTabAgent {
 
   /**
    * One-time encrypted price inputs, keyed by cleartext price (never by client). Encrypting an
-   * input means a ~4 s round-trip to the Zama relayer for its proof, so the agent keeps one ready
-   * per price and refills it while the KMS decrypts the previous charge. Each ciphertext is used
+   * input means a local ZK proof plus a relayer round-trip (4 s on a laptop, ~10 s of CPU on a
+   * one-vCPU function), so the agent keeps a few ready per price, refilled off-thread while the
+   * KMS decrypts the previous charge. Each ciphertext is used
    * once, so observers cannot link two charges by a repeated handle.
    */
   private readonly pool = new Map<string, EncryptedInput[]>();
@@ -133,13 +136,13 @@ export class VeilTabAgent {
     return this.pool.get(price.toString())?.shift();
   }
 
-  refillPrice(price: bigint, target = 1): Promise<void> {
+  refillPrice(price: bigint, target = POOL_DEPTH): Promise<void> {
     const key = price.toString();
     const running = this.refilling.get(key);
     if (running) return running;
     const job = (async () => {
       while ((this.pool.get(key)?.length ?? 0) < target) {
-        const enc = await encryptU64(this.sdk, price, this.tab, this.account.address);
+        const enc = await encryptU64Background(this.sdk, price, this.tab, this.account.address);
         this.pool.set(key, [...(this.pool.get(key) ?? []), enc]);
       }
     })()
@@ -224,8 +227,8 @@ export class VeilTabAgent {
     }
     timings.charge = Date.now() - t0 - timings.encrypt;
     onStage("decrypting", { chargeTx: txHash });
-    // Proof generation blocks the event loop for ~2 s, so refill only once the charge is on-chain
-    // and the decryption request and stage update are out: it then overlaps the KMS wait.
+    // Refill the pool during the KMS wait. Proof generation runs in a worker thread; it still
+    // competes for a single vCPU, so start it once the decryption request is out.
     const refill = new Promise<void>((r) => setTimeout(() => void this.refillPrice(price).then(r), 400));
     const clear = await withRetry("decrypt charge outcome", () => decryptHandles(this.sdk, this.tab, [okHandle]), 30, 1000);
     timings.decrypt = Date.now() - t0 - timings.encrypt - timings.charge;
