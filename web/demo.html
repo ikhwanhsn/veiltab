@@ -56,11 +56,12 @@
               <table class="lat" data-lat>
                 <thead><tr><th></th><th>before</th><th>after</th></tr></thead>
                 <tbody>
-                  <tr><td>warm, encrypted price ready</td><td>19.7–23.1 s</td><td>8.8–9.9 s</td></tr>
-                  <tr><td>warm, no price ready</td><td>19.7–23.1 s</td><td>22.7–24.2 s</td></tr>
+                  <tr><td>paid (4 calls)</td><td>19.7–23.1&nbsp;s</td><td>8.1–8.3&nbsp;s</td></tr>
+                  <tr><td>402 (17 of 19)</td><td></td><td>7.5–8.4&nbsp;s</td></tr>
+                  <tr><td>402, slow (2 of 19)</td><td></td><td>12.4&nbsp;s, 24.6&nbsp;s</td></tr>
                 </tbody>
               </table>
-              <p class="lat__note">Both columns: production on BSC testnet, end to end, 21 Dec (before) and 22 Dec (after). After covers 14 calls, 4 of them paid and 10 refused: 12 found an encrypted price ready, 2 had to encrypt one first. The floor is the Zama KMS decrypting <code>covered: yes/no</code> (~7 s). Prices are pre-encrypted one-time ciphertexts, receipts are polled every 250 ms, and the page wakes the agent before you click.</p>
+              <p class="lat__note">Both columns: production on BSC testnet, end to end, 21 Dec (before) and 22 Dec (after). The paid row is the recorded run on this page, started right after the agent was warmed up. The 402 rows are refused charges, which run the same encrypt, charge and decrypt stages; the two slow ones had no encrypted price ready. Warming up a cold agent takes about 22 s. The floor is the Zama KMS decrypting <code>covered: yes/no</code> (~7 s). Prices are pre-encrypted one-time ciphertexts, receipts are polled every 250 ms, and the page wakes the agent before you click.</p>
             </div>
           </aside>
         </div>
