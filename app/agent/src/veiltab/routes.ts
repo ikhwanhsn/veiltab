@@ -165,6 +165,30 @@ export function veilTabRouter(): Router {
     }
   });
 
+  /**
+   * Admin: close the reporting period, which gives its revenue total to the auditor. Same bearer and
+   * same fixed code path as /admin/auditor. Answers 409 with the reason when it cannot be closed yet.
+   */
+  router.post("/admin/close-period", async (req, res) => {
+    res.set("cache-control", "no-store");
+    const state = adminState(req.headers.authorization);
+    if (state !== "ok") {
+      res.status(state === "disabled" ? 404 : 401).json({ error: state === "disabled" ? "not found" : "unauthorized" });
+      return;
+    }
+    const { closeVeilTabPeriod, PeriodNotClosableError } = await import("../signing.js");
+    try {
+      res.json(await closeVeilTabPeriod(getAgent()));
+    } catch (e) {
+      if (e instanceof PeriodNotClosableError) {
+        res.status(409).json({ error: e.message });
+        return;
+      }
+      console.error("[veiltab] closePeriod failed:", (e as Error).message);
+      res.status(500).json({ error: "closePeriod failed" });
+    }
+  });
+
   router.get("/observer", async (_req, res) => {
     try {
       res.json(await getAgent().observerView());

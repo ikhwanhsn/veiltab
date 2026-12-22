@@ -12,7 +12,7 @@ void describe('VeilTab', async function () {
   async function setup() {
     const usdc = await viem.deployContract('MockUSDC');
     const cusdc = await viem.deployContract('MockConfidentialUSDC', [usdc.address]);
-    const tab = await viem.deployContract('VeilTab', [cusdc.address, agent.account.address]);
+    const tab = await viem.deployContract('VeilTab', [cusdc.address, agent.account.address, 0n]);
 
     await usdc.write.mint([client.account.address, 10_000_000n]);
     await usdc.write.approve([cusdc.address, 10_000_000n], { account: client.account });
@@ -51,9 +51,16 @@ void describe('VeilTab', async function () {
     const { tab, cusdc } = await setup();
     await deposit(tab, 2_000_000n);
 
-    assert.equal(await u64(await tab.read.creditOf([client.account.address]), tab.address, client.account.address), 2_000_000n);
     assert.equal(
-      await u64(await cusdc.read.confidentialBalanceOf([client.account.address]), cusdc.address, client.account.address),
+      await u64(await tab.read.creditOf([client.account.address]), tab.address, client.account.address),
+      2_000_000n,
+    );
+    assert.equal(
+      await u64(
+        await cusdc.read.confidentialBalanceOf([client.account.address]),
+        cusdc.address,
+        client.account.address,
+      ),
       8_000_000n,
     );
   });
@@ -121,18 +128,23 @@ void describe('VeilTab', async function () {
     await tab.write.closeTab({ account: client.account });
     assert.equal(await u64(await tab.read.creditOf([client.account.address]), tab.address, client.account.address), 0n);
     assert.equal(
-      await u64(await cusdc.read.confidentialBalanceOf([client.account.address]), cusdc.address, client.account.address),
+      await u64(
+        await cusdc.read.confidentialBalanceOf([client.account.address]),
+        cusdc.address,
+        client.account.address,
+      ),
       9_600_000n,
     );
   });
 
-  void it('lets the auditor read revenue but not client balances', async function () {
+  void it('does not let an appointed auditor read running revenue or client balances', async function () {
     const { tab } = await setup();
     await deposit(tab, 1_000_000n);
     await charge(tab, 123_000n, 'audited');
     await tab.write.setAuditor([auditor.account.address], { account: agent.account });
 
-    assert.equal(await u64(await tab.read.lifetimeRevenue(), tab.address, auditor.account.address), 123_000n);
+    await assert.rejects(u64(await tab.read.lifetimeRevenue(), tab.address, auditor.account.address));
+    await assert.rejects(u64(await tab.read.revenue(), tab.address, auditor.account.address));
     await assert.rejects(u64(await tab.read.creditOf([client.account.address]), tab.address, auditor.account.address));
     await assert.rejects(u64(await tab.read.revenue(), tab.address, stranger.account.address));
   });

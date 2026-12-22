@@ -7,6 +7,7 @@
  *     submitResult(...) build manifest → upload → on-chain `submit`
  *     settle(...)       claim payment after the dispute window
  *     setVeilTabAuditor(...) appoint the VeilTab revenue auditor (admin route only)
+ *     closeVeilTabPeriod(...) close the VeilTab reporting period (admin route only)
  *
  * These functions are NEVER registered as LLM-callable tools (`tools.ts` holds
  * only read-only tools). The price is FIXED by studio.toml — canonical
@@ -53,7 +54,8 @@ import { getWallet } from "@bnbagent/studio-runtime/wallet";
 import { type Address, getAddress, type Hex } from "viem";
 import { agentAccount } from "./veiltab/account.js";
 import { deployment, veilTabAbi } from "./veiltab/chain.js";
-import { clients } from "./veiltab/zama.js";
+import { type VeilTabAgent, withRetry } from "./veiltab/service.js";
+import { clients, decryptHandles } from "./veiltab/zama.js";
 
 const MAX_UINT256 = (1n << 256n) - 1n;
 
@@ -499,8 +501,8 @@ export async function settle(jobId: number): Promise<string> {
 // ── VeilTab selective disclosure ─────────────────────────────────────────────
 
 /**
- * Appoint the auditor who may decrypt the agent's revenue (and nothing else) on the VeilTab
- * contract. Fixed code: the only input is the auditor address, the target and function are
+ * Appoint the auditor who receives the revenue total of each reporting period closed from now on.
+ * The appointment itself discloses nothing. Fixed code: the only input is the auditor address, the target and function are
  * hard-wired. Reached only from the secret-protected admin route, never from an LLM tool.
  */
 export async function setVeilTabAuditor(auditor: Address): Promise<{ txHash: Hex; auditor: Address }> {
@@ -515,4 +517,46 @@ export async function setVeilTabAuditor(auditor: Address): Promise<{ txHash: Hex
   const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
   if (receipt.status !== "success") throw new Error(`setAuditor reverted: ${txHash}`);
   return { txHash, auditor: target };
+}
+
+/** The contract, or the agent's own check, says this period cannot be closed yet. Safe to show to the admin. */
+export class PeriodNotClosableError extends Error {}
+
+/**
+ * Close the VeilTab reporting period: the contract gives its revenue total to the auditor. Fixed
+ * code without inputs, reached only from the secret-protected admin route, never from an LLM tool.
+ *
+ * The contract reports zero for a period in which too few clients paid, and still starts a new
+ * period. The agent may decrypt that count, so it checks first and leaves such a period open.
+ */
+export async function closeVeilTabPeriod(
+  agent: VeilTabAgent,
+): Promise<{ txHash: Hex; period: number; auditor: Address; total: Hex }> {
+  const [auditor, openedAt, minPeriod, minClients, payers, block] = await Promise.all([
+    agent.read<Address>("auditor"),
+    agent.read<bigint>("periodOpenedAt"),
+    agent.read<bigint>("minPeriod"),
+    agent.read<number>("MIN_PAYING_CLIENTS"),
+    agent.read<Hex>("periodPayers"),
+    agent.publicClient.getBlock(),
+  ]);
+  if (BigInt(auditor) === 0n) throw new PeriodNotClosableError("no auditor is appointed; appoint one first");
+  const closableAt = openedAt + minPeriod;
+  if (block.timestamp < closableAt) {
+    throw new PeriodNotClosableError(`the period can be closed from ${new Date(Number(closableAt) * 1000).toISOString()}`);
+  }
+  const clear = await withRetry("decrypt paying clients", () => decryptHandles(agent.sdk, agent.tab, [payers]), 10, 1000);
+  const paid = Number(clear[payers]);
+  if (!(paid >= minClients)) {
+    throw new PeriodNotClosableError(`${paid} client(s) paid in this period and the contract needs ${minClients}; the period stays open`);
+  }
+  const { hash, logs } = await agent.send("closePeriod", []);
+  const closed = logs.find((l) => l.eventName === "PeriodClosed");
+  if (!closed) throw new Error(`no PeriodClosed event in ${hash}`);
+  return {
+    txHash: hash,
+    period: Number(closed.args.period),
+    auditor: closed.args.auditor as Address,
+    total: closed.args.total as Hex,
+  };
 }
