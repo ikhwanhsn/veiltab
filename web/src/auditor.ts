@@ -25,7 +25,10 @@ import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 
 const RPC = "https://bsc-testnet-rpc.publicnode.com";
-const TAB: Address = "0x8fae508e2211df38b969afb9809082fd8bb2488e";
+const DEFAULT_TAB: Address = "0x8fae508e2211df38b969afb9809082fd8bb2488e";
+const tabParam = new URLSearchParams(location.search).get("tab") ?? "";
+/** `?tab=0x…` points the dashboard at another VeilTab deployment (staging); defaults to the live one. */
+const TAB: Address = isAddress(tabParam) ? getAddress(tabParam) : DEFAULT_TAB;
 /** Public demo auditor: anyone can derive this key, so anyone can play the auditor on testnet. */
 export const DEMO_AUDITOR_PHRASE = "veiltab:demo-auditor:v1";
 
@@ -166,7 +169,23 @@ $("decrypt-revenue").onclick = () =>
     const { revenue, lifetime } = await loadPolicy();
     log("sign the decryption permit (EIP-712) and wait for the Zama KMS…");
     const fmt = async (h: Hex) => (BigInt(h) === 0n ? "0 cUSDC" : `${formatUnits(await decrypt(h), 6)} cUSDC`);
-    const [r, l] = [await fmt(revenue), await fmt(lifetime)];
+    let r: string, l: string;
+    try {
+      [r, l] = [await fmt(revenue), await fmt(lifetime)];
+    } catch (e) {
+      const appointed = onChainAuditor !== zeroAddress;
+      const why = appointed
+        ? `this wallet is not the appointed auditor (${short(onChainAuditor)})`
+        : "the agent has not appointed an auditor yet";
+      kv("revenue", [
+        ["result", `<span class="bad">refused by the KMS</span>: ${why}`],
+        ["detail", `<span class="muted">${((e as Error).message ?? "").split("\n")[0]!.slice(0, 160).replace(/</g, "&lt;")}</span>`],
+      ]);
+      cell("revenue", "no", "refused");
+      cell("lifetime", "no", "refused");
+      log(`revenue refused: ${why}`, "bad");
+      return;
+    }
     kv("revenue", [
       ["revenue (withdrawable)", r],
       ["lifetime revenue", l],
