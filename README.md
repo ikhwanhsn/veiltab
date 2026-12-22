@@ -87,7 +87,7 @@ Verified end-to-end runs (18 Dec 2026):
 | Paid call against the hosted Vercel agent (19 Dec) | [0xf45bf64b…](https://testnet.bscscan.com/tx/0xf45bf64b4ce35558a40bc1f7861a7b467f032a05df241cd59fde12c28395cd84) |
 | ERC-8004 endpoint moved to Vercel | [0x725b5b71…](https://testnet.bscscan.com/tx/0x725b5b718bbb6c6a9d7f6a2b21b2fc4ded8afe0f12f9be0c329795249728a5d6) |
 
-A warm paid call usually takes about 9 s end to end on production, and 23–24 s when no pre-encrypted price is ready; see [Speed](#speed).
+A warm paid call usually takes about 8 s end to end on production. When no pre-encrypted price is ready it is slower: 12.4 s and 24.6 s in the two cases measured. See [Speed](#speed).
 
 ## Auditor view (selective disclosure)
 
@@ -119,12 +119,15 @@ The first run creates a throwaway key in `client/.buyer.env` (gitignored) and pr
 
 ## Speed
 
-| Warm call | Before (production, 21 Dec) | After (production, 22 Dec) |
+| Production, BSC testnet | Calls | Time |
 | --- | --- | --- |
-| Pre-encrypted price ready | 19.7–23.1 s | 8.8–9.9 s (12 of 14 calls) |
-| No price ready, encrypted during the call | 19.7–23.1 s | 22.7–24.2 s (2 of 14 calls) |
+| Before (21 Dec), warm paid call | | 19.7–23.1 s |
+| After (22 Dec), paid, the recorded demo run | 4 | 8.1–8.3 s |
+| After, refused charge (HTTP 402), pre-encrypted price ready | 17 of 19 | 7.5–8.4 s |
+| After, refused charge (HTTP 402), no price ready | 2 of 19 | 12.4 s and 24.6 s |
+| After, `GET /veiltab/warm` on a cold instance | 2 | about 22 s |
 
-"Before" encrypted the price during every call. "After" covers 4 paid and 10 refused (HTTP 402) calls on BSC testnet, which run the same encrypt, charge and decrypt stages. A first call on a cold instance took 28–36 s before and has not been re-measured on production.
+Calls were made one at a time. Refused charges run the same encrypt, charge and decrypt stages as paid ones, without the final report. The recorded run started right after a successful `/veiltab/warm`. The 24.6 s call most likely reached a new instance, which starts with an empty price pool. A first call on a cold instance took 28–36 s before and has not been re-measured.
 
 Where the time went and what changed:
 

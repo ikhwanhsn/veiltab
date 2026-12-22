@@ -1,44 +1,43 @@
-{"ms":0,"kind":"meta","text":"","recordedAt":"2026-12-22T04:40:59.702Z","seller":"https://veiltab.vercel.app/veiltab","buyer":"0xA873DcF812f1C6375089746e74f6fD9721037cae"}
-{"ms":57,"kind":"head","text":"VeilTab buyer agent · 0xA873DcF812f1C6375089746e74f6fD9721037cae"}
-{"ms":152,"kind":"step","text":"gas 0.0060 tBNB · session budget 0.5 cUSDC · 4 jobs"}
-{"ms":152,"kind":"think","text":"looking up seller agent #3319 in the ERC-8004 identity registry"}
-{"ms":195,"kind":"step","text":"registry: \"VeilTab agent\", owner 0x6b2027a8…F84f, card https://veiltab.vercel.app/.well-known/agent-card.json"}
-{"ms":409,"kind":"ok","text":"seller VeilTab agent at https://veiltab.vercel.app/veiltab, tab 0x8fae508e…488e, agent 0x6b2027a8…F84f (checked on-chain)"}
-{"ms":455,"kind":"ok","text":"my tab (decrypted with my own permit): credit 0 cUSDC, spent 0 cUSDC, 0 calls"}
-{"ms":456,"kind":"step","text":"job 1/4: privacy exposure report for 0x6b2027a8…F84f"}
-{"ms":518,"kind":"stage","text":"encrypting (pre-encrypted price)","stage":"encrypting"}
-{"ms":530,"kind":"stage","text":"charging","stage":"charging"}
-{"ms":1208,"kind":"stage","text":"decrypting · charge 0x52494a78…740f","stage":"decrypting","tx":"0x52494a782e7c173587b9f579cf87a9307f7c6009fb1cc4562a62cf04b5d7740f"}
-{"ms":9895,"kind":"think","text":"seller says my tab cannot cover it (nothing deducted, tx 0x52494a78…740f); topping up and retrying","tx":"0x52494a782e7c173587b9f579cf87a9307f7c6009fb1cc4562a62cf04b5d7740f"}
-{"ms":9895,"kind":"step","text":"topping up: mint 0.2 USDCMock → shield to cUSDC → encrypted deposit"}
-{"ms":10601,"kind":"stage","text":"mint 0xa68a5d5f…685d","tx":"0xa68a5d5f67d578d5d4c882811e421c517ce88b532072778eecdb0c9d7499685d"}
-{"ms":11825,"kind":"stage","text":"shield 0x7d870dbd…608e","tx":"0x7d870dbdddafdb04d1d8ff4d65fe412d5341a2b8c225ffb91ecc0ee667fa608e"}
-{"ms":12236,"kind":"stage","text":"setOperator(tab) 0x732f3a92…847f","tx":"0x732f3a92a40e03cad47f279874470efa1d5ba3a49e4f110ead033e8025ec847f"}
-{"ms":20522,"kind":"ok","text":"deposited an encrypted amount 0x36308feb…d1e6 (observers see only a ciphertext handle)","tx":"0x36308feb2dbaf5e86dc4f5e9b7c74ddce2c0f53635ea341994174f2a0028d1e6"}
-{"ms":20607,"kind":"stage","text":"encrypting (pre-encrypted price)","stage":"encrypting"}
-{"ms":20642,"kind":"stage","text":"charging","stage":"charging"}
-{"ms":21358,"kind":"stage","text":"decrypting · charge 0x8f366c18…a61a","stage":"decrypting","tx":"0x8f366c1895df952d066cf01885d5e1a102acdb1a4db262ea10c735eb90b0a61a"}
-{"ms":29715,"kind":"stage","text":"serving","stage":"serving"}
-{"ms":29776,"kind":"ok","text":"paid & served in 9.3 s · exposure 50/100 · 42 txs sent · charge 0x8f366c18…a61a","tx":"0x8f366c1895df952d066cf01885d5e1a102acdb1a4db262ea10c735eb90b0a61a","timings":{"encrypt":39,"charge":717,"decrypt":6844,"serve":73,"total":9178},"latencyMs":9250,"score":50}
-{"ms":33047,"kind":"step","text":"job 2/4: privacy exposure report for 0x8FaE508E…488e"}
-{"ms":33125,"kind":"stage","text":"encrypting (pre-encrypted price)","stage":"encrypting"}
-{"ms":33142,"kind":"stage","text":"charging","stage":"charging"}
-{"ms":33877,"kind":"stage","text":"decrypting · charge 0xfbb632f4…0b4f","stage":"decrypting","tx":"0xfbb632f4e97a0f081a31cfa05fb26edfe652f023bee9ce3c9752c415ce290b4f"}
-{"ms":42500,"kind":"stage","text":"serving","stage":"serving"}
-{"ms":42624,"kind":"ok","text":"paid & served in 9.6 s · exposure 10/100 · contract · charge 0xfbb632f4…0b4f","tx":"0xfbb632f4e97a0f081a31cfa05fb26edfe652f023bee9ce3c9752c415ce290b4f","timings":{"encrypt":26,"charge":735,"decrypt":7116,"serve":130,"total":9510},"latencyMs":9576,"score":10}
-{"ms":45511,"kind":"step","text":"job 3/4: privacy exposure report for 0xbD875FBC…9e78"}
-{"ms":45576,"kind":"stage","text":"encrypting (pre-encrypted price)","stage":"encrypting"}
-{"ms":45598,"kind":"stage","text":"charging","stage":"charging"}
-{"ms":46036,"kind":"stage","text":"decrypting · charge 0xe10087cc…9ec0","stage":"decrypting","tx":"0xe10087cc0ee06699b7b1278342de3bdd98c60a3a513f22f6ec67dc22b4439ec0"}
-{"ms":54322,"kind":"stage","text":"serving","stage":"serving"}
-{"ms":54378,"kind":"ok","text":"paid & served in 8.9 s · exposure 60/100 · contract · charge 0xe10087cc…9ec0","tx":"0xe10087cc0ee06699b7b1278342de3bdd98c60a3a513f22f6ec67dc22b4439ec0","timings":{"encrypt":32,"charge":437,"decrypt":6784,"serve":58,"total":8812},"latencyMs":8865,"score":60}
-{"ms":57298,"kind":"step","text":"job 4/4: privacy exposure report for 0xA873DcF8…7cae"}
-{"ms":68523,"kind":"stage","text":"encrypting","stage":"encrypting"}
-{"ms":71255,"kind":"stage","text":"charging","stage":"charging"}
-{"ms":71738,"kind":"stage","text":"decrypting · charge 0x19794359…169a","stage":"decrypting","tx":"0x197943594ee79b7e8eaa895c768b0b19aa194a59aeb2081d6d28f4458358169a"}
-{"ms":79980,"kind":"stage","text":"serving","stage":"serving"}
-{"ms":80018,"kind":"ok","text":"paid & served in 22.7 s · exposure 35/100 · 5 txs sent · charge 0x19794359…169a","tx":"0x197943594ee79b7e8eaa895c768b0b19aa194a59aeb2081d6d28f4458358169a","timings":{"encrypt":13900,"charge":483,"decrypt":6740,"serve":39,"total":22663},"latencyMs":22716,"score":35}
-{"ms":82890,"kind":"result","text":"most exposed address: 0xbD875FBC6048461f703691793049Da082CeF9e78 (60/100); advice: shield its public balances into cUSDC"}
-{"ms":82890,"kind":"result","text":"session: 4 paid calls, 0.2 cUSDC spent (0.05 cUSDC each, a price only I and the seller can decrypt), credit left 0 cUSDC","calls":4,"spent":"200000","credit":"0"}
-{"ms":82890,"kind":"result","text":"latency per paid call: avg 12.6 s, best 8.9 s"}
-{"ms":82890,"kind":"result","text":"what a block explorer saw: credit 0x3db1f750…0500, spent 0x8d1a6213…0500 (ciphertext handles), 5 charges. No amounts."}
+{"ms":0,"kind":"meta","text":"","recordedAt":"2026-12-22T05:39:42.498Z","seller":"https://veiltab.vercel.app/veiltab","buyer":"0xA873DcF812f1C6375089746e74f6fD9721037cae"}
+{"ms":32,"kind":"head","text":"VeilTab buyer agent · 0xA873DcF812f1C6375089746e74f6fD9721037cae"}
+{"ms":134,"kind":"step","text":"gas 0.0058 tBNB · session budget 0.5 cUSDC · 4 jobs"}
+{"ms":134,"kind":"think","text":"looking up seller agent #3319 in the ERC-8004 identity registry"}
+{"ms":169,"kind":"step","text":"registry: \"VeilTab agent\", owner 0x6b2027a8…F84f, card https://veiltab.vercel.app/.well-known/agent-card.json"}
+{"ms":344,"kind":"ok","text":"seller VeilTab agent at https://veiltab.vercel.app/veiltab, tab 0x8fae508e…488e, agent 0x6b2027a8…F84f (checked on-chain)"}
+{"ms":3643,"kind":"ok","text":"my tab (decrypted with my own permit): credit 0 cUSDC, spent 0.2 cUSDC, 5 calls"}
+{"ms":3643,"kind":"step","text":"job 1/4: privacy exposure report for 0x6b2027a8…F84f"}
+{"ms":3698,"kind":"stage","text":"encrypting (pre-encrypted price)","stage":"encrypting"}
+{"ms":3732,"kind":"stage","text":"charging","stage":"charging"}
+{"ms":4677,"kind":"stage","text":"decrypting · charge 0xd5f07c53…b6b0","stage":"decrypting","tx":"0xd5f07c534be9c2747ed19fcb066ca0d0ddf2f253daa91e55902ac8812f1ab6b0"}
+{"ms":11872,"kind":"think","text":"seller says my tab cannot cover it (nothing deducted, tx 0xd5f07c53…b6b0); topping up and retrying","tx":"0xd5f07c534be9c2747ed19fcb066ca0d0ddf2f253daa91e55902ac8812f1ab6b0"}
+{"ms":11872,"kind":"step","text":"topping up: mint 0.2 USDCMock → shield to cUSDC → encrypted deposit"}
+{"ms":12599,"kind":"stage","text":"mint 0xf5f1f9bd…9516","tx":"0xf5f1f9bdd5ee3d40c28834818e5fdc964c949ec305e39a595aa8103ae9b99516"}
+{"ms":14349,"kind":"stage","text":"shield 0x9be7e6f3…601f","tx":"0x9be7e6f36f6e936152145140523e45f1ec07cfd2dec42b71a8261e744ae5601f"}
+{"ms":21634,"kind":"ok","text":"deposited an encrypted amount 0xadc87de1…22fd (observers see only a ciphertext handle)","tx":"0xadc87de1d1dfa204b3755a46ad4401fbb4697946d93d2062f080b7f154c622fd"}
+{"ms":21761,"kind":"stage","text":"encrypting (pre-encrypted price)","stage":"encrypting"}
+{"ms":21815,"kind":"stage","text":"charging","stage":"charging"}
+{"ms":22471,"kind":"stage","text":"decrypting · charge 0x37572a9c…a68c","stage":"decrypting","tx":"0x37572a9c420a10063e69e3fb38ee0d93f31b868a273a8bce64eaf57671e9a68c"}
+{"ms":29633,"kind":"stage","text":"serving","stage":"serving"}
+{"ms":29694,"kind":"ok","text":"paid & served in 8.1 s · exposure 50/100 · 72 txs sent · charge 0x37572a9c…a68c","tx":"0x37572a9c420a10063e69e3fb38ee0d93f31b868a273a8bce64eaf57671e9a68c","timings":{"encrypt":43,"charge":684,"decrypt":7140,"serve":83,"total":7951},"latencyMs":8058,"score":50}
+{"ms":32557,"kind":"step","text":"job 2/4: privacy exposure report for 0x8FaE508E…488e"}
+{"ms":32629,"kind":"stage","text":"encrypting (pre-encrypted price)","stage":"encrypting"}
+{"ms":32653,"kind":"stage","text":"charging","stage":"charging"}
+{"ms":33611,"kind":"stage","text":"decrypting · charge 0x266db4c0…c143","stage":"decrypting","tx":"0x266db4c08dae1e335441bba21fe7a3a5b0fdf324b0a1946e61f52f436544c143"}
+{"ms":40650,"kind":"stage","text":"serving","stage":"serving"}
+{"ms":40733,"kind":"ok","text":"paid & served in 8.2 s · exposure 10/100 · contract · charge 0x266db4c0…c143","tx":"0x266db4c08dae1e335441bba21fe7a3a5b0fdf324b0a1946e61f52f436544c143","timings":{"encrypt":33,"charge":958,"decrypt":7026,"serve":96,"total":8115},"latencyMs":8174,"score":10}
+{"ms":43611,"kind":"step","text":"job 3/4: privacy exposure report for 0xbD875FBC…9e78"}
+{"ms":43671,"kind":"stage","text":"encrypting (pre-encrypted price)","stage":"encrypting"}
+{"ms":43716,"kind":"stage","text":"charging","stage":"charging"}
+{"ms":44674,"kind":"stage","text":"decrypting · charge 0xce98c940…148c","stage":"decrypting","tx":"0xce98c940c9600b29d32310cd2a96d93c6b0c9def053385ca74a6b631f726148c"}
+{"ms":51814,"kind":"stage","text":"serving","stage":"serving"}
+{"ms":51879,"kind":"ok","text":"paid & served in 8.3 s · exposure 60/100 · contract · charge 0xce98c940…148c","tx":"0xce98c940c9600b29d32310cd2a96d93c6b0c9def053385ca74a6b631f726148c","timings":{"encrypt":40,"charge":974,"decrypt":7124,"serve":83,"total":8222},"latencyMs":8266,"score":60}
+{"ms":54774,"kind":"step","text":"job 4/4: privacy exposure report for 0xA873DcF8…7cae"}
+{"ms":54840,"kind":"stage","text":"encrypting (pre-encrypted price)","stage":"encrypting"}
+{"ms":54893,"kind":"stage","text":"charging","stage":"charging"}
+{"ms":55910,"kind":"stage","text":"decrypting · charge 0x85539be7…63be","stage":"decrypting","tx":"0x85539be75534d7904d710f1daff11157ae5b2747c4093b2abaf3bac4ff8563be"}
+{"ms":63010,"kind":"stage","text":"serving","stage":"serving"}
+{"ms":63072,"kind":"ok","text":"paid & served in 8.3 s · exposure 35/100 · 9 txs sent · charge 0x85539be7…63be","tx":"0x85539be75534d7904d710f1daff11157ae5b2747c4093b2abaf3bac4ff8563be","timings":{"encrypt":74,"charge":1008,"decrypt":7099,"serve":74,"total":8255},"latencyMs":8297,"score":35}
+{"ms":65594,"kind":"result","text":"most exposed address: 0xbD875FBC6048461f703691793049Da082CeF9e78 (60/100); advice: shield its public balances into cUSDC"}
+{"ms":65594,"kind":"result","text":"session: 4 paid calls, 0.2 cUSDC spent (0.05 cUSDC each, a price only I and the seller can decrypt), credit left 0 cUSDC","calls":4,"spent":"200000","credit":"0"}
+{"ms":65594,"kind":"result","text":"latency per paid call: avg 8.2 s, best 8.1 s"}
+{"ms":65594,"kind":"result","text":"what a block explorer saw: credit 0x0077a696…0500, spent 0x4bcdf03c…0500 (ciphertext handles), 10 charges. No amounts."}
