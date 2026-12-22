@@ -5,7 +5,7 @@ Clients prepay an agent in a confidential stablecoin. The agent meters every cal
 
 Built for the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon) (Zama track: Confidential Onchain Finance) on **BNB Agent Studio** + **Zama Protocol** + **ERC-7984 cUSDC**, live on BSC testnet.
 
-**Live:** https://veiltab.vercel.app (site) · https://veiltab.vercel.app/app.html (dApp) · https://veiltab.vercel.app/demo.html (buyer-agent demo) · https://veiltab.vercel.app/veiltab (agent API) · [agent card](https://veiltab.vercel.app/.well-known/agent-card.json)
+**Live:** https://veiltab.vercel.app (site) · https://veiltab.vercel.app/app.html (dApp) · https://veiltab.vercel.app/demo.html (buyer-agent demo) · https://veiltab.vercel.app/auditor.html (auditor view) · https://veiltab.vercel.app/veiltab (agent API) · [agent card](https://veiltab.vercel.app/.well-known/agent-card.json)
 
 Repository: https://github.com/ikhwanhsn/veiltab
 
@@ -87,7 +87,20 @@ Verified end-to-end runs (18 Dec 2026):
 | Paid call against the hosted Vercel agent (19 Dec) | [0xf45bf64b…](https://testnet.bscscan.com/tx/0xf45bf64b4ce35558a40bc1f7861a7b467f032a05df241cd59fde12c28395cd84) |
 | ERC-8004 endpoint moved to Vercel | [0x725b5b71…](https://testnet.bscscan.com/tx/0x725b5b718bbb6c6a9d7f6a2b21b2fc4ded8afe0f12f9be0c329795249728a5d6) |
 
-A warm paid call takes about 7 s end to end; see [Speed](#speed).
+A warm paid call usually takes about 9 s end to end on production, and 23–24 s when no pre-encrypted price is ready; see [Speed](#speed).
+
+## Auditor view (selective disclosure)
+
+[`/auditor.html`](https://veiltab.vercel.app/auditor.html) plays the auditor the agent appointed on-chain. It reads the contract's disclosure policy and decrypts the agent's revenue and lifetime revenue with the auditor's EIP-712 permit. It then asks the Zama KMS for a client's tab credit with the same permit, and the KMS refuses because the contract never granted that handle. The demo auditor key is derived from the public phrase `veiltab:demo-auditor:v1` so anyone can play the auditor on testnet. A real auditor connects its own wallet.
+
+The agent appoints the auditor through fixed code, `setVeilTabAuditor()` in [`app/agent/src/signing.ts`](app/agent/src/signing.ts). The only way to reach it is `POST /veiltab/admin/auditor` with `Authorization: Bearer $VEILTAB_ADMIN_SECRET`; the bearer is compared in constant time, and if the secret is unset the route returns 404. It is not an LLM or MCP tool. Locally, `pnpm --filter veiltab-agent veiltab:books auditor <addr>` does the same with the keystore.
+
+```bash
+# the secret is read from a file into a header, never placed in argv or shell history
+curl -sS -X POST https://veiltab.vercel.app/veiltab/admin/auditor \
+  -H @admin-auth.header -H 'content-type: application/json' \
+  -d '{"auditor":"0x…"}'   # admin-auth.header holds one line: Authorization: Bearer <secret>
+```
 
 ## Buyer-agent demo
 
@@ -106,18 +119,19 @@ The first run creates a throwaway key in `client/.buyer.env` (gitignored) and pr
 
 ## Speed
 
-| Paid call | Before (production, 21 Dec) | After (same code on a staging agent, BSC testnet) |
+| Warm call | Before (production, 21 Dec) | After (production, 22 Dec) |
 | --- | --- | --- |
-| Warm | 19.7–23.1 s | 6.8–7.8 s |
-| First call after idle, no warm-up | 28–36 s | 13.5 s |
-| First call after the page pre-warmed the agent | 28–36 s | same as warm |
+| Pre-encrypted price ready | 19.7–23.1 s | 8.8–9.9 s (12 of 14 calls) |
+| No price ready, encrypted during the call | 19.7–23.1 s | 22.7–24.2 s (2 of 14 calls) |
+
+"Before" encrypted the price during every call. "After" covers 4 paid and 10 refused (HTTP 402) calls on BSC testnet, which run the same encrypt, charge and decrypt stages. A first call on a cold instance took 28–36 s before and has not been re-measured on production.
 
 Where the time went and what changed:
 
-- **Encrypting the price** (~4 s: local ZK proof + relayer input proof). The agent now keeps one pre-encrypted, single-use ciphertext per price and refills it while the KMS decrypts the previous charge. Ciphertexts are keyed by price, never by client, and used once, so two charges can't be linked by a repeated handle.
+- **Encrypting the price** (~4 s on a laptop, 14–15 s on the one-vCPU production function: local ZK proof + relayer input proof). The agent now keeps two pre-encrypted, single-use ciphertexts per price and refills them in a worker thread, starting while the KMS decrypts the charge and finishing after the response. Vercel's `waitUntil` keeps the instance up for that, because a suspended instance makes no progress. If the refill still falls behind, the call takes the next ciphertext as soon as it is made. Ciphertexts are keyed by price, never by client, and used once, so two charges can't be linked by a repeated handle.
 - **Waiting for the receipt** (up to 4 s): viem's default polling interval; BSC testnet blocks land in under a second, so the agent polls every 250 ms. The separate `simulateContract` round-trip is gone (gas estimation still surfaces `RequestAlreadyCharged` before broadcast).
-- **KMS user-decryption of `covered`** (~6 s) is the floor and stays: the agent must learn the outcome before it serves.
-- **Cold start**: `GET /veiltab/warm` loads the wallet, the FHE public key and the agent's decryption permit and fills the price pool. Every site page calls it in the background, and the dApp shows its status. Vercel Hobby crons run once a day, so [`.github/workflows/keep-warm.yml`](.github/workflows/keep-warm.yml) pings it every 5 minutes instead (best-effort GitHub schedule, no gas).
+- **KMS user-decryption of `covered`** (~7 s) is the floor and stays: the agent must learn the outcome before it serves.
+- **Cold start**: `GET /veiltab/warm` loads the wallet, the FHE public key and the agent's decryption permit, and encrypts one price; the rest of the pool fills after the response. It is public, so it reports only that the agent is ready, nothing about prices. Every site page calls it in the background, and the dApp shows its status. Vercel Hobby crons run once a day, so [`.github/workflows/keep-warm.yml`](.github/workflows/keep-warm.yml) pings it every 5 minutes instead (best-effort GitHub schedule, no gas).
 - **Progress**: `POST /veiltab/call` with `Accept: application/x-ndjson` streams one line per real stage (`encrypting`, `charging`, `decrypting`, `serving`, then `done` with the usual status and body). The dApp turns it into a five-step tracker with per-step timings; plain JSON clients are unchanged and now also get a `timings` object.
 
 ## Repository
@@ -127,7 +141,7 @@ Where the time went and what changed:
 | [`contracts/`](contracts) | `VeilTab.sol` (Hardhat 3 + `@fhevm/solidity` + OpenZeppelin Confidential Contracts) and tests on the FHEVM mock |
 | [`app/agent/`](app/agent) | BNB Agent Studio seller agent (`bag init`). VeilTab lives in [`src/veiltab/`](app/agent/src/veiltab): Studio-wallet viem account, Zama SDK (node), charge + decrypt service, HTTP routes, the paid work (wallet exposure report) |
 | [`client/`](client) | CLI client (fund, call, status, close) and the autonomous buyer agent (`pnpm demo`) |
-| [`web/`](web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`), `how-it-works.html`, `security.html`, `roadmap.html`, `about.html`, `demo.html` (recorded buyer-agent run), and the dApp (`app.html`, `@zama-fhe/sdk` web: connect or burner wallet, fund, pay, decrypt, observer feed). Shared nav/footer live in `web/partials/` |
+| [`web/`](web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`), `how-it-works.html`, `security.html`, `roadmap.html`, `about.html`, `demo.html` (recorded buyer-agent run), `auditor.html` (auditor decrypts revenue only), and the dApp (`app.html`, `@zama-fhe/sdk` web: connect or burner wallet, fund, pay, decrypt, observer feed). Shared nav/footer live in `web/partials/` |
 | [`shared/`](shared) | ABI + bytecode export and the testnet deployment record |
 
 ## Run it
@@ -167,6 +181,7 @@ Prices are cUSDC base units (6 decimals): 50000 = 0.05 cUSDC per call.
 | `WALLET_KEYSTORE_JSON` | the encrypted keystore JSON from `.studio/wallets/<address>.json` |
 | `WALLET_PASSWORD` | its unlock password |
 | `VEILTAB_PRICEBOOK_JSON` | optional private price book (same shape as above) |
+| `VEILTAB_ADMIN_SECRET` | 32+ char bearer for `POST /veiltab/admin/auditor`; unset disables admin routes |
 
 The A2A / ERC-8183 faces of the Studio agent run only under `bag dev` / `bag deploy`; the hosted function serves the VeilTab HTTP API.
 

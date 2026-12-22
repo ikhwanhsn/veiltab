@@ -92,7 +92,7 @@
                 <li><b>Decide.</b> The agent decrypts only <code>ok</code> from the <code>Charged</code> event through the relayer. True: it runs the job and returns the result. False: HTTP 402, nothing deducted.</li>
                 <li><b>Settle.</b> The agent withdraws encrypted revenue in cUSDC whenever it likes; the client can <code>closeTab()</code> for a refund of whatever is left.</li>
               </ol>
-              <p>On testnet a paid call takes about 12 to 15 seconds end to end: one transaction plus a KMS decryption.</p>
+              <p>On testnet a paid call usually takes about 9 seconds end to end: one transaction plus a KMS decryption. When no pre-encrypted price is ready it takes 23 to 24 seconds.</p>
             </section>
             <section id="contract" class="reveal">
               <h2>Contract API</h2>

@@ -56,12 +56,11 @@
               <table class="lat" data-lat>
                 <thead><tr><th></th><th>before</th><th>after</th></tr></thead>
                 <tbody>
-                  <tr><td>warm call</td><td>19.7–23.1 s</td><td>6.8–7.8 s</td></tr>
-                  <tr><td>cold, no warm-up</td><td>28–36 s</td><td>13.5 s</td></tr>
-                  <tr><td>cold, page pre-warmed</td><td>28–36 s</td><td>≈ warm</td></tr>
+                  <tr><td>warm, encrypted price ready</td><td>19.7–23.1 s</td><td>8.8–9.9 s</td></tr>
+                  <tr><td>warm, no price ready</td><td>19.7–23.1 s</td><td>22.7–24.2 s</td></tr>
                 </tbody>
               </table>
-              <p class="lat__note">Before: production. After: the same code on a staging agent, end to end on BSC testnet. The floor is the Zama KMS decrypting <code>covered: yes/no</code> (~6 s). Prices are pre-encrypted one-time ciphertexts, receipts are polled every 250 ms, and the page wakes the agent before you click.</p>
+              <p class="lat__note">Both columns: production on BSC testnet, end to end, 21 Dec (before) and 22 Dec (after). After covers 14 calls, 4 of them paid and 10 refused: 12 found an encrypted price ready, 2 had to encrypt one first. The floor is the Zama KMS decrypting <code>covered: yes/no</code> (~7 s). Prices are pre-encrypted one-time ciphertexts, receipts are polled every 250 ms, and the page wakes the agent before you click.</p>
             </div>
           </aside>
         </div>
