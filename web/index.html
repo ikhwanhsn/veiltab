@@ -59,14 +59,14 @@
                 <tbody>
                   <tr><th scope="row">Tab credit left</th><td colspan="2"><span class="fig is-sealed" data-can="client" data-clear="0.00 cUSDC" data-handle="0x0077a696…" title="On-chain handle 0x0077a6961c2185b87ea2317534e7bdf3e1dddef7f6ff00000000000000610500">0x0077a696…</span></td></tr>
                   <tr><th scope="row">Client's total spend</th><td colspan="2"><span class="fig is-sealed" data-can="client agent" data-clear="0.40 cUSDC" data-handle="0x4bcdf03c…" title="On-chain handle 0x4bcdf03c3b4897ec95e4ee9a9a7d4954891f4d0244ff00000000000000610500">0x4bcdf03c…</span></td></tr>
-                  <tr><th scope="row">Agent revenue</th><td colspan="2"><span class="fig is-sealed" data-can="agent auditor" data-clear="+0.20 cUSDC from this run" data-handle="0x2c0bf054…" title="On-chain handle 0x2c0bf054634863605cbaa447e815acdbe065593803ff00000000000000610500">0x2c0bf054…</span></td></tr>
+                  <tr><th scope="row">Agent revenue</th><td colspan="2"><span class="fig is-sealed" data-can="agent" data-clear="+0.20 cUSDC from this run" data-handle="0x2c0bf054…" title="On-chain handle 0x2c0bf054634863605cbaa447e815acdbe065593803ff00000000000000610500">0x2c0bf054…</span></td></tr>
                   <tr><th scope="row">Charges counted</th><td colspan="2"><span class="mono st__plain">10</span> <span class="muted">public by design</span></td></tr>
                 </tbody>
               </table>
               <p class="st__note" data-statement-note aria-live="polite">Anyone with a block explorer. Six transactions, who sent them and when are public. Every amount and every outcome is a ciphertext handle, and the refused charge looks the same as the paid ones.</p>
               </div>
             </div>
-            <p class="st__foot">These are the transactions of the <a href="./demo.html">buyer-agent run recorded on 22 Dec 2026</a>; each row links to BscScan, and the handles are the ones stored on-chain that day. The revenue handle is a running total for all clients; this run added 0.20 cUSDC to it. Built for the <a href="https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon" target="_blank" rel="noopener">BNB Privacy Hackathon</a>, Zama track.</p>
+            <p class="st__foot">These are the transactions of the <a href="./demo.html">buyer-agent run recorded on 22 Dec 2026</a>; each row links to BscScan, and the handles are the ones stored on-chain that day. The revenue handle is a running total for all clients; this run added 0.20 cUSDC to it. The run used the first VeilTab contract, <a class="mono" href="https://testnet.bscscan.com/address/0x8fae508e2211df38b969afb9809082fd8bb2488e" target="_blank" rel="noopener">0x8fae…488e</a>; the current one keeps tabs the same way and changes what an auditor gets. Built for the <a href="https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon" target="_blank" rel="noopener">BNB Privacy Hackathon</a>, Zama track.</p>
           </figure>
         </div>
       </section>
@@ -132,7 +132,7 @@
                 <tr><th scope="row">One charge per request</th><td>Each signed request id can be charged a single time. A retry reuses the existing charge instead of billing twice.</td></tr>
                 <tr><th scope="row">Signed requests</th><td>Clients sign every call (EIP-191). Nobody can spend someone else's tab, and the agent cannot invent calls.</td></tr>
                 <tr><th scope="row">Real custody</th><td>Deposits, payouts and refunds move actual ERC-7984 tokens, and the tab credits the amount that really transferred.</td></tr>
-                <tr><th scope="row">Revenue-only auditor</th><td>The agent can give one address read access to its revenue and to nothing about its customers. <a href="./auditor.html">Try the auditor view</a>.</td></tr>
+                <tr><th scope="row">Auditor sees period totals</th><td>The agent can appoint one auditor. It gets the revenue of each closed period, only if at least three clients paid in it, and never a running total. <a href="./auditor.html">Try the auditor view</a> or read <a href="./security.html#auditor">what it can still infer</a>.</td></tr>
               </tbody>
             </table>
           </div>
@@ -159,14 +159,14 @@
         <div class="wrap sec__grid">
           <div>
             <h2>Deployed on BSC testnet</h2>
-            <p class="sec__aside">Every step listed is a real transaction. On BscScan you will find addresses and ciphertext handles, and no amounts.</p>
+            <p class="sec__aside">Every step listed is a real transaction. The tab's own transactions carry addresses and ciphertext handles, and no amounts. The contract source is <a href="https://repo.sourcify.dev/97/%VEILTAB%" target="_blank" rel="noopener">verified on Sourcify</a>.</p>
           </div>
           <div class="stack">
             <div class="scroll-x">
               <table class="addrs">
                 <thead><tr><th scope="col">Contract or account</th><th scope="col">Address</th></tr></thead>
                 <tbody>
-                <tr><th scope="row">VeilTab contract</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/0x8fae508e2211df38b969afb9809082fd8bb2488e" target="_blank" rel="noopener">0x8fae508e2211df38b969afb9809082fd8bb2488e</a> <button class="copy" type="button" data-copy="0x8fae508e2211df38b969afb9809082fd8bb2488e">Copy</button></td></tr>
+                <tr><th scope="row">VeilTab contract</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/%VEILTAB%" target="_blank" rel="noopener">%VEILTAB%</a> <button class="copy" type="button" data-copy="%VEILTAB%">Copy</button></td></tr>
                 <tr><th scope="row">Confidential token (cUSDCMock)</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78" target="_blank" rel="noopener">0xbD875FBC6048461f703691793049Da082CeF9e78</a> <button class="copy" type="button" data-copy="0xbD875FBC6048461f703691793049Da082CeF9e78">Copy</button></td></tr>
                 <tr><th scope="row">Agent wallet, ERC-8004 #3319</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/0x6b2027a8d303d6eDB45916338A41cbabaaefF84f" target="_blank" rel="noopener">0x6b2027a8d303d6eDB45916338A41cbabaaefF84f</a> <button class="copy" type="button" data-copy="0x6b2027a8d303d6eDB45916338A41cbabaaefF84f">Copy</button></td></tr>
                 </tbody>
@@ -175,7 +175,9 @@
             <table>
               <thead><tr><th scope="col">Verified step</th><th scope="col" class="num">Transaction</th></tr></thead>
               <tbody>
-                <tr><td>Contract deployed</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x9a4b3b7bddf3a1b47bf6ede36f2adfd4c9663579ec597399216116fedd6b5539" target="_blank" rel="noopener">0x9a4b3b7b…5539</a></td></tr>
+                <tr><td>Current contract deployed</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x852b4af64247d1e50d8317f6a27f1a5b912022a75f743ddac538fbad7de2e09c" target="_blank" rel="noopener">0x852b4af6…e09c</a></td></tr>
+                <tr><td>Reporting period closed for an auditor, on the staging copy</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x37370e7288d8583c7b815a086d3038b3ec090f0a02ff614e4495d64b870a0ecc" target="_blank" rel="noopener">0x37370e72…0ecc</a></td></tr>
+                <tr><td>First contract deployed; the steps below ran on it</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x9a4b3b7bddf3a1b47bf6ede36f2adfd4c9663579ec597399216116fedd6b5539" target="_blank" rel="noopener">0x9a4b3b7b…5539</a></td></tr>
                 <tr><td>Encrypted 2 cUSDC deposit</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x4a2ef40bb5fb51cc8a45ad4f4627830d6ae69304b2eb8aa28093a44de61bdcc7" target="_blank" rel="noopener">0x4a2ef40b…dcc7</a></td></tr>
                 <tr><td>Paid call at a private per-client price</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x7986517cafe6e3f58de3e3c455bbe5032e3a191a7fdbd7a1de155a84a8ae17a8" target="_blank" rel="noopener">0x7986517c…17a8</a></td></tr>
                 <tr><td>Under-funded call refused, nothing deducted</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0xc4d85f1b2d10fd7cc0ac5f42980f76bf9e6fb492bd798fa01bbd56454c3125c7" target="_blank" rel="noopener">0xc4d85f1b…25c7</a></td></tr>

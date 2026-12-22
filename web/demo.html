@@ -15,7 +15,7 @@
       <header class="page-head">
         <div class="wrap">
           <h1>A buyer agent pays the VeilTab agent, with nobody in the loop</h1>
-          <p class="lede">The buyer finds the seller through its ERC-8004 identity, opens a confidential tab, pays for every job at an encrypted price, tops itself up when a charge is refused, and reconciles its own books. The log below is a real run against the live agent on BSC testnet, replayed with its real timing.</p>
+          <p class="lede">The buyer finds the seller through its ERC-8004 identity, opens a confidential tab, pays for every job at an encrypted price, tops itself up when a charge is refused, and reconciles its own books. The log below is a real run against the live agent on BSC testnet, replayed with its real timing. It was recorded on the first VeilTab contract, when the buyer still shielded exactly what it deposited.</p>
         </div>
       </header>
 
@@ -54,7 +54,7 @@
               <thead><tr><th scope="col">Decision</th><th scope="col">How it makes it</th></tr></thead>
               <tbody>
                 <tr><th scope="row">Who to pay</th><td>Resolves agent #3319 in the ERC-8004 registry, reads its agent card, and checks that the tab's on-chain <code>agent()</code> matches the API before trusting it.</td></tr>
-                <tr><th scope="row">When to fund</th><td>Decrypts its own credit with its own permit. Below the floor, it mints, shields to cUSDC and makes an encrypted deposit.</td></tr>
+                <tr><th scope="row">When to fund</th><td>Decrypts its own credit with its own permit. Below the floor, it makes an encrypted deposit from cUSDC it already holds. If it holds too little, it first shields a larger round amount, so the public step does not reveal the deposit.</td></tr>
                 <tr><th scope="row">What to do on HTTP 402</th><td>The refused charge deducted an encrypted zero. It tops up and retries with a new request.</td></tr>
                 <tr><th scope="row">When to stop</th><td>Tracks decrypted spend against its session budget, then reconciles the price per call privately.</td></tr>
               </tbody>

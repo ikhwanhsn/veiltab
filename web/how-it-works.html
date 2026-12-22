@@ -84,7 +84,7 @@
           <section id="lifecycle">
             <h2>Life of a paid call</h2>
             <ol>
-              <li><b>Shield.</b> The client wraps USDCMock into cUSDCMock (Zama's ERC-7984 wrapper) and calls <code>setOperator(tab, until)</code>.</li>
+              <li><b>Shield.</b> The client wraps USDCMock into cUSDCMock (Zama's ERC-7984 wrapper) and calls <code>setOperator(tab, until)</code>. The wrapped amount is public, so it wraps more than it plans to deposit.</li>
               <li><b>Deposit.</b> The browser encrypts the amount for the tab contract and calls <code>deposit(handle, proof)</code>. The contract pulls the tokens with <code>confidentialTransferFrom</code> and credits what actually moved.</li>
               <li><b>Request.</b> The client signs <code>VeilTab call · tab · requestId · target</code> and posts it to the agent.</li>
               <li><b>Charge.</b> The agent looks up the client's private rate, encrypts it and calls <code>charge(client, price, proof, requestId)</code>. The contract computes <code>ok = price ≤ credit</code>, then <code>debit = select(ok, price, 0)</code>.</li>
@@ -104,7 +104,9 @@
                   <tr><td><code>charge(address, externalEuint64, bytes, bytes32)</code></td><td>agent</td><td>Charges one request with an encrypted price; emits <code>Charged(client, requestId, ok)</code>.</td></tr>
                   <tr><td><code>withdrawRevenue(address)</code></td><td>agent</td><td>Pays accumulated revenue out in cUSDC.</td></tr>
                   <tr><td><code>closeTab()</code></td><td>client</td><td>Refunds the remaining credit in cUSDC.</td></tr>
-                  <tr><td><code>setAuditor(address)</code></td><td>agent</td><td>Grants read access to revenue handles only.</td></tr>
+                  <tr><td><code>setAuditor(address)</code></td><td>agent</td><td>Names who receives the reports of periods closed from now on. Grants nothing by itself.</td></tr>
+                  <tr><td><code>closePeriod()</code></td><td>agent</td><td>Gives the auditor the revenue total of the period and opens the next one. Reports an encrypted zero if fewer than three clients paid.</td></tr>
+                  <tr><td><code>reportOf(uint256)</code> <code>reportCount</code></td><td>anyone</td><td>Return the handles, auditor and dates of closed periods.</td></tr>
                   <tr><td><code>creditOf</code> <code>spentOf</code> <code>lastChargeOk</code> <code>revenue</code> <code>lifetimeRevenue</code></td><td>anyone</td><td>Return ciphertext handles; decryption is ACL-gated.</td></tr>
                 </tbody>
               </table>
@@ -130,7 +132,7 @@
 npm i -g @bnbagent/studio-cli
 git clone https://github.com/ikhwanhsn/veiltab &amp;&amp; cd veiltab
 pnpm install
-(cd contracts &amp;&amp; npm install &amp;&amp; npx hardhat test)   <span class="cm"># 6 FHE tests</span>
+(cd contracts &amp;&amp; npm install &amp;&amp; npx hardhat test)   <span class="cm"># 20 FHE tests</span>
 
 cd app/agent &amp;&amp; bag wallet new --generate-password
 <span class="cm"># fund the printed address with tBNB from the BNB Chain faucet bot</span>

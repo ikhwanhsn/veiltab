@@ -5,7 +5,7 @@
 
 ```bash
 npm install
-npx hardhat test     # FHEVM mock: deposit, charge, refused charge, replay/ACL, withdraw + refund, auditor
+npx hardhat test     # FHEVM mock: tabs, charges, refunds, and what an auditor can decrypt
 npm run export       # production build, writes ../shared/veiltab-artifact.json for the agent's deploy script
 ```
 

@@ -8,6 +8,9 @@
  *   pnpm demo                                  # from the repo root
  *   pnpm --filter veiltab-client buyer -- --jobs 3 --budget 0.5
  *
+ * Shielding USDC into cUSDC is public, so it shields a larger batch (--shield) than it deposits
+ * (--top-up) and pays later top-ups from the cUSDC it kept, without another public transaction.
+ *
  * Env: BUYER_PRIVATE_KEY (else a throwaway key is created in client/.buyer.env), VEILTAB_AGENT_ID
  * (default 3319), VEILTAB_AGENT_URL (skip discovery), VEILTAB_RPC_URL, BUYER_LOG (JSONL run log).
  */
@@ -41,6 +44,7 @@ const { values: opts } = parseArgs({
     jobs: { type: "string", default: "3" },
     budget: { type: "string", default: "0.5" },
     "top-up": { type: "string", default: "0.3" },
+    shield: { type: "string", default: "2" },
     "min-credit": { type: "string", default: "0.1" },
     targets: { type: "string" },
     log: { type: "string" },
@@ -56,6 +60,7 @@ const CUSDC: Address = "0xbD875FBC6048461f703691793049Da082CeF9e78";
 const MIN_GAS = parseEther("0.0015");
 const budget = parseUnits(opts.budget!, 6);
 const topUp = parseUnits(opts["top-up"]!, 6);
+const shieldBatch = parseUnits(opts.shield!, 6);
 const minCredit = parseUnits(opts["min-credit"]!, 6);
 const logFile = opts.log ?? process.env.BUYER_LOG;
 if (logFile) writeFileSync(logFile, "");
@@ -71,6 +76,7 @@ const usdcAbi = parseAbi(["function mint(address to, uint256 amount)"]);
 const cTokenAbi = parseAbi([
   "function setOperator(address operator, uint48 until)",
   "function isOperator(address holder, address spender) view returns (bool)",
+  "function confidentialBalanceOf(address) view returns (bytes32)",
 ]);
 const registryAbi = parseAbi(["function tokenURI(uint256) view returns (string)", "function ownerOf(uint256) view returns (address)"]);
 
@@ -180,12 +186,25 @@ async function myTab(tab: Address) {
   };
 }
 
+/** cUSDC in this wallet, outside the tab. */
+async function reserve(): Promise<bigint> {
+  const handle = await publicClient.readContract({ address: CUSDC, abi: cTokenAbi, functionName: "confidentialBalanceOf", args: [account.address] });
+  return BigInt(((await decrypt(CUSDC, [handle]))[handle] as bigint | undefined) ?? 0n);
+}
+
 async function fund(tab: Address, amount: bigint) {
-  say("step", `topping up: mint ${cusdc(amount).replace("cUSDC", "USDCMock")} → shield to cUSDC → encrypted deposit`);
-  const mint = await send(USDC, usdcAbi as Abi, "mint", [account.address, amount]);
-  say("stage", `mint ${short(mint)}`, { tx: mint });
-  const shield = await sdk.createWrappedToken(CUSDC).shield(amount);
-  say("stage", `shield ${short(shield.txHash)}`, { tx: shield.txHash });
+  const held = await reserve();
+  if (held >= amount) {
+    say("step", `topping up from the ${cusdc(held)} I already hold shielded: one encrypted deposit, no public amount`);
+  } else {
+    // The token credits nothing when a transfer exceeds the balance, so the batch must cover the deposit.
+    const batch = shieldBatch > amount ? shieldBatch : amount;
+    say("step", `topping up: mint and shield ${cusdc(batch)} (public), then deposit an encrypted part of it`);
+    const mint = await send(USDC, usdcAbi as Abi, "mint", [account.address, batch]);
+    say("stage", `mint ${short(mint)}`, { tx: mint });
+    const shield = await sdk.createWrappedToken(CUSDC).shield(batch);
+    say("stage", `shield ${short(shield.txHash)}`, { tx: shield.txHash });
+  }
   if (!(await publicClient.readContract({ address: CUSDC, abi: cTokenAbi, functionName: "isOperator", args: [account.address, tab] }))) {
     const until = Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
     const op = await send(CUSDC, cTokenAbi as Abi, "setOperator", [tab, until]);
@@ -193,7 +212,7 @@ async function fund(tab: Address, amount: bigint) {
   }
   const { encryptedValues, inputProof } = await sdk.encrypt({ values: [{ value: amount, type: "euint64" }], contractAddress: tab, userAddress: account.address });
   const dep = await send(tab, tabAbi as Abi, "deposit", [encryptedValues[0], inputProof]);
-  say("ok", `deposited an encrypted amount ${short(dep)} (observers see only a ciphertext handle)`, { tx: dep });
+  say("ok", `deposited an encrypted amount ${short(dep)} (observers see a ciphertext handle and know only what I shielded in total)`, { tx: dep });
 }
 
 // ---------- 3. one paid call, streamed stage by stage ----------

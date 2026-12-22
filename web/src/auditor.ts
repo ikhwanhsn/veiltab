@@ -23,10 +23,11 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
+import live from "../../shared/deployments/bsc-testnet.json";
 
 const RPC = "https://bsc-testnet-rpc.publicnode.com";
 const SCAN = "https://testnet.bscscan.com";
-const DEFAULT_TAB: Address = "0x8fae508e2211df38b969afb9809082fd8bb2488e";
+const DEFAULT_TAB = getAddress(live.veilTab);
 const tabParam = new URLSearchParams(location.search).get("tab") ?? "";
 /** `?tab=0x…` points the dashboard at another VeilTab deployment (staging); defaults to the live one. */
 const TAB: Address = isAddress(tabParam) ? getAddress(tabParam) : DEFAULT_TAB;
@@ -36,7 +37,12 @@ export const DEMO_AUDITOR_PHRASE = "veiltab:demo-auditor:v1";
 const tabAbi = parseAbi([
   "function auditor() view returns (address)",
   "function agent() view returns (address)",
-  "function revenue() view returns (bytes32)",
+  "function MIN_PAYING_CLIENTS() view returns (uint32)",
+  "function minPeriod() view returns (uint64)",
+  "function periodOpenedAt() view returns (uint64)",
+  "function reportCount() view returns (uint256)",
+  "struct Report { bytes32 total; bytes32 released; address auditor; uint64 openedAt; uint64 closedAt; }",
+  "function reportOf(uint256 period) view returns (Report)",
   "function lifetimeRevenue() view returns (bytes32)",
   "function creditOf(address) view returns (bytes32)",
 ]);
@@ -53,6 +59,19 @@ let me: Address | null = null;
 let sdk: ZamaSDK | null = null;
 let onChainAuditor: Address = zeroAddress;
 let policyLoaded = false;
+
+interface Report {
+  total: Hex;
+  released: Hex;
+  auditor: Address;
+  openedAt: bigint;
+  closedAt: bigint;
+}
+const MAX_REPORTS = 12;
+/** Newest first, with their on-chain index. */
+let reports: { period: bigint; report: Report }[] = [];
+/** What this wallet decrypted, by period. */
+const opened = new Map<bigint, string>();
 
 type Scope = "wallet" | "revenue" | "denied";
 type Tone = "" | "ok" | "bad" | "wait";
@@ -117,13 +136,34 @@ async function busy(btn: string, scope: Scope, fn: () => Promise<void>) {
   }
 }
 
+const day = (seconds: bigint) => new Date(Number(seconds) * 1000).toISOString().slice(0, 16).replace("T", " ");
+
+function showReports() {
+  $("reports").innerHTML = reports.length
+    ? reports
+        .map(({ period, report }) => {
+          const mine = me !== null && getAddress(report.auditor) === me;
+          const clear = opened.get(period) ?? `<span class="muted">${!me ? "–" : mine ? "not decrypted" : `granted to ${short(report.auditor)}`}</span>`;
+          return `<tr><th scope="row">Period ${period + 1n}<br><span class="muted" title="open since ${day(report.openedAt)}">closed ${day(report.closedAt)}</span></th><td>${sealed(report.total)}</td><td>${clear}</td></tr>`;
+        })
+        .join("")
+    : `<tr><td colspan="3" class="muted">No period has been closed yet, so no auditor has received anything.</td></tr>`;
+}
+
 async function loadPolicy() {
-  const [auditor, agent, revenue, lifetime] = await Promise.all([
-    publicClient.readContract({ address: TAB, abi: tabAbi, functionName: "auditor" }),
-    publicClient.readContract({ address: TAB, abi: tabAbi, functionName: "agent" }),
-    publicClient.readContract({ address: TAB, abi: tabAbi, functionName: "revenue" }),
-    publicClient.readContract({ address: TAB, abi: tabAbi, functionName: "lifetimeRevenue" }),
+  const read = { address: TAB, abi: tabAbi } as const;
+  const [auditor, agent, count, openedAt, minPeriod, minClients] = await Promise.all([
+    publicClient.readContract({ ...read, functionName: "auditor" }),
+    publicClient.readContract({ ...read, functionName: "agent" }),
+    publicClient.readContract({ ...read, functionName: "reportCount" }),
+    publicClient.readContract({ ...read, functionName: "periodOpenedAt" }),
+    publicClient.readContract({ ...read, functionName: "minPeriod" }),
+    publicClient.readContract({ ...read, functionName: "MIN_PAYING_CLIENTS" }),
   ]);
+  const periods = Array.from({ length: Math.min(Number(count), MAX_REPORTS) }, (_, i) => count - 1n - BigInt(i));
+  reports = await Promise.all(
+    periods.map(async (period) => ({ period, report: await publicClient.readContract({ ...read, functionName: "reportOf", args: [period] }) })),
+  );
   onChainAuditor = getAddress(auditor);
   policyLoaded = true;
   const none = onChainAuditor === zeroAddress;
@@ -131,10 +171,11 @@ async function loadPolicy() {
     ["Contract", shortLink(TAB)],
     ["Agent", shortLink(getAddress(agent))],
     ["Auditor", none ? `<span class="muted">none appointed</span>` : shortLink(onChainAuditor)],
-    ["Shared with auditor", "revenue, lifetime revenue"],
+    ["Periods closed", `${count}${Number(count) > MAX_REPORTS ? ` (the last ${MAX_REPORTS} are listed)` : ""}`],
+    ["Open period", `since ${day(openedAt)}, can close from ${day(openedAt + minPeriod)}`],
+    ["Released only if", `${minClients} different clients paid`],
   ]);
-  $("pub-revenue").innerHTML = sealed(revenue);
-  $("pub-lifetime").innerHTML = sealed(lifetime);
+  showReports();
   const tab = $("tab-status");
   tab.innerHTML = `<span class="mono">${short(TAB)}</span>${TAB === DEFAULT_TAB ? " on BSC testnet" : " (from ?tab=, not the live deployment)"}`;
   tab.dataset.state = "ready";
@@ -144,10 +185,9 @@ async function loadPolicy() {
   const note = $("policy-note");
   note.hidden = !none;
   note.textContent = none
-    ? "The agent has not appointed an auditor on this contract yet. Until it does, the KMS refuses to decrypt revenue for every wallet, including the demo key. Step 3 works either way."
+    ? "The agent has not appointed an auditor on this contract yet. Until it does, no period can be closed and there is no report to decrypt. Step 3 works either way."
     : "";
   $("chain-alert").hidden = true;
-  return { revenue, lifetime };
 }
 
 function setup(wc: WalletClient, address: Address, kind: string) {
@@ -166,7 +206,7 @@ function setup(wc: WalletClient, address: Address, kind: string) {
   const appointed = address === onChainAuditor;
   const role = appointed
     ? `<span class="ok">appointed auditor</span>`
-    : `<span class="bad">not the appointed auditor</span> (the KMS will refuse revenue too)`;
+    : `<span class="bad">not the appointed auditor</span> (it can only read reports closed while it was)`;
   kv("wallet", [
     ["Address", link(address)],
     ["Role", role],
@@ -174,7 +214,8 @@ function setup(wc: WalletClient, address: Address, kind: string) {
   const status = $("wallet-status");
   status.textContent = `${short(address)} (${kind})`;
   status.dataset.state = appointed ? "ready" : "idle";
-  $("prv-revenue").innerHTML = $("prv-lifetime").innerHTML = `<span class="muted">not decrypted</span>`;
+  opened.clear();
+  showReports();
   setStep("wallet", "done");
   refreshLocks();
 }
@@ -221,30 +262,27 @@ async function decrypt(handle: Hex): Promise<bigint> {
 $("decrypt-revenue").onclick = () =>
   busy("decrypt-revenue", "revenue", async () => {
     needWallet();
-    const { revenue, lifetime } = await loadPolicy();
-    say("revenue", "Signing the decryption permit (EIP-712) and waiting for the Zama KMS. This takes a few seconds.", "wait");
-    const fmt = async (h: Hex) => (BigInt(h) === 0n ? "0 cUSDC" : `${formatUnits(await decrypt(h), 6)} cUSDC`);
-    let r: string, l: string;
-    try {
-      [r, l] = [await fmt(revenue), await fmt(lifetime)];
-    } catch (e) {
-      const appointed = onChainAuditor !== zeroAddress;
-      const why = appointed
-        ? `this wallet is not the appointed auditor (${short(onChainAuditor)})`
-        : "the agent has not appointed an auditor yet";
-      const detail = esc(((e as Error).message ?? "").split("\n")[0]!.slice(0, 160));
-      $("prv-revenue").innerHTML = $("prv-lifetime").innerHTML = `<span class="bad">refused</span>`;
-      cell("revenue", "seal", "refused");
-      cell("lifetime", "seal", "refused");
-      say("revenue", `<b>Refused by the KMS:</b> ${why}.${detail ? ` <span class="muted">${detail}</span>` : ""}`, "bad");
-      setStep("revenue", "refused");
+    await loadPolicy();
+    const mine = reports.filter(({ report }) => getAddress(report.auditor) === me);
+    if (!mine.length) {
+      const why = reports.length ? "None of the listed reports was granted to this wallet." : "The agent has not closed a reporting period yet.";
+      say("revenue", `${why} There is nothing for this wallet to decrypt.`, "wait");
       return;
     }
-    $("prv-revenue").innerHTML = `<span class="clear">${r}</span>`;
-    $("prv-lifetime").innerHTML = `<span class="clear">${l}</span>`;
-    cell("revenue", "clear", "decrypted ✓");
-    cell("lifetime", "clear", "decrypted ✓");
-    say("revenue", `Revenue decrypted in this browser, for the auditor ${short(me!)} only.`, "ok");
+    say("revenue", "Signing the decryption permit (EIP-712) and waiting for the Zama KMS. This takes a few seconds.", "wait");
+    const handles = mine.flatMap(({ report }) => [report.total, report.released]);
+    const clear = (await sdk!.decryption.decryptValues(handles.map((encryptedValue) => ({ encryptedValue, contractAddress: TAB })))) as Record<string, unknown>;
+    for (const { period, report } of mine) {
+      opened.set(
+        period,
+        clear[report.released] === true
+          ? `<span class="clear">${formatUnits(BigInt(clear[report.total] as bigint), 6)} cUSDC</span>`
+          : `<span class="muted">held back: fewer than 3 clients paid</span>`,
+      );
+    }
+    showReports();
+    cell("report", "clear", "decrypted ✓");
+    say("revenue", `${mine.length === 1 ? "One report" : `${mine.length} reports`} decrypted in this browser, for ${short(me!)} only.`, "ok");
     setStep("revenue", "done");
   });
 
@@ -268,32 +306,41 @@ $("try-client").onclick = () =>
     $<HTMLInputElement>("client").value = client;
     const handle = await publicClient.readContract({ address: TAB, abi: tabAbi, functionName: "creditOf", args: [client] });
     if (BigInt(handle) === 0n) throw new Error("This address has no tab yet. Try another client.");
-    say("denied", "Asking the Zama KMS for the client's credit with the auditor's permit…", "wait");
-    let outcome: string;
-    let leaked = false;
-    try {
-      const v = await decrypt(handle);
-      leaked = true;
-      outcome = `<span class="bad">decrypted ${formatUnits(v, 6)} cUSDC: the ACL was not enforced</span>`;
-      cell("credit", "bad", "LEAKED");
-    } catch (e) {
-      const reason = ((e as Error).message ?? "").split("\n")[0]!.slice(0, 160);
-      outcome = `<span class="ok">refused ✓</span> <span class="muted">${esc(reason)}</span>`;
-      cell("credit", "seal", "refused ✓");
-    }
+    say("denied", "Asking the Zama KMS for both values with this wallet's permit…", "wait");
+    const running = await publicClient.readContract({ address: TAB, abi: tabAbi, functionName: "lifetimeRevenue" });
+    const results = [await attempt("running", running), await attempt("credit", handle)];
     kv("denied", [
+      ["Running revenue", `<span class="seal" title="${running}">${running.slice(0, 18)}…</span>`],
+      ["Request", results[0]!.html],
       ["Client", link(client)],
-      ["Credit handle", `<span class="seal" title="${handle}">${handle.slice(0, 18)}…</span>`],
-      ["Auditor's request", outcome],
+      ["Client's credit", `<span class="seal" title="${handle}">${handle.slice(0, 18)}…</span>`],
+      ["Request", results[1]!.html],
     ]);
-    if (leaked) {
-      say("denied", "The KMS decrypted a client's credit for this wallet. That should not happen: please report it.", "bad");
+    if (results.some((r) => r.state === "leaked")) {
+      say("denied", "The KMS decrypted a value for this wallet. If it is not the agent or that client, that should not happen: please report it.", "bad");
+      setStep("denied", "error");
+    } else if (results.some((r) => r.state === "failed")) {
+      say("denied", "A request failed before the KMS could answer, so this proves nothing yet. Try again.", "bad");
       setStep("denied", "error");
     } else {
-      say("denied", "Refused, as intended: this wallet cannot read a client's tab.", "ok");
+      say("denied", "Both refused, as intended.", "ok");
       setStep("denied", "done");
     }
   });
+
+/** Ask for one handle. A network failure is not a refusal, so the two are told apart. */
+async function attempt(name: "running" | "credit", handle: Hex): Promise<{ state: "refused" | "leaked" | "failed"; html: string }> {
+  try {
+    const v = await decrypt(handle);
+    cell(name, "bad", "LEAKED");
+    return { state: "leaked", html: `<span class="bad">decrypted ${formatUnits(v, 6)} cUSDC</span>` };
+  } catch (e) {
+    const reason = esc(((e as Error).message ?? "").split("\n")[0]!.slice(0, 160));
+    if (!/not entitled|not authorized|not allowed/i.test(reason)) return { state: "failed", html: `<span class="bad">request failed</span> <span class="muted">${reason}</span>` };
+    cell(name, "seal", "refused ✓");
+    return { state: "refused", html: `<span class="ok">refused ✓</span> <span class="muted">${reason}</span>` };
+  }
+}
 
 async function firstLoad() {
   try {

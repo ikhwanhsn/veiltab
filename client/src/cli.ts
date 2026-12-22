@@ -31,6 +31,8 @@ const dep = JSON.parse(readFileSync(resolve(root, "shared/deployments/bsc-testne
   veilTab: Address;
   agent: Address;
 };
+/** VEILTAB_TAB points at another deployment, for example to close a tab on a contract that was replaced. */
+if (process.env.VEILTAB_TAB) dep.veilTab = getAddress(process.env.VEILTAB_TAB);
 const tabAbi = (JSON.parse(readFileSync(resolve(root, "shared/veiltab-artifact.json"), "utf8")) as { abi: Abi }).abi;
 const usdcAbi = parseAbi(["function mint(address to, uint256 amount)", "function balanceOf(address) view returns (uint256)"]);
 const cTokenAbi = parseAbi([
@@ -82,13 +84,25 @@ async function decrypt(contractAddress: Address, handles: Hex[]): Promise<Record
   }
 }
 
-async function fund(amount: string) {
+async function walletBalance(): Promise<bigint> {
+  const handle = (await publicClient.readContract({ address: CUSDC, abi: cTokenAbi, functionName: "confidentialBalanceOf", args: [account.address] })) as Hex;
+  return BigInt(((await decrypt(CUSDC, [handle]))[handle] as bigint | undefined) ?? 0n);
+}
+
+/** Minting and shielding show their amount publicly; the deposit does not. Shield more than you deposit to keep it that way. */
+async function fund(amount: string, shieldAmount: string) {
   const units = parseUnits(amount, 6);
+  const shieldUnits = parseUnits(shieldAmount, 6);
   console.log(`client: ${account.address}`);
-  console.log(`1/4 mint ${amount} USDCMock (public test faucet): ${await send(USDC, usdcAbi, "mint", [account.address, units])}`);
-  const wrapped = sdk.createWrappedToken(CUSDC);
-  const shield = await wrapped.shield(units);
-  console.log(`2/4 shield into cUSDCMock (ERC-7984): ${shield.txHash}`);
+  if (shieldUnits < units && shieldUnits + (await walletBalance()) < units) throw new Error("not enough cUSDCMock in this wallet for that deposit; shield more");
+  if (shieldUnits === units) console.log("note: the deposit equals the shielded amount, so anyone can work it out");
+  if (shieldUnits > 0n) {
+    console.log(`1/4 mint ${shieldAmount} USDCMock (public): ${await send(USDC, usdcAbi, "mint", [account.address, shieldUnits])}`);
+    const shield = await sdk.createWrappedToken(CUSDC).shield(shieldUnits);
+    console.log(`2/4 shield into cUSDCMock (ERC-7984, public amount): ${shield.txHash}`);
+  } else {
+    console.log("1/4 and 2/4 skipped: depositing cUSDCMock this wallet already holds");
+  }
   const until = Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
   console.log(`3/4 allow the tab to pull cUSDCMock: ${await send(CUSDC, cTokenAbi as Abi, "setOperator", [dep.veilTab, until])}`);
   const { encryptedValues, inputProof } = await sdk.encrypt({
@@ -142,15 +156,15 @@ async function close() {
   console.log(`refund the rest of the tab: ${await send(dep.veilTab, tabAbi, "closeTab", [])}`);
 }
 
-const [cmd, arg] = process.argv.slice(2);
+const [cmd, arg, arg2] = process.argv.slice(2);
 try {
   if (cmd === "address") console.log(account.address);
-  else if (cmd === "fund") await fund(arg ?? "1");
+  else if (cmd === "fund") await fund(arg ?? "1", arg2 ?? "5");
   else if (cmd === "call") await call(getAddress(arg ?? account.address));
   else if (cmd === "status") await status();
   else if (cmd === "close") await close();
   else {
-    console.log("usage: pnpm veiltab <address|fund [amount]|call [target]|status|close>");
+    console.log("usage: pnpm veiltab <address|fund [deposit] [shield]|call [target]|status|close>");
     process.exitCode = 1;
   }
 } finally {

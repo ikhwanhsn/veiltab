@@ -39,7 +39,7 @@ const tabAbi = parseAbi([
   "function chargeCount(address) view returns (uint256)",
 ]);
 const usdcAbi = parseAbi(["function mint(address to, uint256 amount)", "function balanceOf(address) view returns (uint256)"]);
-const cTokenAbi = parseAbi(["function setOperator(address operator, uint48 until)", "function isOperator(address holder, address spender) view returns (bool)"]);
+const cTokenAbi = parseAbi(["function setOperator(address operator, uint48 until)", "function isOperator(address holder, address spender) view returns (bool)", "function confidentialBalanceOf(address) view returns (bytes32)"]);
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -53,6 +53,7 @@ let injected: EIP1193Provider | null = null;
 let wrongChain = false;
 /** Handles the "decrypted for you" column was computed from; a different on-chain handle means it is stale. */
 let decryptedFrom = "";
+const PRIVATE_CELLS = ["prv-credit", "prv-spent", "prv-ok", "prv-wallet"];
 
 type Scope = "wallet" | "fund" | "call" | "tab" | "close";
 type Tone = "" | "ok" | "bad" | "wait";
@@ -155,7 +156,7 @@ function setup(wc: WalletClient, acct: Account | Address, kind: "browser wallet"
     }),
   );
   decryptedFrom = "";
-  for (const id of ["prv-credit", "prv-spent", "prv-ok"]) $(id).innerHTML = `<span class="muted">not decrypted</span>`;
+  for (const id of PRIVATE_CELLS) $(id).innerHTML = `<span class="muted">not decrypted</span>`;
   const status = $("wallet-status");
   status.textContent = `${shortHex(addr())} (${kind})`;
   status.dataset.state = "ready";
@@ -326,22 +327,57 @@ function fundStep(name: FundStep, state: "todo" | "active" | "done" | "failed", 
   li.querySelector("em")!.innerHTML = note;
 }
 
+function fundAmounts() {
+  const read = (id: string) => parseUnits($<HTMLInputElement>(id).value || "0", 6);
+  return { shield: read("shield"), deposit: read("amount") };
+}
+
+/** Says what the two amounts give away together, before anything is sent. */
+function fundHint() {
+  const { shield, deposit } = fundAmounts();
+  $("fund-hint").textContent =
+    shield === 0n
+      ? "Nothing new to shield: the deposit comes from cUSDC already in your wallet and no amount is published."
+      : shield === deposit
+        ? "Both amounts are equal, so anyone can guess your deposit from the shielded amount. Shield more to hide it."
+        : `Everyone sees ${formatUnits(shield, 6)} USDC being shielded. Nobody but you can read how much of your cUSDC goes into the tab.`;
+}
+$("shield").oninput = $("amount").oninput = fundHint;
+fundHint();
+
+async function walletCusdc(): Promise<bigint> {
+  const handle = await publicClient.readContract({ address: CUSDC, abi: cTokenAbi, functionName: "confidentialBalanceOf", args: [addr()] });
+  if (BigInt(handle) === 0n) return 0n;
+  const clear = (await sdk!.decryption.decryptValues([{ encryptedValue: handle, contractAddress: CUSDC }])) as Record<string, unknown>;
+  return BigInt(clear[handle] as bigint);
+}
+
 $("fund").onclick = () =>
   busy("fund", "fund", async () => {
     needWallet();
-    const units = parseUnits($<HTMLInputElement>("amount").value || "1", 6);
-    if (units <= 0n) throw new Error("Enter an amount above zero.");
+    const { shield, deposit: units } = fundAmounts();
+    if (units <= 0n) throw new Error("Enter a deposit above zero.");
+    if (shield < units) {
+      say("fund", "Checking that your wallet holds enough cUSDC for this deposit…", "wait");
+      const held = await walletCusdc();
+      if (held + shield < units) throw new Error(`Your wallet holds ${formatUnits(held, 6)} cUSDC. Shield at least ${formatUnits(units - held, 6)} USDC to make this deposit.`);
+    }
     $("fund-steps").hidden = false;
     FUND_STEPS.forEach((s) => fundStep(s, "todo"));
     say("fund", injected ? "Confirm each transaction in your wallet as it appears." : "Sending up to five transactions from the burner key. Keep this tab open.", "wait");
     let current: FundStep = "mint";
     const enter = (s: FundStep, note: string) => fundStep((current = s), "active", note);
     try {
-      enter("mint", "waiting for the transaction…");
-      fundStep("mint", "done", tx(await send(USDC, usdcAbi, "mint", [addr(), units])));
-      enter("shield", "wrapping into ERC-7984…");
-      const shielded = await sdk!.createWrappedToken(CUSDC).shield(units);
-      fundStep("shield", "done", tx(shielded.txHash));
+      if (shield > 0n) {
+        enter("mint", "waiting for the transaction…");
+        fundStep("mint", "done", tx(await send(USDC, usdcAbi, "mint", [addr(), shield])));
+        enter("shield", "wrapping into ERC-7984…");
+        const shielded = await sdk!.createWrappedToken(CUSDC).shield(shield);
+        fundStep("shield", "done", tx(shielded.txHash));
+      } else {
+        fundStep("mint", "done", "not needed");
+        fundStep("shield", "done", "using cUSDC you hold");
+      }
       enter("operator", "checking…");
       const isOp = await publicClient.readContract({ address: CUSDC, abi: cTokenAbi, functionName: "isOperator", args: [addr(), info!.tab] });
       if (isOp) fundStep("operator", "done", "already allowed");
@@ -528,19 +564,21 @@ async function showPublic() {
   if (!info || !account) return;
   const a = addr();
   const read = (fn: "creditOf" | "spentOf" | "lastChargeOk") => publicClient.readContract({ address: info!.tab, abi: tabAbi, functionName: fn, args: [a] });
-  const [credit, spent, lastOk, count] = await Promise.all([
+  const [credit, spent, lastOk, count, held] = await Promise.all([
     read("creditOf"),
     read("spentOf"),
     read("lastChargeOk"),
     publicClient.readContract({ address: info.tab, abi: tabAbi, functionName: "chargeCount", args: [a] }),
+    publicClient.readContract({ address: CUSDC, abi: cTokenAbi, functionName: "confidentialBalanceOf", args: [a] }),
   ]);
   $("pub-credit").innerHTML = sealed(credit);
   $("pub-spent").innerHTML = sealed(spent);
   $("pub-ok").innerHTML = sealed(lastOk);
+  $("pub-wallet").innerHTML = sealed(held);
   $("pub-count").innerHTML = `<span class="mono">${count.toString()}</span>`;
-  if (decryptedFrom && decryptedFrom !== [credit, spent, lastOk].join()) {
+  if (decryptedFrom && decryptedFrom !== [credit, spent, lastOk, held].join()) {
     decryptedFrom = "";
-    for (const id of ["prv-credit", "prv-spent", "prv-ok"]) $(id).innerHTML = `<span class="muted">changed</span>`;
+    for (const id of PRIVATE_CELLS) $(id).innerHTML = `<span class="muted">changed</span>`;
     say("tab", "Your tab changed on-chain. Decrypt again to read the new values.", "wait");
     if (stepEl("tab").dataset.state === "done") setStep("tab", "ready");
   }
@@ -555,16 +593,20 @@ $("decrypt").onclick = () =>
         publicClient.readContract({ address: info!.tab, abi: tabAbi, functionName: fn, args: [a] }),
       ),
     );
+    const held = await publicClient.readContract({ address: CUSDC, abi: cTokenAbi, functionName: "confidentialBalanceOf", args: [a] });
     const live = handles.filter((h) => BigInt(h) !== 0n);
-    if (live.length === 0) throw new Error("There is nothing to decrypt yet. Fund the tab first.");
+    if (live.length === 0 && BigInt(held) === 0n) throw new Error("There is nothing to decrypt yet. Fund the tab first.");
     say("tab", `${injected ? "Sign the decryption permit (EIP-712) in your wallet, then wait" : "Signing the decryption permit (EIP-712) and waiting"} for the Zama KMS. This takes a few seconds.`, "wait");
-    const clear = (await sdk!.decryption.decryptValues(live.map((encryptedValue) => ({ encryptedValue, contractAddress: info!.tab })))) as Record<string, unknown>;
+    const entries: { encryptedValue: Hex; contractAddress: Address }[] = live.map((encryptedValue) => ({ encryptedValue, contractAddress: info!.tab }));
+    if (BigInt(held) !== 0n) entries.push({ encryptedValue: held, contractAddress: CUSDC });
+    const clear = (await sdk!.decryption.decryptValues(entries)) as Record<string, unknown>;
     const fmt = (h: Hex) => (BigInt(h) === 0n ? "0" : `${formatUnits(BigInt(clear[h] as bigint), 6)} cUSDC`);
     const ok = BigInt(handles[2]) === 0n ? "n/a" : String(clear[handles[2]]);
     $("prv-credit").innerHTML = `<span class="clear">${fmt(handles[0])}</span>`;
     $("prv-spent").innerHTML = `<span class="clear">${fmt(handles[1])}</span>`;
     $("prv-ok").innerHTML = `<span class="clear">${ok === "true" ? "yes" : ok === "false" ? "no, refused" : ok}</span>`;
-    decryptedFrom = handles.join();
+    $("prv-wallet").innerHTML = `<span class="clear">${fmt(held)}</span>`;
+    decryptedFrom = [...handles, held].join();
     say("tab", "Decrypted in this browser, for your address only.", "ok");
     setStep("tab", "done");
   });
@@ -574,7 +616,7 @@ $("close").onclick = () =>
     needWallet();
     say("close", injected ? "Confirm the transaction in your wallet." : "Waiting for the transaction…", "wait");
     const h = await send(info!.tab, tabAbi, "closeTab", []);
-    say("close", `Tab closed. The remaining credit was refunded as cUSDC: ${tx(h)}.`, "ok");
+    say("close", `Tab closed. The remaining credit is back in your wallet as cUSDC: ${tx(h)}. Decrypt your tab to see the balance.`, "ok");
     setStep("close", "done");
     await showPublic();
     void loadEvents();

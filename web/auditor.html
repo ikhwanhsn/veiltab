@@ -3,9 +3,9 @@
   <head>
     <!--@head-->
     <title>VeilTab auditor view: selective disclosure on BSC testnet</title>
-    <meta name="description" content="An auditor appointed by the agent decrypts the agent's revenue, and nothing else. Client balances, spend and prices stay sealed by the contract's ACL." />
+    <meta name="description" content="An auditor appointed by the agent decrypts one revenue total per closed reporting period. Running totals and client balances, spend and prices stay sealed by the contract's ACL." />
     <meta property="og:title" content="VeilTab auditor view: selective disclosure on BSC testnet" />
-    <meta property="og:description" content="An auditor appointed by the agent decrypts the agent's revenue, and nothing else. Client balances, spend and prices stay sealed by the contract's ACL." />
+    <meta property="og:description" content="An auditor appointed by the agent decrypts one revenue total per closed reporting period. Running totals and client balances, spend and prices stay sealed by the contract's ACL." />
     <script type="module" src="./src/site.ts"></script>
     <script type="module" src="./src/auditor.ts"></script>
   </head>
@@ -14,7 +14,7 @@
     <main id="main" class="wrap dapp">
       <header class="dapp__head">
         <h1>Auditor view</h1>
-        <p class="lede">The agent can appoint one auditor on-chain: an accountant, a tax office, an investor. The contract shares exactly two ciphertexts with that address, the agent's withdrawable revenue and its lifetime revenue. Every client's balance, spend and price stays sealed, and the Zama KMS enforces it.</p>
+        <p class="lede">The agent can appoint one auditor on-chain: an accountant, a tax office, an investor. The auditor gets one number for each reporting period the agent closes, the revenue of that period, and only if at least three different clients paid in it. The running total stays sealed, because the difference around a single charge would be that client's price. The <a href="./security.html#auditor">security page</a> lists what an auditor can still infer.</p>
         <dl class="statusbar statusbar--even">
           <div><dt class="label">Contract</dt><dd id="tab-status" data-state="warming">Reading BSC testnet…</dd></div>
           <div><dt class="label">Appointed auditor</dt><dd id="auditor-status" data-state="warming">Reading…</dd></div>
@@ -46,9 +46,9 @@
         <section class="step" id="step-revenue" data-state="locked" aria-labelledby="h-revenue">
           <span class="step__n" aria-hidden="true">2</span>
           <div class="step__main">
-            <div class="step__title"><h2 id="h-revenue">Decrypt the agent's revenue</h2><span class="step__state"><span class="lock">Connect a wallet first</span></span></div>
-            <p class="step__what">The contract granted these two handles to the auditor's address. The Zama KMS re-encrypts them for this browser only.</p>
-            <div class="actions"><button class="btn btn--primary" id="decrypt-revenue" type="button" disabled>Decrypt agent revenue</button></div>
+            <div class="step__title"><h2 id="h-revenue">Decrypt the period reports</h2><span class="step__state"><span class="lock">Connect a wallet first</span></span></div>
+            <p class="step__what">Closing a period grants its total to the address that is the auditor at that moment. The Zama KMS re-encrypts it for this browser only.</p>
+            <div class="actions"><button class="btn btn--primary" id="decrypt-revenue" type="button" disabled>Decrypt my reports</button></div>
             <p class="msg" data-msg="revenue" role="status" hidden></p>
           </div>
         </section>
@@ -56,32 +56,29 @@
         <aside class="sheet tabsheet" aria-labelledby="h-sheet">
           <header class="st__head">
             <div>
-              <h2 class="st__title" id="h-sheet">Agent revenue</h2>
-              <p class="st__sub">As stored in the VeilTab contract</p>
+              <h2 class="st__title" id="h-sheet">Revenue reports</h2>
+              <p class="st__sub">One per closed period, as stored in the VeilTab contract</p>
             </div>
           </header>
           <div class="st__body">
             <table class="st__table">
-              <thead><tr><th scope="col">Value</th><th scope="col">Public on-chain</th><th scope="col">Decrypted for the auditor</th></tr></thead>
-              <tbody>
-                <tr><th scope="row">Withdrawable revenue</th><td id="pub-revenue"><span class="muted">–</span></td><td id="prv-revenue"><span class="muted">–</span></td></tr>
-                <tr><th scope="row">Lifetime revenue</th><td id="pub-lifetime"><span class="muted">–</span></td><td id="prv-lifetime"><span class="muted">–</span></td></tr>
-              </tbody>
+              <thead><tr><th scope="col">Period</th><th scope="col">Public on-chain</th><th scope="col">Decrypted for the auditor</th></tr></thead>
+              <tbody id="reports"><tr><td colspan="3" class="muted">Loading…</td></tr></tbody>
             </table>
             <h3 class="label sheet__sub">Disclosure policy on-chain</h3>
             <dl class="kv" id="policy"><dt>Auditor</dt><dd>loading…</dd></dl>
           </div>
-          <p class="st__foot">Only the agent can change the auditor: <code>setAuditor</code> is <code>onlyAgent</code>. Revenue never appears on-chain in clear.</p>
+          <p class="st__foot">Only the agent can appoint an auditor or close a period. A period with fewer than three paying clients is held back: it reports zero and its revenue moves to the next one. Times are in UTC.</p>
         </aside>
 
         <section class="step" id="step-denied" data-state="locked" aria-labelledby="h-denied">
           <span class="step__n" aria-hidden="true">3</span>
           <div class="step__main">
-            <div class="step__title"><h2 id="h-denied">Try to read a client's tab</h2><span class="step__state"><span class="lock">Connect a wallet first</span></span></div>
-            <p class="step__what">Same wallet, same permit flow, but the handle is a client's credit. The contract never granted it to the auditor, so the KMS should refuse.</p>
+            <div class="step__title"><h2 id="h-denied">Try to read more than that</h2><span class="step__state"><span class="lock">Connect a wallet first</span></span></div>
+            <p class="step__what">Same wallet, same permit flow, but for handles the contract never granted to the auditor: the agent's running revenue total and a client's credit. The KMS should refuse both.</p>
             <div class="row">
               <label class="field field--grow"><span class="label">Client address</span><span class="field__box"><input id="client" placeholder="0x… (empty: latest client in the feed)" autocomplete="off" spellcheck="false" disabled /></span></label>
-              <button class="btn btn--primary" id="try-client" type="button" disabled>Try to decrypt</button>
+              <button class="btn btn--primary" id="try-client" type="button" disabled>Try to decrypt both</button>
             </div>
             <p class="msg" data-msg="denied" role="status" hidden></p>
             <dl class="kv" id="denied"></dl>
@@ -100,8 +97,8 @@
           <table class="matrix" id="matrix">
             <thead><tr><th scope="col">Value</th><th scope="col">Public</th><th scope="col">Client</th><th scope="col">Agent</th><th scope="col">Auditor</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Agent revenue (withdrawable)</th><td><span class="seal">sealed</span></td><td><span class="seal">sealed</span></td><td><span class="clear">decrypts</span></td><td data-cell="revenue"><span class="clear">granted</span></td></tr>
-              <tr><th scope="row">Agent lifetime revenue</th><td><span class="seal">sealed</span></td><td><span class="seal">sealed</span></td><td><span class="clear">decrypts</span></td><td data-cell="lifetime"><span class="clear">granted</span></td></tr>
+              <tr><th scope="row">Revenue of a closed period</th><td><span class="seal">sealed</span></td><td><span class="seal">sealed</span></td><td><span class="clear">decrypts</span></td><td data-cell="report"><span class="clear">if 3+ clients paid</span></td></tr>
+              <tr><th scope="row">Running revenue totals</th><td><span class="seal">sealed</span></td><td><span class="seal">sealed</span></td><td><span class="clear">decrypts</span></td><td data-cell="running"><span class="seal">sealed</span></td></tr>
               <tr><th scope="row">Client tab credit</th><td><span class="seal">sealed</span></td><td><span class="clear">decrypts</span></td><td><span class="seal">sealed</span></td><td data-cell="credit"><span class="seal">sealed</span></td></tr>
               <tr><th scope="row">Client total spend</th><td><span class="seal">sealed</span></td><td><span class="clear">decrypts</span></td><td><span class="clear">decrypts</span></td><td><span class="seal">sealed</span></td></tr>
               <tr><th scope="row">Per-client price</th><td><span class="seal">sealed</span></td><td><span class="seal">sealed</span></td><td><span class="clear">private book</span></td><td><span class="seal">sealed</span></td></tr>

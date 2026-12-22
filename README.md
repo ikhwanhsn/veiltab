@@ -48,10 +48,11 @@ sequenceDiagram
 | Price of each call (can differ per client) | encrypted input, never stored in clear | the agent (it chose it) |
 | Client's total spend | `euint64` | the client and the agent |
 | Outcome of each charge (covered or not) | `ebool` | the client and the agent |
-| Agent revenue (unwithdrawn and lifetime) | `euint64` | the agent, plus an auditor the agent appoints |
+| Agent revenue (unwithdrawn and lifetime) | `euint64` | the agent |
+| Revenue of a closed reporting period | `euint64` | the agent, plus the auditor appointed when it was closed, if at least 3 clients paid |
 | Deposits, payouts, refunds | ERC-7984 cUSDC transfers | sender and receiver |
 
-**What stays public (threat model):** client and agent addresses, the fact that a tab was funded, the number of charged calls per client, request ids, and timing. Confidential tokens hide amounts, not identities; that is what keeps KYT/AML screening working. A client who wants unlinkability should fund the tab from a fresh address.
+**What stays public (threat model):** client and agent addresses, the fact that a tab was funded, the number of charged calls per client, request ids, timing, and how much USDC a client shields into cUSDC. The shielded amount is an upper limit on its deposits, so the dApp and the buyer agent shield more than they deposit. Confidential tokens hide amounts, not identities; that is what keeps KYT/AML screening working. A client who wants unlinkability should fund the tab from a fresh address.
 
 **Safety properties**
 
@@ -66,13 +67,23 @@ sequenceDiagram
 
 | Item | Value |
 | --- | --- |
-| VeilTab contract | [`0x8fae508e2211df38b969afb9809082fd8bb2488e`](https://testnet.bscscan.com/address/0x8fae508e2211df38b969afb9809082fd8bb2488e) |
+| VeilTab contract | [`0x9A47f0f2021EeDfddB28Fba4ab314ad8B25a030F`](https://testnet.bscscan.com/address/0x9A47f0f2021EeDfddB28Fba4ab314ad8B25a030F) |
+| Verified source | [Sourcify, exact match](https://repo.sourcify.dev/97/0x9A47f0f2021EeDfddB28Fba4ab314ad8B25a030F) |
+| Previous contract | [`0x8fae508e2211df38b969afb9809082fd8bb2488e`](https://testnet.bscscan.com/address/0x8fae508e2211df38b969afb9809082fd8bb2488e), replaced by v2; its tabs can still be closed |
 | Confidential token | cUSDCMock [`0xbD875FBC6048461f703691793049Da082CeF9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) (Zama registry) |
 | Agent wallet (Studio keystore) | [`0x6b2027a8d303d6eDB45916338A41cbabaaefF84f`](https://testnet.bscscan.com/address/0x6b2027a8d303d6eDB45916338A41cbabaaefF84f) |
 | ERC-8004 agent id | 3319 (endpoint `https://veiltab.vercel.app/.well-known/agent-card.json`) |
 | Hosted app + agent API | https://veiltab.vercel.app (Vercel, auto-deploys from `main`) |
 
-Verified end-to-end runs (18 Dec 2026):
+Version 2 of the contract changes only what an auditor receives. It was tested end to end on a [staging copy](https://testnet.bscscan.com/address/0x8b1D1C4788FebF286f4562cD4870834749A9B195) of the same code (22 Dec 2026):
+
+| Step | Tx |
+| --- | --- |
+| Deploy the current contract | [0x852b4af6…](https://testnet.bscscan.com/tx/0x852b4af64247d1e50d8317f6a27f1a5b912022a75f743ddac538fbad7de2e09c) |
+| Staging: auditor appointed after the first charge; it can decrypt nothing | [0x7730f4fb…](https://testnet.bscscan.com/tx/0x7730f4fb7f604d8de3995a9662ba0b7639fabc9f4a731f116259da8024971e64) |
+| Staging: period closed after 3 clients paid; the auditor decrypts one total | [0x37370e72…](https://testnet.bscscan.com/tx/0x37370e7288d8583c7b815a086d3038b3ec090f0a02ff614e4495d64b870a0ecc) |
+
+End-to-end runs on the previous contract (18 Dec 2026):
 
 | Step | Tx |
 | --- | --- |
@@ -91,15 +102,30 @@ A warm paid call usually takes about 8 s end to end on production. When no pre-e
 
 ## Auditor view (selective disclosure)
 
-[`/auditor.html`](https://veiltab.vercel.app/auditor.html) plays the auditor the agent appointed on-chain. It reads the contract's disclosure policy and decrypts the agent's revenue and lifetime revenue with the auditor's EIP-712 permit. It then asks the Zama KMS for a client's tab credit with the same permit, and the KMS refuses because the contract never granted that handle. The demo auditor key is derived from the public phrase `veiltab:demo-auditor:v1` so anyone can play the auditor on testnet. A real auditor connects its own wallet.
+[`/auditor.html`](https://veiltab.vercel.app/auditor.html) plays the auditor the agent appointed on-chain. It lists the closed reporting periods and decrypts their totals with the auditor's EIP-712 permit. It then asks the Zama KMS for the running revenue and for a client's credit with the same permit, and the KMS refuses both because the contract never granted those handles. The demo auditor key is derived from the public phrase `veiltab:demo-auditor:v1` so anyone can play the auditor on testnet. A real auditor connects its own wallet.
 
-The agent appoints the auditor through fixed code, `setVeilTabAuditor()` in [`app/agent/src/signing.ts`](app/agent/src/signing.ts). The only way to reach it is `POST /veiltab/admin/auditor` with `Authorization: Bearer $VEILTAB_ADMIN_SECRET`; the bearer is compared in constant time, and if the secret is unset the route returns 404. It is not an LLM or MCP tool. Locally, `pnpm --filter veiltab-agent veiltab:books auditor <addr>` does the same with the keystore.
+A running total is as revealing as its steps: its change around one charge is that client's price, and the client's address is public. So the contract gives the auditor one total per period, when the agent calls `closePeriod()`:
+
+- A total is released only if at least 3 different clients paid in the period. The contract counts them encrypted, because refused charges must stay private. A period that falls short reports an encrypted zero, and its revenue moves into the next period.
+- A period lasts at least `minPeriod` (1 day on the current contract). Periods never overlap.
+- Appointing an auditor grants nothing. A new auditor gets no earlier report, a replaced one gets no later report.
+- `withdrawRevenue` refuses to pay the auditor, because the receiver of an ERC-7984 transfer can read its amount.
+
+**What an auditor can still infer:**
+
+- The average price: total divided by the public number of charges. If all clients pay the same price, that is the price.
+- Single prices over many reports: each report is one equation over public call counts. If the same few clients keep the same prices, about as many reports as there are clients can be enough to solve for them. Longer periods and more clients make this harder; nothing here prevents it.
+- More if it is a client itself or works with clients: it can subtract what they paid. Addresses are free, so it could also fill the minimum of 3 with its own.
+- Whether at least 3 clients were covered in a period.
+
+A former auditor keeps the reports it already has. The agent knows every price and could always disclose them off-chain. On testnet the demo auditor key is public, so its reports are too.
+
+Both actions are fixed code, `setVeilTabAuditor()` and `closeVeilTabPeriod()` in [`app/agent/src/signing.ts`](app/agent/src/signing.ts). The only ways to reach them over HTTP are `POST /veiltab/admin/auditor` and `POST /veiltab/admin/close-period` with `Authorization: Bearer $VEILTAB_ADMIN_SECRET`; the bearer is compared in constant time, and if the secret is unset the routes return 404. They are not LLM or MCP tools. The agent checks the number of paying clients first and leaves the period open if there are too few. Locally, `pnpm --filter veiltab-agent veiltab:books auditor <addr>` and `veiltab:books close-period` do the same with the keystore.
 
 ```bash
-# the secret is read from a file into a header, never placed in argv or shell history
-curl -sS -X POST https://veiltab.vercel.app/veiltab/admin/auditor \
-  -H @admin-auth.header -H 'content-type: application/json' \
-  -d '{"auditor":"0x…"}'   # admin-auth.header holds one line: Authorization: Bearer <secret>
+# both ask for the admin secret in a hidden prompt
+pnpm appoint-auditor                  # the public demo auditor, or --auditor 0x…
+pnpm close-period                     # once 3 clients have paid and the period is a day old
 ```
 
 ## Buyer-agent demo
@@ -111,11 +137,11 @@ git clone https://github.com/ikhwanhsn/veiltab && cd veiltab && pnpm install && 
 ```
 
 1. **Discovers the seller** from its ERC-8004 identity (agent #3319 in the registry `0x8004A818…BD9e`): registration → agent card → `/veiltab`, then checks that the tab's on-chain `agent()` matches the API.
-2. **Opens or refills its tab** when its own decrypted credit is below a floor: mint USDCMock, shield to cUSDC, encrypted deposit.
+2. **Opens or refills its tab** when its own decrypted credit is below a floor: an encrypted deposit from the cUSDC it holds, after shielding a larger round amount if it holds too little.
 3. **Pays per job** (a privacy exposure report per address), streaming the agent's stages. On HTTP 402 (charge refused, an encrypted zero was deducted) it tops up and retries; on 500 it retries the same signed request, which is never charged twice.
 4. **Reconciles privately**: decrypts its spend and derives its own per-call price, which no observer can see.
 
-The first run creates a throwaway key in `client/.buyer.env` (gitignored) and prints its address to fund with ~0.002 tBNB. Flags: `pnpm demo --jobs 3 --budget 0.5 --top-up 0.3 --targets 0xA,0xB`; env `BUYER_PRIVATE_KEY`, `VEILTAB_AGENT_URL` (skip discovery). `pnpm --filter veiltab-client buyer:record` rewrites the run log replayed on [`/demo.html`](https://veiltab.vercel.app/demo.html).
+The first run creates a throwaway key in `client/.buyer.env` (gitignored) and prints its address to fund with ~0.002 tBNB. Flags: `pnpm demo --jobs 3 --budget 0.5 --top-up 0.3 --shield 2 --targets 0xA,0xB`; env `BUYER_PRIVATE_KEY`, `VEILTAB_AGENT_URL` (skip discovery). `pnpm --filter veiltab-client buyer:record` rewrites the run log replayed on [`/demo.html`](https://veiltab.vercel.app/demo.html).
 
 ## Speed
 
@@ -144,7 +170,7 @@ Where the time went and what changed:
 | [`contracts/`](contracts) | `VeilTab.sol` (Hardhat 3 + `@fhevm/solidity` + OpenZeppelin Confidential Contracts) and tests on the FHEVM mock |
 | [`app/agent/`](app/agent) | BNB Agent Studio seller agent (`bag init`). VeilTab lives in [`src/veiltab/`](app/agent/src/veiltab): Studio-wallet viem account, Zama SDK (node), charge + decrypt service, HTTP routes, the paid work (wallet exposure report) |
 | [`client/`](client) | CLI client (fund, call, status, close) and the autonomous buyer agent (`pnpm demo`) |
-| [`web/`](web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`, a tab statement read as public, client, agent or auditor), `how-it-works.html`, `security.html`, `roadmap.html` (roadmap and about; `about.html` redirects there), `demo.html` (recorded buyer-agent run), `auditor.html` (auditor decrypts revenue only), and the dApp (`app.html`, `@zama-fhe/sdk` web: connect or burner wallet, fund, pay, decrypt, close, observer feed). Shared nav/footer live in `web/partials/`, design tokens in `web/src/styles/base.css`. `vite dev` and `vite preview` proxy `/veiltab` to a local agent, or to `VEILTAB_API=https://veiltab.vercel.app` |
+| [`web/`](web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`, a tab statement read as public, client, agent or auditor), `how-it-works.html`, `security.html`, `roadmap.html` (roadmap and about; `about.html` redirects there), `demo.html` (recorded buyer-agent run), `auditor.html` (auditor decrypts one total per closed period), and the dApp (`app.html`, `@zama-fhe/sdk` web: connect or burner wallet, fund, pay, decrypt, close, observer feed). Shared nav/footer live in `web/partials/`, design tokens in `web/src/styles/base.css`. `vite dev` and `vite preview` proxy `/veiltab` to a local agent, or to `VEILTAB_API=https://veiltab.vercel.app` |
 | [`shared/`](shared) | ABI + bytecode export and the testnet deployment record |
 
 ## Run it
@@ -153,14 +179,14 @@ Requirements: Node 22+, pnpm 10, `npm i -g @bnbagent/studio-cli` (bag 0.0.17).
 
 ```bash
 pnpm install                       # agent, client, web
-(cd contracts && npm install && npx hardhat test)   # 6 FHE tests on the mock
+(cd contracts && npm install && npx hardhat test)   # 20 FHE tests on the mock
 
 # agent wallet (encrypted keystore under .studio/, never committed)
 cd app/agent && bag wallet new --generate-password && bag wallet show
 # fund it with tBNB: send "I would like to get tBNB to my wallet <address>" to https://t.me/bnbchain_official_bot
 
 # deploy your own VeilTab (or keep the address in shared/deployments/bsc-testnet.json)
-(cd contracts && npm run export) && pnpm --filter veiltab-agent veiltab:deploy
+(cd contracts && npm run export) && pnpm --filter veiltab-agent veiltab:deploy   # --min-period 86400
 
 # build the web app and start the agent (serves A2A, /veiltab API and /veiltab/app/)
 pnpm --filter veiltab-web build
@@ -184,25 +210,26 @@ Prices are cUSDC base units (6 decimals): 50000 = 0.05 cUSDC per call.
 | `WALLET_KEYSTORE_JSON` | the encrypted keystore JSON from `.studio/wallets/<address>.json` |
 | `WALLET_PASSWORD` | its unlock password |
 | `VEILTAB_PRICEBOOK_JSON` | optional private price book (same shape as above) |
-| `VEILTAB_ADMIN_SECRET` | 32+ char bearer for `POST /veiltab/admin/auditor`; unset disables admin routes |
+| `VEILTAB_ADMIN_SECRET` | 32+ char bearer for the `/veiltab/admin/` routes; unset disables them |
+| `VEILTAB_ADDRESS` | leave unset: it overrides the contract address in `shared/deployments/bsc-testnet.json` for the API only |
 
 The A2A / ERC-8183 faces of the Studio agent run only under `bag dev` / `bag deploy`; the hosted function serves the VeilTab HTTP API.
 
 ## Demo script (3 minutes)
 
 1. Open https://veiltab.vercel.app/app.html (or `http://localhost:9000/veiltab/app/app.html` locally), click **Use burner key**, send the burner ~0.005 tBNB.
-2. **Fund tab** with 1 USDC: mint, shield to cUSDC, set operator, encrypted deposit.
+2. **Fund tab**: shield 5 USDC in public, set the operator, deposit an encrypted 1 cUSDC of it.
 3. **Call agent**: the agent charges an encrypted price and returns the exposure report.
 4. Compare **What everyone sees** (ciphertext handles) with **Decrypt my tab** (0.95 credit, 0.05 spent).
 5. Show the **Public observer feed**: no amounts anywhere.
-6. Agent side: `pnpm --filter veiltab-agent veiltab:books` decrypts revenue; `veiltab:books withdraw` pays it out; `veiltab:books auditor <addr>` grants an accountant read access to revenue only.
+6. Agent side: `pnpm --filter veiltab-agent veiltab:books` decrypts revenue; `veiltab:books withdraw` pays it out; `veiltab:books auditor <addr>` appoints an accountant, and `veiltab:books close-period` gives it the period's total.
 
 CLI equivalent:
 
 ```bash
 cd client
 pnpm veiltab address      # creates a throwaway client key in client/.env (gitignored); fund it with tBNB
-pnpm veiltab fund 2       # mint, shield, operator, encrypted deposit
+pnpm veiltab fund 1 5     # shield 5 (public), deposit an encrypted 1
 pnpm veiltab call 0xAnyBscAddress
 pnpm veiltab status       # public handles vs decrypted values
 pnpm veiltab close        # refund the rest
@@ -214,6 +241,15 @@ pnpm veiltab close        # refund the rest
 - Swap the burner/local flows for the Zama React SDK permit UX, and move the agent behind `bag deploy`.
 - Next: batch charges per block to cut gas, encrypted usage caps per client, and an ERC-8183 job adapter so Agent Studio buyers can pay through VeilTab natively.
 
+## Tests
+
+```bash
+(cd contracts && npm ci && npx hardhat test)   # contract, on Zama's FHEVM mock
+pnpm --filter veiltab-agent test               # agent
+```
+
+[`.github/workflows/test.yml`](.github/workflows/test.yml) runs both on every pull request.
+
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE). The Hardhat project in `contracts/` started from Zama's FHEVM template, whose BSD-3-Clause-Clear notice is kept in [`contracts/LICENSE`](contracts/LICENSE).

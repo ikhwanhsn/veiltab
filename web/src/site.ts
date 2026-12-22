@@ -51,7 +51,7 @@ function statement() {
     public: note.textContent ?? "",
     client: "The client decrypts its own credit and spend with an EIP-712 permit and learns whether each charge was covered. It cannot decrypt the price handle or the agent's revenue.",
     agent: "The agent knows the prices it set and decrypts one yes or no per charge. It can read what this client has spent in total, but not how much credit the client has left.",
-    auditor: "An auditor appointed by the agent decrypts the agent's revenue total. It cannot open any client's credit, spend, price or charge outcome.",
+    auditor: "An auditor opens nothing here, not even the running revenue: its change after one charge would be that client's price. It gets one total per closed period, and only if at least three clients paid.",
   };
   const set = (who: string) => {
     box.dataset.reader = who;
