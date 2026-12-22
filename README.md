@@ -82,6 +82,8 @@ Version 2 of the contract changes only what an auditor receives. It was tested e
 | Deploy the current contract | [0x852b4af6…](https://testnet.bscscan.com/tx/0x852b4af64247d1e50d8317f6a27f1a5b912022a75f743ddac538fbad7de2e09c) |
 | Staging: auditor appointed after the first charge; it can decrypt nothing | [0x7730f4fb…](https://testnet.bscscan.com/tx/0x7730f4fb7f604d8de3995a9662ba0b7639fabc9f4a731f116259da8024971e64) |
 | Staging: period closed after 3 clients paid; the auditor decrypts one total | [0x37370e72…](https://testnet.bscscan.com/tx/0x37370e7288d8583c7b815a086d3038b3ec090f0a02ff614e4495d64b870a0ecc) |
+| Staging: period with 2 paying clients closed; the auditor decrypts 0 and "not released" | [0x603c6f95…](https://testnet.bscscan.com/tx/0x603c6f95944552c0fb4c17d9a6f9b87dde5bfe04ab53a581b451fa214d9ebb53) |
+| Staging: next period closed with 3; its total includes the revenue held back before | [0x589ae62c…](https://testnet.bscscan.com/tx/0x589ae62c7e6e103762e41179296841c58674ec9da26d8c252ce7b3a3f255eda4) |
 
 End-to-end runs on the previous contract (18 Dec 2026):
 
