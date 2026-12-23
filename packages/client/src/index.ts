@@ -18,5 +18,5 @@ export { createReader, grantReadPermit, type Reader } from "./reader.js";
 export type { Seller, SellerRef } from "./seller.js";
 export { privateKeyToAccount } from "viem/accounts";
 export type { Address, Hex, LocalAccount } from "viem";
-export { callMessage } from "@veiltab/seller/protocol";
+export { accountFromKey, callMessage } from "@veiltab/seller/protocol";
 export { IDENTITY_REGISTRY, type Listing } from "@veiltab/seller/registry";

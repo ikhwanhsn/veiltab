@@ -7,9 +7,8 @@
  * environment or a secret store, never in code.
  */
 import { createServer } from "node:http";
-import { createSeller } from "@veiltab/seller";
-import { type Address, createPublicClient, formatGwei, type Hex, http, isAddress } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
+import { accountFromKey, createSeller } from "@veiltab/seller";
+import { type Address, createPublicClient, formatGwei, http, isAddress } from "viem";
 import { bscTestnet } from "viem/chains";
 
 const { SELLER_PRIVATE_KEY, TAB_ADDRESS, PRICES_JSON = "{}", PORT = "8787", VEILTAB_RPC_URL = "https://bsc-testnet-rpc.publicnode.com" } = process.env;
@@ -22,7 +21,7 @@ const standard = prices.get("default") ?? 20_000n;
 const chain = createPublicClient({ chain: bscTestnet, transport: http(VEILTAB_RPC_URL) });
 
 const seller = createSeller<{ blocks: number }>({
-  signer: privateKeyToAccount(SELLER_PRIVATE_KEY as Hex),
+  signer: accountFromKey(SELLER_PRIVATE_KEY),
   tab: TAB_ADDRESS as Address,
   rpcUrl: VEILTAB_RPC_URL,
   name: "Gas desk",

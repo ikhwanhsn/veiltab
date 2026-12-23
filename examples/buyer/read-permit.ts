@@ -1,4 +1,10 @@
-import { createReader, createVeilTab, grantReadPermit, type PermitStorage, privateKeyToAccount } from "@veiltab/client";
+import { accountFromKey, createReader, createVeilTab, grantReadPermit, type PermitStorage } from "@veiltab/client";
+
+// One readable line instead of a stack trace.
+process.on("uncaughtException", (e: Error & { shortMessage?: string }) => {
+  console.error(e.shortMessage ?? e.message);
+  process.exit(1);
+});
 
 // Somewhere to keep the permit: a file, a database row. Here, memory.
 const kept = new Map<string, unknown>();
@@ -9,7 +15,7 @@ const storage: PermitStorage = {
 };
 
 // Once, where the wallet key is: allow reading this tab for one day.
-const account = privateKeyToAccount(process.env.BUYER_PRIVATE_KEY as `0x${string}`);
+const account = accountFromKey(process.env.BUYER_PRIVATE_KEY);
 const veiltab = createVeilTab({ account });
 const seller = await veiltab.findSeller();
 await grantReadPermit({ account, tabs: [seller.tab], storage, days: 1 });

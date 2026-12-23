@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Hex, toFunctionSelector } from "viem";
 import { delegatedTo, minimalProxyTarget, powersIn } from "../src/veiltab/preflight/bytecode.js";
-import { type Control, controlFindings, decide, type Trade, tradeFindings } from "../src/veiltab/preflight/rules.js";
+import { type Control, controlFindings, decide, type Trade, tradeFindings, walletFindings } from "../src/veiltab/preflight/rules.js";
 
 const good: Trade = {
   venue: "PancakeSwap V2",
@@ -45,6 +45,17 @@ test("who controls the code", () => {
   assert.equal(level({ powers: ["create new tokens"], ownerType: "renounced" }), "proceed");
   assert.equal(level({ upgradeable: true, upgradeAdminType: "wallet" }), "review");
   assert.equal(level({ upgradeable: true, upgradeAdminType: "contract" }), "proceed");
+});
+
+test("an address nobody can use is a stop, one without history is not called one with history", () => {
+  const at = (target: string, sent: number, balance: string) => decide(walletFindings(target as Hex, sent, balance));
+  assert.equal(at("0x0000000000000000000000000000000000000000", 0, "64000.1"), "stop");
+  assert.equal(at("0x000000000000000000000000000000000000dEaD", 0, "12"), "stop");
+  assert.equal(at("0x0000000000000000000000000000000000000001", 0, "3"), "stop");
+  assert.equal(at("0x0000000000000000000000000000000000000100", 0, "0"), "stop");
+  assert.equal(at("0x6b2027a8d303d6eDB45916338A41cbabaaefF84f", 0, "0"), "review");
+  assert.equal(at("0x6b2027a8d303d6eDB45916338A41cbabaaefF84f", 0, "0.5"), "review");
+  assert.equal(at("0x6b2027a8d303d6eDB45916338A41cbabaaefF84f", 7, "0"), "proceed");
 });
 
 test("bytecode: selectors are read as pushed constants, not as any matching bytes", () => {

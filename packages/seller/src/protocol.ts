@@ -5,6 +5,8 @@
  */
 import { type Address, encodeAbiParameters, formatUnits, getAddress, type Hex, keccak256, stringToHex, toHex } from "viem";
 
+export { accountFromKey } from "./key.js";
+
 export const PROTOCOL = "veiltab/2";
 export const CHAIN_ID = 97;
 /** cUSDC amounts are integers with 6 decimals: 50000 is 0.05 cUSDC. */

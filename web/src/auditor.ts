@@ -24,13 +24,15 @@ import {
 import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import live from "../../shared/deployments/bsc-testnet.json";
+import { connectAccount, injectedWallet, RPC, SCAN, walletProblem } from "./wallet";
 
-const RPC = "https://bsc-testnet-rpc.publicnode.com";
-const SCAN = "https://testnet.bscscan.com";
 const DEFAULT_TAB = getAddress(live.veilTab);
 const tabParam = new URLSearchParams(location.search).get("tab") ?? "";
 /** `?tab=0x…` points the dashboard at another VeilTab deployment (staging); defaults to the live one. */
 const TAB: Address = isAddress(tabParam) ? getAddress(tabParam) : DEFAULT_TAB;
+/** A copy of the contract where periods were closed for the demo auditor on 22 December, and one client of it. */
+const EXAMPLE_TAB: Address = "0x8b1D1C4788FebF286f4562cD4870834749A9B195";
+const EXAMPLE_CLIENT: Address = "0xfD1CC3B9fe5A027dcFD27AbeE54c687a53E1ED49";
 /** Public demo auditor: anyone can derive this key, so anyone can play the auditor on testnet. */
 export const DEMO_AUDITOR_PHRASE = "veiltab:demo-auditor:v1";
 
@@ -56,6 +58,7 @@ const shortLink = (a: Address) => `<a href="${SCAN}/address/${a}" target="_blank
 const sealed = (h: Hex) => (BigInt(h) === 0n ? `<span class="muted">none yet</span>` : `<span class="seal" title="${h}">${h.slice(0, 10)}…</span>`);
 
 let me: Address | null = null;
+let usesWallet = false;
 let sdk: ZamaSDK | null = null;
 let onChainAuditor: Address = zeroAddress;
 let policyLoaded = false;
@@ -94,10 +97,9 @@ const cell = (name: string, kind: "clear" | "seal" | "bad", text: string) => {
 };
 
 function explain(e: unknown): string {
-  const err = e as { code?: number; shortMessage?: string; message?: string; cause?: { code?: number } };
-  const raw = (err.shortMessage ?? err.message ?? String(e)).split("\n")[0]!;
-  if (err.code === 4001 || err.cause?.code === 4001 || /user rejected|user denied|rejected the request/i.test(raw)) return "You rejected the request in your wallet. Nothing was sent.";
-  if (/failed to fetch|networkerror|load failed/i.test(raw)) return "A network request failed. Check your connection and try again.";
+  const known = walletProblem(e, me, "0.002");
+  if (known) return known;
+  const raw = ((e as { shortMessage?: string }).shortMessage ?? (e as Error).message ?? String(e)).split("\n")[0]!;
   return esc(raw);
 }
 
@@ -176,22 +178,24 @@ async function loadPolicy() {
     ["Released only if", `${minClients} different clients paid`],
   ]);
   showReports();
+  const isExample = TAB === EXAMPLE_TAB;
   const tab = $("tab-status");
-  tab.innerHTML = `<span class="mono">${short(TAB)}</span>${TAB === DEFAULT_TAB ? " on BSC testnet" : " (from ?tab=, not the live deployment)"}`;
+  tab.innerHTML = `<span class="mono">${short(TAB)}</span>${TAB === DEFAULT_TAB ? " on BSC testnet" : isExample ? " (staging copy)" : " (from ?tab=, not the live deployment)"}`;
   tab.dataset.state = "ready";
   const aud = $("auditor-status");
   aud.innerHTML = none ? "None appointed yet" : `<span class="mono">${short(onChainAuditor)}</span>`;
   aud.dataset.state = none ? "idle" : "ready";
   const note = $("policy-note");
-  note.hidden = !none;
-  note.textContent = none
-    ? "The agent has not appointed an auditor on this contract yet. Until it does, no period can be closed and there is no report to decrypt. Step 3 works either way."
-    : "";
+  note.hidden = !isExample && count > 0n;
+  note.innerHTML = isExample
+    ? `You are looking at our staging copy of the contract, where test clients paid and real periods were closed on 22 December. The demo auditor key opens the first report. <a href="./auditor.html">Back to the live contract</a>`
+    : `${none ? "The agent has not appointed an auditor on this contract yet." : "The agent has not closed a reporting period on this contract yet."} To see it work now, <a href="./auditor.html?tab=${EXAMPLE_TAB}">open our staging copy</a>, where the demo auditor has a real report to decrypt.`;
   $("chain-alert").hidden = true;
 }
 
 function setup(wc: WalletClient, address: Address, kind: string) {
   me = address;
+  usesWallet = kind === "browser wallet";
   const fheChain = { ...fheBscTestnet, network: RPC } as const satisfies FheChain;
   sdk = new ZamaSDK(
     createConfig({
@@ -230,25 +234,50 @@ $("connect-demo").onclick = () =>
 
 $("connect-injected").onclick = () =>
   busy("connect-injected", "wallet", async () => {
-    const eth = (window as unknown as { ethereum?: EIP1193Provider }).ethereum;
+    const eth = injectedWallet();
     if (!eth) {
       say("wallet", "No browser wallet was found. Use the demo auditor key, or install an EVM wallet and reload.", "bad");
       return;
     }
-    say("wallet", "Approve the connection in your wallet. If it asks, also approve switching to BSC testnet.", "wait");
-    const [a] = await eth.request({ method: "eth_requestAccounts" });
-    try {
-      await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x61" }] });
-    } catch {
-      await eth.request({
-        method: "wallet_addEthereumChain",
-        params: [{ chainId: "0x61", chainName: "BNB Smart Chain Testnet", nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 }, rpcUrls: [RPC], blockExplorerUrls: [SCAN] }],
-      });
-    }
+    say("wallet", "Your wallet asks for up to two approvals: BSC testnet first, then your account.", "wait");
+    const account = await connectAccount(eth);
     await loadPolicy();
-    setup(createWalletClient({ account: getAddress(a!), chain: bscTestnet, transport: custom(eth) }), getAddress(a!), "browser wallet");
+    setup(createWalletClient({ account, chain: bscTestnet, transport: custom(eth) }), account, "browser wallet");
+    watch(eth);
     say("wallet", "Wallet connected.", "ok");
   });
+
+let watched: EIP1193Provider | null = null;
+/** Another account or network ends the session: what was decrypted belongs to the account that was connected. */
+function watch(eth: EIP1193Provider) {
+  if (watched) return;
+  watched = eth;
+  const changed = () => {
+    eth.removeListener("accountsChanged", changed);
+    eth.removeListener("chainChanged", changed);
+    watched = null;
+    if (!usesWallet) return;
+    signOut("Your wallet disconnected or changed its account or network. Connect again to continue.");
+  };
+  eth.on("accountsChanged", changed);
+  eth.on("chainChanged", changed);
+}
+
+function signOut(why: string) {
+  me = null;
+  sdk = null;
+  usesWallet = false;
+  opened.clear();
+  $("wallet").innerHTML = $("denied").innerHTML = "";
+  const status = $("wallet-status");
+  status.textContent = "Not connected";
+  status.dataset.state = "idle";
+  for (const scope of ["revenue", "denied"] as const) say(scope, "");
+  setStep("wallet", "ready");
+  say("wallet", why, "wait");
+  showReports();
+  refreshLocks();
+}
 
 const needWallet = () => {
   if (!sdk || !me) throw new Error("Connect the auditor wallet first.");
@@ -287,6 +316,8 @@ $("decrypt-revenue").onclick = () =>
   });
 
 async function latestClient(): Promise<Address | null> {
+  if (TAB === EXAMPLE_TAB) return EXAMPLE_CLIENT;
+  if (TAB !== DEFAULT_TAB) return null;
   try {
     const res = await fetch("/veiltab/observer");
     const data = (await res.json()) as { events: { args: Record<string, string> }[] };
@@ -301,8 +332,12 @@ $("try-client").onclick = () =>
   busy("try-client", "denied", async () => {
     needWallet();
     const raw = $<HTMLInputElement>("client").value.trim();
-    const client = raw && isAddress(raw) ? getAddress(raw) : await latestClient();
-    if (!client) throw new Error("Enter the address of a client that has opened a tab. The public feed has no recent one to fall back on.");
+    if (raw && !isAddress(raw)) throw new Error("That is not an address. Enter 0x followed by 40 letters and digits, or leave the field empty.");
+    const client = raw ? getAddress(raw) : await latestClient();
+    if (!client) {
+      say("denied", "No client has used a tab on this contract recently, so there is nothing to ask for yet. If you know a client's address, enter it above.", "wait");
+      return;
+    }
     $<HTMLInputElement>("client").value = client;
     const handle = await publicClient.readContract({ address: TAB, abi: tabAbi, functionName: "creditOf", args: [client] });
     if (BigInt(handle) === 0n) throw new Error("This address has no tab yet. Try another client.");

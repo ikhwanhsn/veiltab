@@ -619,3 +619,46 @@ details pre {
     border-top: 0;
   }
 }
+
+/* The dApp's steps: one open at a time. */
+.flow .step__toggle {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.flow .step__toggle:disabled {
+  cursor: default;
+}
+.flow .step__toggle:not(:disabled):hover {
+  background: var(--hl);
+}
+.flow .step__main {
+  gap: 0;
+}
+.flow .step__body {
+  margin-top: var(--s-4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-4);
+}
+.flow .step {
+  padding-block: var(--s-5);
+}
+.flow .step:has(.step__body:not([hidden])) {
+  padding-bottom: var(--s-6);
+}
+.flow .step:not(:has(.step__body:not([hidden]))) h2 {
+  font-size: 1.125rem;
+}
+
+.calls td:not([colspan]) {
+  white-space: nowrap;
+}
+.calls {
+  min-width: 36rem;
+}

@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { type Abi, toEventSelector, toFunctionSelector } from "viem";
 import { registryAbi, veilTabAbi } from "../src/abi.js";
-import { callMessage, canonicalJson, jobHash, requestIdOf } from "../src/protocol.js";
+import { accountFromKey, callMessage, canonicalJson, jobHash, requestIdOf } from "../src/protocol.js";
 import { checkEndpoint } from "../src/registry.js";
 import { account, TAB } from "./fake.js";
 
@@ -55,4 +55,11 @@ test("an endpoint is confirmed only if it names the listed tab and agent", async
   status = 500;
   assert.equal(await state(), "unreachable");
   assert.equal((await checkEndpoint({ ...listing, endpoint: "http://127.0.0.1:1" })).state, "unreachable");
+});
+
+test("a private key works with or without 0x, and a wrong one is explained without being quoted", () => {
+  const key = "ab".repeat(32);
+  assert.equal(accountFromKey(key).address, accountFromKey(` 0x${key}\n`).address);
+  assert.throws(() => accountFromKey(undefined), /No private key is set/);
+  assert.throws(() => accountFromKey("abcd"), (e: Error) => /64 letters and digits/.test(e.message) && !e.message.includes("abcd"));
 });

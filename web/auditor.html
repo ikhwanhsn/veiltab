@@ -14,7 +14,7 @@
     <main id="main" class="wrap dapp">
       <header class="dapp__head">
         <h1>Auditor view</h1>
-        <p class="lede">The agent can appoint one auditor on-chain: an accountant, a tax office, an investor. The auditor gets one number for each reporting period the agent closes, the revenue of that period, and only if at least three different clients paid in it. The running total stays sealed, because the difference around a single charge would be that client's price. The <a href="./security.html#auditor">security page</a> lists what an auditor can still infer.</p>
+        <p class="lede">The agent can appoint one auditor on-chain: an accountant, a tax office, an investor. It gets one number per closed period, the revenue, and only if at least three clients paid. It never gets a price, a client's spend or the running total. <a href="./security.html#auditor">What an auditor can still work out</a></p>
         <dl class="statusbar statusbar--even">
           <div><dt class="label">Contract</dt><dd id="tab-status" data-state="warming">Reading BSC testnet…</dd></div>
           <div><dt class="label">Appointed auditor</dt><dd id="auditor-status" data-state="warming">Reading…</dd></div>
@@ -101,7 +101,7 @@
               <tr><th scope="row">Running revenue totals</th><td><span class="seal">sealed</span></td><td><span class="seal">sealed</span></td><td><span class="clear">decrypts</span></td><td data-cell="running"><span class="seal">sealed</span></td></tr>
               <tr><th scope="row">Client tab credit</th><td><span class="seal">sealed</span></td><td><span class="clear">decrypts</span></td><td><span class="seal">sealed</span></td><td data-cell="credit"><span class="seal">sealed</span></td></tr>
               <tr><th scope="row">Client total spend</th><td><span class="seal">sealed</span></td><td><span class="clear">decrypts</span></td><td><span class="clear">decrypts</span></td><td><span class="seal">sealed</span></td></tr>
-              <tr><th scope="row">Per-client price</th><td><span class="seal">sealed</span></td><td><span class="seal">sealed</span></td><td><span class="clear">private book</span></td><td><span class="seal">sealed</span></td></tr>
+              <tr><th scope="row">Per-client price</th><td><span class="seal">sealed</span></td><td><span class="clear">from its own spend</span></td><td><span class="clear">private book</span></td><td><span class="seal">sealed</span></td></tr>
               <tr><th scope="row">Charge covered (yes/no)</th><td><span class="seal">sealed</span></td><td><span class="clear">decrypts</span></td><td><span class="clear">decrypts</span></td><td><span class="seal">sealed</span></td></tr>
             </tbody>
           </table>

@@ -1,5 +1,5 @@
 import type { Address, Hex } from "viem";
-import { SCAN } from "./wallet";
+import { SCAN } from "../wallet";
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

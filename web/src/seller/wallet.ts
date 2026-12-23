@@ -2,12 +2,11 @@ import { ZamaSDK, indexedDBStorage } from "@zama-fhe/sdk";
 import { bscTestnet as fheBscTestnet, type FheChain } from "@zama-fhe/sdk/chains";
 import { createConfig } from "@zama-fhe/sdk/viem";
 import { web } from "@zama-fhe/sdk/web";
-import { type Account, type Address, createPublicClient, createWalletClient, custom, type EIP1193Provider, getAddress, type Hex, http, type WalletClient } from "viem";
+import { type Account, type Address, createPublicClient, createWalletClient, custom, type Hex, http, type WalletClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
+import { connectAccount, injectedWallet, RPC } from "../wallet";
 
-export const RPC = "https://bsc-testnet-rpc.publicnode.com";
-export const SCAN = "https://testnet.bscscan.com";
 const KEY_SLOT = "veiltab-test-seller";
 
 export const publicClient = createPublicClient({ chain: bscTestnet, transport: http(RPC), pollingInterval: 1000 });
@@ -40,27 +39,13 @@ function session(wallet: WalletClient, account: Account | Address, kind: Session
   };
 }
 
-const provider = () => (window as unknown as { ethereum?: EIP1193Provider }).ethereum;
-export const hasBrowserWallet = () => Boolean(provider());
-
-async function toTestnet(eth: EIP1193Provider) {
-  try {
-    await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x61" }] });
-  } catch {
-    await eth.request({
-      method: "wallet_addEthereumChain",
-      params: [{ chainId: "0x61", chainName: "BNB Smart Chain Testnet", nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 }, rpcUrls: [RPC], blockExplorerUrls: [SCAN] }],
-    });
-  }
-}
+export const hasBrowserWallet = () => Boolean(injectedWallet());
 
 /** `onChange` runs when the wallet moves to another account or network, which ends this session. */
 export async function connectBrowserWallet(onChange: () => void): Promise<Session> {
-  const eth = provider();
+  const eth = injectedWallet();
   if (!eth) throw new Error("No browser wallet was found. Install one and reload, or use a test key.");
-  const [first] = await eth.request({ method: "eth_requestAccounts" });
-  await toTestnet(eth);
-  const account = getAddress(first!);
+  const account = await connectAccount(eth);
   const changed = () => {
     eth.removeListener("accountsChanged", changed);
     eth.removeListener("chainChanged", changed);

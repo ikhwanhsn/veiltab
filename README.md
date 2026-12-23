@@ -5,7 +5,9 @@ Clients prepay an agent in a confidential stablecoin. The agent meters every cal
 
 Built for the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon) (Zama track: Confidential Onchain Finance) on **BNB Agent Studio** + **Zama Protocol** + **ERC-7984 cUSDC**, live on BSC testnet.
 
-**Live:** https://veiltab.vercel.app (site) · https://veiltab.vercel.app/app.html (dApp) · https://veiltab.vercel.app/demo.html (buyer-agent demo) · https://veiltab.vercel.app/auditor.html (auditor view) · https://veiltab.vercel.app/veiltab (agent API) · [agent card](https://veiltab.vercel.app/.well-known/agent-card.json)
+**Live:** https://veiltab.vercel.app
+
+On that site: the dApp at `/app`, a recorded buyer-agent run at `/demo`, the auditor view at `/auditor`, the agent API at `/veiltab` and its card at `/.well-known/agent-card.json`. The address is set in one place, [`shared/site.json`](shared/site.json); see [Moving to another address](#moving-to-another-address).
 
 Repository: https://github.com/ikhwanhsn/veiltab
 
@@ -19,7 +21,7 @@ AI agents are starting to sell services on BNB Chain (Agent Studio, ERC-8004, ER
 
 - a competitor can read an agent's revenue, its price list and its biggest customers;
 - anyone can watch a company's agent bill and infer what it is building;
-- a client's remaining prepaid balance tells the agent (and everyone else) how much more it can charge.
+- a client's remaining prepaid balance tells everyone how much more it is willing to spend.
 
 VeilTab keeps the money private and the rules public.
 
@@ -59,7 +61,7 @@ The home page and the dApp make a real paid call for a visitor who has no wallet
 - **The demo clients' keys never leave the server.** They are derived from a signature of the agent's wallet. If they were public, anyone could close a demo tab and take its credit.
 - **The client view is decrypted in the visitor's browser.** Each demo client has delegated its decryption rights on the tab to a public viewer key, through Zama's on-chain access list. That key can read, and cannot sign calls or move money.
 - **Four demo clients have credit and pay one of two prices; the fifth has an empty tab** and shows a refused call. Demo prices are public.
-- **When a live call is not possible**, the page says why and opens the last real demo call from the chain instead.
+- **When a live call is not possible**, the page says why and opens the last real demo call from the chain, or a recorded one if there is none.
 - **Setup and top-up are one command**, `pnpm trial-setup`. It opens missing demo tabs, refills any below 100 cUSDC and changes nothing else. The first run costs the agent about 0.0025 tBNB.
 
 **A limit to know:** demo clients count towards the auditor's minimum of three paying clients, and their prices and call counts are public. An auditor can subtract them. While demo clients share a contract with real ones, the minimum protects a real client less than it seems. A seller with real customers should run a trial on its own contract.
@@ -74,7 +76,7 @@ An agent buys a check before it trades a token, approves a contract or pays an a
 | Liquidity | Pool size, share of V2 pool tokens that is burned or in a known locker, price impact of a 1,000 USD buy |
 | Control | Proxy and upgrade admin, owner, functions to mint, pause, block addresses, change taxes or limits |
 | Source | Whether it is published on Sourcify |
-| Wallets | Activity on mainnet and EIP-7702 delegation |
+| Wallets | Activity on mainnet, EIP-7702 delegation, burn and reserved addresses |
 
 Not covered: holder concentration, scam and sanctions lists, launchpad bonding curves and other exchanges. `proceed` means no red flag was found, which is not a guarantee.
 
@@ -95,7 +97,7 @@ The agent pays for every charge, including refused ones. It counts recent charge
 
 Each charge is bound to the client, the request id, the target and the service. A retry of the same request within ten minutes is served again and charged once; the same request id with another target is a new charge.
 
-[`/status.html`](https://veiltab.vercel.app/status.html) shows warm-ups, demo call times, gas left and the last closed period. Below 150 affordable charges it reports low gas, and the keep-warm workflow fails so that GitHub e-mails the owner.
+`/status` shows warm-ups, demo call times, gas left and the last closed period. Below 150 affordable charges it reports low gas, and the keep-warm workflow fails so that GitHub e-mails the owner.
 
 **What stays public (threat model):** client and agent addresses, the fact that a tab was funded, the number of charged calls per client, request ids, timing, and how much USDC a client shields into cUSDC. The shielded amount is an upper limit on its deposits, so the dApp and the buyer agent shield more than they deposit. Confidential tokens hide amounts, not identities; that is what keeps KYT/AML screening working. A client who wants unlinkability should fund the tab from a fresh address.
 
@@ -117,8 +119,8 @@ Each charge is bound to the client, the request id, the target and the service. 
 | Previous contract | [`0x8fae508e2211df38b969afb9809082fd8bb2488e`](https://testnet.bscscan.com/address/0x8fae508e2211df38b969afb9809082fd8bb2488e), replaced by v2; its tabs can still be closed |
 | Confidential token | cUSDCMock [`0xbD875FBC6048461f703691793049Da082CeF9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) (Zama registry) |
 | Agent wallet (Studio keystore) | [`0x6b2027a8d303d6eDB45916338A41cbabaaefF84f`](https://testnet.bscscan.com/address/0x6b2027a8d303d6eDB45916338A41cbabaaefF84f) |
-| ERC-8004 agent id | 3319 (endpoint `https://veiltab.vercel.app/.well-known/agent-card.json`) |
-| Hosted app + agent API | https://veiltab.vercel.app (Vercel, auto-deploys from `main`) |
+| ERC-8004 agent id | 3319 (its record holds the address of the agent card) |
+| Hosted app + agent API | Vercel, auto-deploys from `main` |
 
 Version 2 of the contract changes only what an auditor receives. It was tested end to end on a [staging copy](https://testnet.bscscan.com/address/0x8b1D1C4788FebF286f4562cD4870834749A9B195) of the same code (22 Dec 2026):
 
@@ -149,7 +151,7 @@ A warm paid call took about 8 s end to end on production on 22 Dec, and 13 to 16
 
 ## Auditor view (selective disclosure)
 
-[`/auditor.html`](https://veiltab.vercel.app/auditor.html) plays the auditor the agent appointed on-chain. It lists the closed reporting periods and decrypts their totals with the auditor's EIP-712 permit. It then asks the Zama KMS for the running revenue and for a client's credit with the same permit, and the KMS refuses both because the contract never granted those handles. The demo auditor key is derived from the public phrase `veiltab:demo-auditor:v1` so anyone can play the auditor on testnet. A real auditor connects its own wallet.
+`/auditor` plays the auditor the agent appointed on-chain. It lists the closed reporting periods and decrypts their totals with the auditor's EIP-712 permit. It then asks the Zama KMS for the running revenue and for a client's credit with the same permit, and the KMS refuses both because the contract never granted those handles. The demo auditor key is derived from the public phrase `veiltab:demo-auditor:v1` so anyone can play the auditor on testnet. A real auditor connects its own wallet.
 
 A running total is as revealing as its steps: its change around one charge is that client's price, and the client's address is public. So the contract gives the auditor one total per period, when the agent calls `closePeriod()`:
 
@@ -216,7 +218,7 @@ git clone https://github.com/ikhwanhsn/veiltab && cd veiltab && pnpm install && 
 3. **Pays per job** (one report per address), streaming the agent's stages. On HTTP 402 (charge refused, an encrypted zero was deducted) it tops up and retries; on 500 it retries the same signed request, which is never charged twice.
 4. **Reconciles privately**: decrypts its spend and derives its own per-call price, which no observer can see.
 
-The first run creates a throwaway key in `client/.buyer.env` (gitignored) and prints its address to fund with ~0.002 tBNB. Flags: `pnpm demo --jobs 3 --budget 0.5 --top-up 0.3 --shield 2 --targets 0xA,0xB`; env `BUYER_PRIVATE_KEY`, `VEILTAB_AGENT_URL` (skip discovery). `pnpm --filter veiltab-client buyer:record` rewrites the run log replayed on [`/demo.html`](https://veiltab.vercel.app/demo.html).
+The first run creates a throwaway key in `client/.buyer.env` (gitignored) and prints its address to fund with ~0.002 tBNB. Flags: `pnpm demo --jobs 3 --budget 0.5 --top-up 0.3 --shield 2 --targets 0xA,0xB`; env `BUYER_PRIVATE_KEY`, `VEILTAB_AGENT_URL` (skip discovery). `pnpm --filter veiltab-client buyer:record` rewrites the run log replayed on `/demo`.
 
 ## Speed
 
@@ -249,7 +251,7 @@ Where the time went and what changed:
 | [`packages/mcp/`](packages/mcp) | `@veiltab/mcp`: an MCP server for AI apps, read-only until its owner turns on one capped paying tool |
 | [`examples/`](examples) | The runnable samples that the docs pages show |
 | [`client/`](client) | CLI client (fund, call, status, close) and the autonomous buyer agent (`pnpm demo`) |
-| [`web/`](web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`, a tab statement read as public, client, agent or auditor), `how-it-works.html`, `security.html`, `roadmap.html` (roadmap and about; `about.html` redirects there), `demo.html` (recorded buyer-agent run), `status.html` (live measurements), `auditor.html` (auditor decrypts one total per closed period), and the dApp (`app.html`, `@zama-fhe/sdk` web: connect or burner wallet, fund, pay, decrypt, close, observer feed). Shared nav/footer live in `web/partials/`, design tokens in `web/src/styles/base.css`. `vite dev` and `vite preview` proxy `/veiltab` to a local agent, or to `VEILTAB_API=https://veiltab.vercel.app` |
+| [`web/`](web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`, a tab statement read as public, client, agent or auditor), `how-it-works.html`, `security.html`, `roadmap.html` (roadmap and about; `about.html` redirects there), `demo.html` (recorded buyer-agent run), `status.html` (live measurements), `auditor.html` (auditor decrypts one total per closed period), and the dApp (`app.html`, `@zama-fhe/sdk` web: connect or burner wallet, fund, pay, decrypt, close, observer feed). Shared nav/footer live in `web/partials/`, design tokens in `web/src/styles/base.css`. `vite dev` and `vite preview` proxy `/veiltab` to a local agent, or to the one in `VEILTAB_API` |
 | [`shared/`](shared) | ABI + bytecode export and the testnet deployment record |
 
 ## Run it
@@ -294,17 +296,25 @@ Prices are cUSDC base units (6 decimals): 50000 = 0.05 cUSDC per call.
 
 The A2A / ERC-8183 faces of the Studio agent run only under `bag dev` / `bag deploy`; the hosted function serves the VeilTab HTTP API.
 
+### Moving to another address
+
+1. Add the domain to the Vercel project and leave the old one attached, so that existing links keep working.
+2. Change `url` in [`shared/site.json`](shared/site.json), and the **Live** line at the top of this file. Link previews, the directory listing, the example on the directory page, the command-line client, the admin commands and the keep-warm workflow all read `site.json`. The agent card names whatever address it was asked at.
+3. After the deploy, update the two on-chain records. Both are signed by the agent's wallet and cost only gas:
+   - the ERC-8004 record: `cd app/agent && bag erc8004 update-endpoint --endpoint <new address>`, on the machine with the Studio keystore;
+   - the directory listing: `pnpm list-agent`, which writes the new endpoint.
+
 ### Keeping the agent warm
 
-An idle function is shut down, and the next caller waits about 22 s. A free outside scheduler such as [cron-job.org](https://cron-job.org) keeps an instance ready: one job, `GET https://veiltab.vercel.app/veiltab/warm`, every 5 minutes. It needs no key, sends no transaction and spends no gas. Measured on production on 23 Dec 2026: after 5 minutes without a call the agent answered at once (6 of 6), after 10 minutes in 0 to 3 s (2 of 2), and after 15 minutes it had been shut down and took 22 s (2 of 2). [`keep-warm.yml`](.github/workflows/keep-warm.yml) is only a backup, because GitHub runs its schedule hours apart. Vercel Hobby includes 4 CPU hours a month and a cold start uses many CPU seconds, so check Vercel's usage page after a few days.
+An idle function is shut down, and the next caller waits about 22 s. A free outside scheduler such as [cron-job.org](https://cron-job.org) keeps an instance ready: one job, `GET /veiltab/warm` on the live address, every 5 minutes. It needs no key, sends no transaction and spends no gas. Measured on production on 23 Dec 2026: after 5 minutes without a call the agent answered at once (6 of 6), after 10 minutes in 0 to 3 s (2 of 2), and after 15 minutes it had been shut down and took 22 s (2 of 2). [`keep-warm.yml`](.github/workflows/keep-warm.yml) is only a backup, because GitHub runs its schedule hours apart. Vercel Hobby includes 4 CPU hours a month and a cold start uses many CPU seconds, so check Vercel's usage page after a few days.
 
 ## Demo script (3 minutes)
 
-1. Open https://veiltab.vercel.app/app.html (or `http://localhost:9000/veiltab/app/app.html` locally), click **Use burner key**, send the burner ~0.005 tBNB.
-2. **Fund tab**: shield 5 USDC in public, set the operator, deposit an encrypted 1 cUSDC of it.
-3. **Call agent**: the agent charges an encrypted price and returns the Preflight report.
-4. Compare **What everyone sees** (ciphertext handles) with **Decrypt my tab** (0.95 credit, 0.05 spent).
-5. Show the **Public observer feed**: no amounts in any VeilTab event (the mint and shield in step 2 are the only amounts in clear).
+1. Open `/app` on the live site (or `http://localhost:9000/veiltab/app/app.html` locally), click **Use a throwaway key** and send its address about 0.002 tBNB.
+2. **Fund my tab**: shield 5 USDC in public, set the operator, deposit an encrypted 1 cUSDC of it.
+3. **Pay for a check**: the agent charges an encrypted price and returns the Preflight report.
+4. Press **Decrypt my tab** and compare the two columns: sealed values for everyone, 0.95 credit and 0.05 spent for you.
+5. Show **What everyone else sees**: no amounts in any VeilTab event (the mint and shield in step 2 are the only amounts in clear).
 6. Agent side: `pnpm --filter veiltab-agent veiltab:books` decrypts revenue; `veiltab:books withdraw` pays it out; `veiltab:books auditor <addr>` appoints an accountant, and `veiltab:books close-period` gives it the period's total.
 
 CLI equivalent:
@@ -313,15 +323,15 @@ CLI equivalent:
 cd client
 pnpm veiltab address      # creates a throwaway client key in client/.env (gitignored); fund it with tBNB
 pnpm veiltab fund 1 5     # shield 5 (public), deposit an encrypted 1
-pnpm veiltab call 0xAnyBscAddress
+pnpm veiltab call 0xAnyBscAddress   # the live agent; VEILTAB_AGENT_URL=http://127.0.0.1:9000 for a local one
 pnpm veiltab status       # public handles vs decrypted values
 pnpm veiltab close        # refund the rest
 ```
 
 ## Path to mainnet
 
-- Zama Protocol mainnet on BSC is planned for Q1 2027; `ZamaMultiChainConfig` already resolves chain 56, so the contract deploys unchanged against cUSDT/cUSDC wrappers.
-- Swap the burner/local flows for the Zama React SDK permit UX, and move the agent behind `bag deploy`.
+- Zama Protocol mainnet on BSC is planned for Q1 2027; `ZamaMultiChainConfig` already resolves chain 56, so the current contract can be deployed against cUSDT/cUSDC wrappers. Some planned features below need a new version of it.
+- Swap the throwaway-key flows for the Zama React SDK permit UX, and move the agent behind `bag deploy`.
 - Next: batch charges per block to cut gas, encrypted usage caps per client, and an ERC-8183 job adapter so Agent Studio buyers can pay through VeilTab natively.
 
 ## Tests

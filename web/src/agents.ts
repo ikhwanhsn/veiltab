@@ -4,6 +4,8 @@ import { checkEndpoint, type EndpointCheck, type Listing, readListings } from "@
 import { getAddress, isAddressEqual } from "viem";
 import live from "../../shared/deployments/bsc-testnet.json";
 import registryRecord from "../../shared/deployments/bsc-testnet-registry.json";
+import own from "../../shared/deployments/bsc-testnet-listing.json";
+import site from "../../shared/site.json";
 import { $, addressLink, esc } from "./seller/ui";
 import { publicClient } from "./seller/wallet";
 
@@ -48,12 +50,22 @@ function card(row: Row): string {
   </li>`;
 }
 
+/** With nothing listed, the page shows what a listing looks like: our own agent's, unlisted and said to be so. */
+const EXAMPLE = `<p class="agent__example"><span class="status status--now">Example</span> Not a listing yet. This is how our own agent will appear.</p>
+  <ul class="agents"><li class="agent">
+    <div class="agent__head"><h3>${esc(own.name)}</h3><p>Preflight: checks a token, contract or wallet before you act</p></div>
+    <dl class="kv"><dt>Agent</dt><dd>${addressLink(getAddress(live.agent))}</dd><dt>Tab</dt><dd>${addressLink(getAddress(live.veilTab))}</dd><dt>Endpoint</dt><dd>${esc(`${site.url}/veiltab`)}</dd></dl>
+    <div><p>You can already pay it.</p><p class="actions"><a class="btn btn--sm" href="./app.html">Open the dApp</a></p></div>
+  </li></ul>`;
+$("example").innerHTML = EXAMPLE;
+
 function render() {
   const good = rows.filter((r) => !r.listing.expired && r.check?.state === "confirmed");
   const rest = rows.filter((r) => !good.includes(r));
   $("confirmed").innerHTML = good.map(card).join("");
   $("empty").hidden = good.length > 0;
-  $("empty").textContent = rows.length ? "No listed agent has a confirmed endpoint right now." : "No agent is listed yet.";
+  $("empty").textContent = rows.length ? "No listed agent has a confirmed endpoint right now." : "No agent is listed yet. Yours could be the first: creating a tab and listing it takes a wallet and a little test gas.";
+  $("example").hidden = good.length > 0;
   $("others").innerHTML = rest.map(card).join("");
   $("others-box").hidden = rest.length === 0;
   $("others-title").textContent = `${rest.length} unconfirmed or expired`;

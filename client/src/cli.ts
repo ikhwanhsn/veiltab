@@ -1,12 +1,14 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createVeilTab, formatAmount, USDC, VeilTabError, type VeilTabEvent } from "@veiltab/client";
+import { accountFromKey, createVeilTab, formatAmount, USDC, VeilTabError, type VeilTabEvent } from "@veiltab/client";
 import { type Address, formatUnits, getAddress, type Hex, parseAbi } from "viem";
-import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { generatePrivateKey } from "viem/accounts";
 
 const envFile = resolve(import.meta.dirname, "../.env");
-const agentUrl = process.env.VEILTAB_AGENT_URL ?? "http://127.0.0.1:9000";
-const deployment = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../shared/deployments/bsc-testnet.json"), "utf8")) as { veilTab: Address };
+const shared = <T>(file: string) => JSON.parse(readFileSync(resolve(import.meta.dirname, "../../shared", file), "utf8")) as T;
+/** The hosted agent. For a local one, set VEILTAB_AGENT_URL=http://127.0.0.1:9000. */
+const agentUrl = process.env.VEILTAB_AGENT_URL ?? shared<{ url: string }>("site.json").url;
+const deployment = shared<{ veilTab: Address }>("deployments/bsc-testnet.json");
 /** VEILTAB_TAB points at another deployment, for example to close a tab on a contract that was replaced. */
 const tabAddress = getAddress(process.env.VEILTAB_TAB ?? deployment.veilTab);
 
@@ -36,7 +38,7 @@ function report(e: VeilTabEvent) {
   else if (e.type === "retry") console.log(`${e.reason}; sending the same request again, it is never charged twice`);
 }
 
-const veiltab = createVeilTab({ account: privateKeyToAccount(clientKey()), rpcUrl: process.env.VEILTAB_RPC_URL, onEvent: report });
+const veiltab = createVeilTab({ account: accountFromKey(clientKey()), rpcUrl: process.env.VEILTAB_RPC_URL, onEvent: report });
 const cusdc = (v: bigint) => `${formatAmount(v)} cUSDC`;
 
 async function status() {

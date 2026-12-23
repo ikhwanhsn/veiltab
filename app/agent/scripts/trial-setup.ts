@@ -1,7 +1,7 @@
 /**
  * Open the demo tabs of the live trial, or refill the ones that run low, through the hosted agent's admin route.
  *
- *   pnpm trial-setup                          # https://veiltab.vercel.app
+ *   pnpm trial-setup                          # the agent in shared/site.json
  *   pnpm trial-setup --url https://…
  *
  * Safe to run again at any time: a demo client that needs nothing is left alone. The agent's wallet pays about 0.0005 tBNB

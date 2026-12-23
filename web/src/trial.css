@@ -200,9 +200,22 @@
   }
 }
 
-.dapp > .trial {
-  margin-bottom: var(--s-7);
+.trial__state[data-state="recorded"] {
+  padding: 2px 10px;
+  background: var(--hl);
+  font-weight: 600;
 }
-.dapp__own {
-  margin-bottom: var(--s-5);
+.trial__state[data-state="recorded"]::before {
+  content: none;
+}
+.trial__form[hidden] ~ .msg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-5);
+  margin-top: var(--s-5);
+}
+.trial__example .report {
+  margin-top: var(--s-3);
 }

@@ -2,7 +2,7 @@
  * Close the current reporting period through the hosted agent's admin route. The contract then gives
  * the auditor one number: the revenue total of that period.
  *
- *   pnpm close-period                          # https://veiltab.vercel.app
+ *   pnpm close-period                          # the agent in shared/site.json
  *   pnpm close-period --url https://…
  *
  * The agent refuses, and the period stays open, while too few clients have paid in it or its minimum

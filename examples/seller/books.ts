@@ -1,9 +1,14 @@
-import { createSeller } from "@veiltab/seller";
-import { privateKeyToAccount } from "viem/accounts";
+import { accountFromKey, createSeller } from "@veiltab/seller";
+
+// One readable line instead of a stack trace.
+process.on("uncaughtException", (e: Error & { shortMessage?: string }) => {
+  console.error(e.shortMessage ?? e.message);
+  process.exit(1);
+});
 
 // Run this yourself. It signs with the agent's key, so never put it behind a public route or an LLM tool.
 const { books } = createSeller({
-  signer: privateKeyToAccount(process.env.SELLER_PRIVATE_KEY as `0x${string}`),
+  signer: accountFromKey(process.env.SELLER_PRIVATE_KEY),
   tab: process.env.TAB_ADDRESS as `0x${string}`,
   name: "Gas desk",
   service: "Gas prices and load of the latest BSC testnet blocks",

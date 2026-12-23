@@ -15,7 +15,7 @@
       <header class="page-head">
         <div class="wrap">
           <h1>A buyer agent pays the VeilTab agent, with nobody in the loop</h1>
-          <p class="lede">The buyer finds the seller through its ERC-8004 identity, opens a confidential tab, pays for every job at an encrypted price, tops itself up when a charge is refused, and reconciles its own books. The log below is a real run against the live agent on BSC testnet, replayed with its real timing. It was recorded on the first VeilTab contract, when the buyer still shielded exactly what it deposited.</p>
+          <p class="lede">The buyer finds the seller through its ERC-8004 identity, opens a confidential tab, pays for every job at an encrypted price, tops itself up when a charge is refused, and reconciles its own books. The log below is a real run against the live agent on BSC testnet, replayed with its real timing. It was recorded on the first VeilTab contract. Since then two things changed: the agent sells <a href="./how-it-works.html#preflight">Preflight</a> instead of the exposure report bought here, and the buyer shields more than it deposits, so the public amount no longer gives the deposit away.</p>
         </div>
       </header>
 
@@ -77,9 +77,24 @@
                 </tbody>
               </table>
             </div>
+            <figure class="timing">
+              <figcaption><b>Where the time goes.</b> First paid call of this run: 8.1 s at the client, 7.95 s inside the agent.</figcaption>
+              <div class="timing__bar" role="img" aria-label="Of 7.95 seconds, 7.14 seconds are the Zama KMS decrypting the outcome.">
+                <span style="flex-grow: 43" data-k="encrypt"></span><span style="flex-grow: 684" data-k="charge"></span><span style="flex-grow: 7140" data-k="decrypt"></span><span style="flex-grow: 83" data-k="serve"></span>
+              </div>
+              <table>
+                <thead><tr><th scope="col">Stage</th><th scope="col" class="num">Time</th><th scope="col">What it is</th></tr></thead>
+                <tbody>
+                  <tr><td><i class="key" data-k="encrypt"></i>Encrypt price</td><td class="num mono">0.04 s</td><td>The agent takes a price it encrypted in advance. Each ciphertext is used once.</td></tr>
+                  <tr><td><i class="key" data-k="charge"></i>Charge on-chain</td><td class="num mono">0.68 s</td><td>One transaction on BSC testnet.</td></tr>
+                  <tr><td><i class="key" data-k="decrypt"></i>Decrypt outcome</td><td class="num mono">7.14 s</td><td>The Zama KMS tells the agent whether the charge was covered. This is the floor.</td></tr>
+                  <tr><td><i class="key" data-k="serve"></i>Serve</td><td class="num mono">0.08 s</td><td>The paid job. In that run it was a short report on a BSC address.</td></tr>
+                </tbody>
+              </table>
+            </figure>
             <div class="prose lat__note">
               <p>Both columns were measured on production on BSC testnet, end to end. The paid row is the recorded run on this page, started right after the agent was warmed up. The 402 rows are refused charges, which run the same encrypt, charge and decrypt stages. The two slow ones had no encrypted price ready. Warming up a cold agent takes about 22 s.</p>
-              <p>The floor is the Zama KMS decrypting <code>covered: yes/no</code>, about 7 s. Prices are pre-encrypted one-time ciphertexts, receipts are polled every 250 ms, and the page wakes the agent before you click.</p>
+              <p>The floor is the Zama KMS decrypting <code>covered: yes/no</code>, about 7 s in this run and 5 to 14 s in all our runs. Prices are pre-encrypted one-time ciphertexts, receipts are polled every 250 ms, and the page wakes the agent before you click.</p>
             </div>
           </div>
         </div>

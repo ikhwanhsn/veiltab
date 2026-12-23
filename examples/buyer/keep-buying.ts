@@ -1,7 +1,13 @@
-import { createVeilTab, privateKeyToAccount, VeilTabError } from "@veiltab/client";
+import { accountFromKey, createVeilTab, VeilTabError } from "@veiltab/client";
+
+// One readable line instead of a stack trace.
+process.on("uncaughtException", (e: Error & { shortMessage?: string }) => {
+  console.error(e.shortMessage ?? e.message);
+  process.exit(1);
+});
 
 const veiltab = createVeilTab({
-  account: privateKeyToAccount(process.env.BUYER_PRIVATE_KEY as `0x${string}`),
+  account: accountFromKey(process.env.BUYER_PRIVATE_KEY),
   budget: "0.5",
   onEvent: (event) => console.log(event),
 });

@@ -18,9 +18,9 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { type CallResult, createVeilTab, CUSDC, DEFAULT_AGENT_ID, formatAmount, type Seller, toUnits, VeilTabError, type VeilTabEvent } from "@veiltab/client";
+import { type CallResult, accountFromKey, createVeilTab, CUSDC, DEFAULT_AGENT_ID, formatAmount, type Seller, toUnits, VeilTabError, type VeilTabEvent } from "@veiltab/client";
 import { type Address, formatEther, getAddress, type Hex, parseEther } from "viem";
-import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { generatePrivateKey } from "viem/accounts";
 
 const { values: opts } = parseArgs({
   options: {
@@ -91,7 +91,7 @@ function buyerKey(): Hex {
   writeFileSync(file, `BUYER_PRIVATE_KEY=${key}\n`, { mode: 0o600 });
   return key;
 }
-const veiltab = createVeilTab({ account: privateKeyToAccount(buyerKey()), budget: opts.budget, rpcUrl: process.env.VEILTAB_RPC_URL, onEvent: narrate });
+const veiltab = createVeilTab({ account: accountFromKey(buyerKey()), budget: opts.budget, rpcUrl: process.env.VEILTAB_RPC_URL, onEvent: narrate });
 
 async function discover(): Promise<Seller> {
   const url = process.env.VEILTAB_AGENT_URL;

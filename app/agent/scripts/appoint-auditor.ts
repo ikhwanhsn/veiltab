@@ -1,7 +1,7 @@
 /**
  * Appoint the VeilTab revenue auditor through the hosted agent's admin route.
  *
- *   pnpm appoint-auditor                       # demo auditor, https://veiltab.vercel.app
+ *   pnpm appoint-auditor                       # demo auditor, the agent in shared/site.json
  *   pnpm appoint-auditor --auditor 0x… --url https://…
  *
  * The auditor can read nothing until a period is closed: see close-period.ts. The admin secret is

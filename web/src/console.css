@@ -137,3 +137,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.agent__example {
+  margin: var(--s-5) 0 var(--s-3);
+  font-size: var(--fs-sm);
+}
+.agent .actions {
+  margin-top: var(--s-3);
+}

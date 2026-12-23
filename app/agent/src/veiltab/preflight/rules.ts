@@ -53,6 +53,26 @@ export function decide(findings: Finding[]): Decision {
   return "proceed";
 }
 
+/** Addresses used to destroy tokens. Nobody has a key for them. */
+const BURN = new Set(["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dead", "0xdead000000000000000042069420694206942069"]);
+/** Below this, addresses without code are the chain's built-in functions, not wallets. */
+const RESERVED_BELOW = 0x10000n;
+
+/** An address without a contract of its own. `balanceBNB` is a decimal string, already shortened for reading. */
+export function walletFindings(target: Address, sent: number, balanceBNB: string): Finding[] {
+  if (BURN.has(target.toLowerCase())) {
+    return [{ id: "burn_address", level: "danger", title: "This is a burn address", detail: "Nobody holds its key. Whatever you send there is lost for good." }];
+  }
+  if (BigInt(target) < RESERVED_BELOW) {
+    return [{ id: "reserved_address", level: "danger", title: "This address is reserved by the chain", detail: "It belongs to the chain's built-in functions, not to a person or a company. Money sent there cannot be recovered." }];
+  }
+  if (sent > 0) return [{ id: "wallet", level: "ok", title: "A wallet with history", detail: `It has sent ${sent} transactions and holds ${balanceBNB} BNB.` }];
+  if (balanceBNB === "0") {
+    return [{ id: "unused", level: "caution", title: "This address has never been used on BSC mainnet", detail: "It has sent nothing and holds no BNB. Check for a typing mistake before you pay it." }];
+  }
+  return [{ id: "never_sent", level: "caution", title: "This address has never sent a transaction", detail: `It holds ${balanceBNB} BNB, but nothing on-chain shows that anyone can use it. Confirm the address with its owner before you pay it.` }];
+}
+
 export function tradeFindings(trade: Trade | null): Finding[] {
   if (!trade) {
     return [{ id: "no_pool", level: "caution", title: "No PancakeSwap pool found", detail: "There is no V2 or V3 pool with money in it against BNB or a major stablecoin, so buying and selling could not be tested. A token still on a launchpad's bonding curve looks like this." }];

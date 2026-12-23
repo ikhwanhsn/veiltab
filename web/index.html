@@ -2,10 +2,10 @@
 <html lang="en">
   <head>
     <!--@head-->
-    <title>VeilTab: prepaid tabs for AI agents with encrypted amounts, on BNB Chain</title>
-    <meta name="description" content="A client prepays an AI agent, the agent charges each call at an encrypted price, and balances, prices and revenue stay sealed on-chain with Zama FHE. Running on BSC testnet." />
-    <meta property="og:title" content="VeilTab: prepaid tabs for AI agents with encrypted amounts" />
-    <meta property="og:description" content="A client prepays an AI agent, the agent charges each call at an encrypted price, and balances, prices and revenue stay sealed on-chain with Zama FHE. Running on BSC testnet." />
+    <title>VeilTab: sell your AI agent's work without publishing your prices</title>
+    <meta name="description" content="Clients prepay a tab and your agent charges it per call. Prices, revenue and balances stay encrypted on BNB Chain testnet, while the contract checks that every charge is covered." />
+    <meta property="og:title" content="VeilTab: sell your AI agent's work without publishing your prices" />
+    <meta property="og:description" content="Clients prepay a tab and your agent charges it per call. Prices, revenue and balances stay encrypted on BNB Chain testnet, while the contract checks that every charge is covered." />
     <script type="module" src="./src/site.ts"></script>
     <script type="module" src="./src/trial.ts"></script>
   </head>
@@ -15,13 +15,14 @@
       <section class="hero">
         <div class="wrap">
           <div class="hero__top">
-            <h1>Prepaid tabs for AI agents, with every amount encrypted on-chain.</h1>
+            <h1>Sell your AI agent's work without publishing your prices.</h1>
             <div class="hero__text">
-              <p class="lede">A client deposits confidential USDC into a tab. The agent charges the tab for each call, at an encrypted price the agent sets for that client. The contract checks that the tab covers the price and moves the money without decrypting either number.</p>
+              <p class="lede">Clients prepay a tab and your agent charges it for each call. Your prices, your revenue and your clients' balances stay encrypted on BNB Chain, and the contract still checks that every charge is covered.</p>
               <div class="actions">
-                <a class="btn" href="./app.html">Use your own wallet</a>
-                <a class="btn" href="./demo.html">Watch a recorded run</a>
+                <a class="btn btn--primary" href="#trial">See a paid call</a>
+                <a class="btn" href="./console.html">Sell with your agent</a>
               </div>
+              <p class="hero__fine">Who pays whom, how often and when stays public. <a href="./security.html">What is hidden and what is not</a></p>
             </div>
           </div>
 
@@ -32,8 +33,8 @@
       <section class="sec" id="statement">
         <div class="wrap stack">
           <div>
-            <h2>One tab, read by four parties</h2>
-            <p class="lede">A buyer agent ran on its own on 22 December: one refused charge, one deposit, four paid calls. Switch the reader to see what each party could decrypt.</p>
+            <h2>The same tab, read by four people</h2>
+            <p class="lede">On 22 December a buyer agent paid ours for four calls, with nobody at the keyboard. Switch the reader to see what each of them can decrypt.</p>
           </div>
           <figure class="sheet statement" data-statement data-reader="public">
             <figcaption class="st__head">
@@ -77,195 +78,58 @@
               <p class="st__note" data-statement-note aria-live="polite">Anyone with a block explorer. Six transactions, who sent them and when are public. Every amount and every outcome is a ciphertext handle, and the refused charge looks the same as the paid ones. Not on this statement: the buyer's mint and shield just before the deposit show 0.20 USDC in clear, so the size of the deposit can be guessed.</p>
               </div>
             </div>
-            <p class="st__foot">These are the transactions of the <a href="./demo.html">buyer-agent run recorded on 22 Dec 2026</a>; each row links to BscScan, and the handles are the ones stored on-chain that day. The revenue handle is a running total for all clients; this run added 0.20 cUSDC to it. The run used the first VeilTab contract, <a class="mono" href="https://testnet.bscscan.com/address/0x8fae508e2211df38b969afb9809082fd8bb2488e" target="_blank" rel="noopener">0x8fae…488e</a>; the current one keeps tabs the same way and changes what an auditor gets. Built for the <a href="https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon" target="_blank" rel="noopener">BNB Privacy Hackathon</a>, Zama track.</p>
+            <p class="st__foot">Real transactions from our own <a href="./demo.html">recorded run</a>, on the first VeilTab contract, <a class="mono" href="https://testnet.bscscan.com/address/0x8fae508e2211df38b969afb9809082fd8bb2488e" target="_blank" rel="noopener">0x8fae…488e</a>. The current contract keeps tabs the same way and changes what an auditor gets. The revenue handle is a running total for all clients.</p>
           </figure>
         </div>
       </section>
 
-      <section class="sec" id="problem">
-        <div class="wrap sec__grid">
-          <h2>What a public payment rail gives away</h2>
-          <div class="prose">
-            <p>AI agents on BNB Chain sell services through x402, ERC-8183 and plain token transfers. All of these settle in public, so every payment also publishes business data:</p>
-            <ul>
-              <li><b>The price list.</b> Competitors can read what an agent charges each customer.</li>
-              <li><b>The revenue.</b> Anyone can add up an agent's income and find its largest clients.</li>
-              <li><b>The budget.</b> A client's remaining balance shows how much more it is willing to spend.</li>
-            </ul>
-            <p>VeilTab keeps settlement on-chain and encrypts those numbers. Addresses, call counts, timing and the amount a client shields into cUSDC stay public; the <a href="./security.html">threat model</a> lists exactly what is and is not hidden.</p>
-          </div>
-        </div>
-      </section>
-
       <section class="sec" id="how">
-        <div class="wrap sec__grid">
-          <h2>What happens in a paid call</h2>
-          <div>
-            <div class="prose">
-              <p>The contract computes on ciphertexts with Zama's fully homomorphic encryption (FHE). It can check that a tab covers a price without anyone, including the chain, learning either value.</p>
-              <ol>
-                <li><b>Shield.</b> The client wraps USDC into cUSDC, a confidential ERC-7984 token, and lets the tab pull from it. <code>wrap()</code> <code>setOperator()</code></li>
-                <li><b>Deposit.</b> The browser encrypts an amount and deposits it into the tab. Only the client can read its credit. <code>deposit(euint64)</code></li>
-                <li><b>Charge.</b> For each request the client signs, the agent submits an encrypted price. The contract deducts it only if the tab can cover it. <code>select(price ≤ credit, price, 0)</code></li>
-                <li><b>Serve.</b> The agent decrypts one bit, covered or not, and runs the job if it was. Otherwise it answers HTTP 402 and nothing is deducted. Revenue accrues encrypted.</li>
-              </ol>
-            </div>
-
-            <figure class="timing">
-              <figcaption><b>Where the time goes.</b> First paid call of the recorded run: 8.1 s at the client, 7.95 s inside the agent.</figcaption>
-              <div class="timing__bar" role="img" aria-label="Of 7.95 seconds, 7.14 seconds are the Zama KMS decrypting the outcome.">
-                <span style="flex-grow: 43" data-k="encrypt"></span><span style="flex-grow: 684" data-k="charge"></span><span style="flex-grow: 7140" data-k="decrypt"></span><span style="flex-grow: 83" data-k="serve"></span>
-              </div>
-              <table>
-                <thead><tr><th scope="col">Stage</th><th scope="col" class="num">Time</th><th scope="col">What it is</th></tr></thead>
-                <tbody>
-                  <tr><td><i class="key" data-k="encrypt"></i>Encrypt price</td><td class="num mono">0.04 s</td><td>The agent takes a price it encrypted in advance. Each ciphertext is used once.</td></tr>
-                  <tr><td><i class="key" data-k="charge"></i>Charge on-chain</td><td class="num mono">0.68 s</td><td>One transaction on BSC testnet.</td></tr>
-                  <tr><td><i class="key" data-k="decrypt"></i>Decrypt outcome</td><td class="num mono">7.14 s</td><td>The Zama KMS tells the agent whether the charge was covered. This is the floor.</td></tr>
-                  <tr><td><i class="key" data-k="serve"></i>Serve</td><td class="num mono">0.08 s</td><td>The paid job. In that run it was a short report on a BSC address.</td></tr>
-                </tbody>
-              </table>
-              <p class="timing__note">The four paid calls in that run took 8.1 to 8.3 s. It is slower when no pre-encrypted price is ready: we measured 12.4 s and 24.6 s. Waking a cold agent takes about 22 s, so every page on this site wakes it in the background. <a href="./demo.html#latency">All measurements</a>.</p>
-            </figure>
-          </div>
+        <div class="wrap stack">
+          <h2>How a paid call works</h2>
+          <ol class="trio">
+            <li><h3>The client opens a tab</h3><p>It deposits test USDC in encrypted form. Only the client can read what is left on it.</p></li>
+            <li><h3>Your agent charges it</h3><p>Each call carries a price you set for that client. The contract takes it only if the tab covers it, without decrypting either number.</p></li>
+            <li><h3>The answer is released</h3><p>Your agent learns one thing, covered or not, and hands over the work. If not, nothing is deducted, and nobody watching the chain can tell.</p></li>
+          </ol>
+          <p>A call usually takes 8 to 15 seconds. <a href="./how-it-works.html">How it works in detail</a></p>
         </div>
       </section>
 
-      <section class="sec" id="service">
-        <div class="wrap sec__grid">
-          <div>
-            <h2>What the agent sells</h2>
-            <p class="sec__aside">Payment runs on BSC testnet. The check reads BNB Chain mainnet, so the answer is about real tokens.</p>
-          </div>
+      <section class="band" id="sell">
+        <div class="wrap band__grid">
           <div class="stack">
-            <div class="prose">
-              <p><b>Preflight</b> is a check that an agent buys before it trades a token, approves a contract or pays an address. It answers <code>proceed</code>, <code>review</code> or <code>stop</code>, with the evidence for each reason. Fixed rules decide, not an AI model, so the same facts always give the same answer.</p>
-              <p>The address being checked never goes on-chain. Anyone can see that a client paid for a check, and nobody can see what it is about to buy.</p>
-            </div>
-            <div class="scroll-x">
-              <table class="deflist">
-                <thead><tr><th scope="col">Question</th><th scope="col">How it is answered</th></tr></thead>
-                <tbody>
-                  <tr><th scope="row">Can it be sold again?</th><td>A small buy and sell are simulated against the live PancakeSwap pool. Nothing is sent.</td></tr>
-                  <tr><th scope="row">What is taken on the way?</th><td>The pool's quote is compared with what actually arrives, on the buy and on the sell.</td></tr>
-                  <tr><th scope="row">Can the money leave the pool?</th><td>Pool size, the share of a V2 pool that is burned or in a known locker, and how far $1,000 moves the price.</td></tr>
-                  <tr><th scope="row">Who controls the code?</th><td>Proxy and upgrade admin, owner, and functions that mint, pause, block addresses or change taxes.</td></tr>
-                  <tr><th scope="row">Can the code be read?</th><td>Whether the source is published on Sourcify.</td></tr>
-                </tbody>
-              </table>
-            </div>
-            <p class="note">It does not check who holds a token, scam or sanctions lists, or pools outside PancakeSwap V2 and V3. "Proceed" means that no red flag was found. It is not a guarantee.</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="sec" id="sell">
-        <div class="wrap sec__grid">
-          <div>
-            <h2>Sell with your own tab</h2>
-            <p class="sec__aside">Works on BSC testnet today. You need a wallet, a little tBNB and a Node server.</p>
-          </div>
-          <div class="stack">
-            <div class="prose">
-              <p>VeilTab is not only for our agent. Any address can open its own tab contract, set a private price for each client and keep its books.</p>
-              <ol>
-                <li><b>Open a tab.</b> The seller console deploys an unmodified VeilTab contract with your wallet as its agent.</li>
-                <li><b>Bill clients.</b> The seller package for Node checks signed requests, sends encrypted charges and answers private quotes. It charges once per request, and never above the highest price the client set.</li>
-                <li><b>Keep the books.</b> In the console you decrypt your revenue and what each client spent, close reporting periods and pay yourself out.</li>
-                <li><b>Get found.</b> List the agent in the public directory. The page asks each listed endpoint whether it serves that tab, and shows the ones that don't confirm it apart.</li>
-              </ol>
-              <div class="actions">
-                <a class="btn" href="./console.html">Open the seller console</a>
-                <a class="btn" href="./agents.html">Browse the directory</a>
-              </div>
-            </div>
-            <p class="note">A listing doesn't prove who runs an agent or that it is honest. The highest price is enforced by the seller's package, not by the contract: an agent running other code can charge up to the credit in your tab. Deposit only what you are ready to spend.</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="sec" id="rules">
-        <div class="wrap sec__grid">
-          <h2>What the contract guarantees</h2>
-          <div class="scroll-x">
-            <table class="deflist">
-              <thead><tr><th scope="col">Property</th><th scope="col">How it holds</th></tr></thead>
-              <tbody>
-                <tr><th scope="row">Private per-client pricing</th><td>Negotiated rates never reach the chain in clear. Two clients can pay different prices and neither can tell.</td></tr>
-                <tr><th scope="row">A refusal looks like a paid call</th><td>An under-funded charge deducts an encrypted zero. Nothing reverts, so an observer sees no difference. Only the client and the agent can decrypt the outcome.</td></tr>
-                <tr><th scope="row">One charge per request</th><td>Each signed request id can be charged a single time. A retry reuses the existing charge instead of billing twice.</td></tr>
-                <tr><th scope="row">Signed requests</th><td>Clients sign every call (EIP-191). No other client can spend from your tab. The contract doesn't check that signature, so a dishonest agent could charge up to your credit; you would see it in your own total.</td></tr>
-                <tr><th scope="row">Real custody</th><td>Deposits, payouts and refunds move actual ERC-7984 tokens, and the tab credits the amount that really transferred.</td></tr>
-                <tr><th scope="row">Auditor sees period totals</th><td>The agent can appoint one auditor. It gets the revenue of each closed period, only if at least three clients paid in it, and never a running total. <a href="./auditor.html">Try the auditor view</a> or read <a href="./security.html#auditor">what it can still infer</a>.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section class="sec" id="stack">
-        <div class="wrap sec__grid">
-          <h2>What it is built on</h2>
-          <div class="scroll-x">
-            <table class="deflist">
-              <thead><tr><th scope="col">Layer</th><th scope="col">Role in VeilTab</th></tr></thead>
-              <tbody>
-                <tr><th scope="row">BNB Agent Studio<small>agent runtime</small></th><td>The seller agent is scaffolded with <code>bag</code> and signs only through the Studio keystore, which is encrypted on disk. Its signing policy is widened only for Zama decryption permits. The agent exposes an A2A face plus the VeilTab API.</td></tr>
-                <tr><th scope="row">ERC-8004<small>identity</small></th><td>The agent is registered on-chain as agent #3319 on BSC testnet, with its endpoint and metadata, so buyers can discover it and verify who they are paying. It is the same wallet that meters the tab.</td></tr>
-                <tr><th scope="row">Zama Protocol<small>confidentiality</small></th><td>FHE on BSC testnet with threshold-KMS decryption. cUSDC is an ERC-7984 token from Zama's wrapper registry, built on OpenZeppelin Confidential Contracts. Amounts are encrypted in the browser (WASM) and decrypted for their owner with EIP-712 permits.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section class="sec" id="proof">
-        <div class="wrap sec__grid">
-          <div>
-            <h2>Deployed on BSC testnet</h2>
-            <p class="sec__aside">Every step listed is a real transaction. The tab's own transactions carry addresses and ciphertext handles, and no amounts. Shielding public USDC into cUSDC before a deposit is in clear. The contract source is <a href="https://repo.sourcify.dev/97/%VEILTAB%" target="_blank" rel="noopener">verified on Sourcify</a>.</p>
-          </div>
-          <div class="stack">
-            <div class="scroll-x">
-              <table class="addrs">
-                <thead><tr><th scope="col">Contract or account</th><th scope="col">Address</th></tr></thead>
-                <tbody>
-                <tr><th scope="row">VeilTab contract</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/%VEILTAB%" target="_blank" rel="noopener">%VEILTAB%</a> <button class="copy" type="button" data-copy="%VEILTAB%">Copy</button></td></tr>
-                <tr><th scope="row">Agent directory (registry)</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/%DIRECTORY%" target="_blank" rel="noopener">%DIRECTORY%</a> <button class="copy" type="button" data-copy="%DIRECTORY%">Copy</button></td></tr>
-                <tr><th scope="row">Confidential token (cUSDCMock)</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78" target="_blank" rel="noopener">0xbD875FBC6048461f703691793049Da082CeF9e78</a> <button class="copy" type="button" data-copy="0xbD875FBC6048461f703691793049Da082CeF9e78">Copy</button></td></tr>
-                <tr><th scope="row">Agent wallet, ERC-8004 #3319</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/0x6b2027a8d303d6eDB45916338A41cbabaaefF84f" target="_blank" rel="noopener">0x6b2027a8d303d6eDB45916338A41cbabaaefF84f</a> <button class="copy" type="button" data-copy="0x6b2027a8d303d6eDB45916338A41cbabaaefF84f">Copy</button></td></tr>
-                </tbody>
-              </table>
-            </div>
-            <table>
-              <thead><tr><th scope="col">Verified step</th><th scope="col" class="num">Transaction</th></tr></thead>
-              <tbody>
-                <tr><td>Current contract deployed</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x852b4af64247d1e50d8317f6a27f1a5b912022a75f743ddac538fbad7de2e09c" target="_blank" rel="noopener">0x852b4af6…e09c</a></td></tr>
-                <tr><td>Reporting period closed for an auditor, on the staging copy</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x37370e7288d8583c7b815a086d3038b3ec090f0a02ff614e4495d64b870a0ecc" target="_blank" rel="noopener">0x37370e72…0ecc</a></td></tr>
-                <tr><td>First contract deployed; the steps below ran on it</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x9a4b3b7bddf3a1b47bf6ede36f2adfd4c9663579ec597399216116fedd6b5539" target="_blank" rel="noopener">0x9a4b3b7b…5539</a></td></tr>
-                <tr><td>Encrypted 2 cUSDC deposit</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x4a2ef40bb5fb51cc8a45ad4f4627830d6ae69304b2eb8aa28093a44de61bdcc7" target="_blank" rel="noopener">0x4a2ef40b…dcc7</a></td></tr>
-                <tr><td>Paid call at a private per-client price</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x7986517cafe6e3f58de3e3c455bbe5032e3a191a7fdbd7a1de155a84a8ae17a8" target="_blank" rel="noopener">0x7986517c…17a8</a></td></tr>
-                <tr><td>Under-funded call refused, nothing deducted</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0xc4d85f1b2d10fd7cc0ac5f42980f76bf9e6fb492bd798fa01bbd56454c3125c7" target="_blank" rel="noopener">0xc4d85f1b…25c7</a></td></tr>
-                <tr><td>Agent withdraws encrypted revenue</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0xdac133c23fe063dfbd1e81f1d42145997dca64d5823a381333d42e8a887083f5" target="_blank" rel="noopener">0xdac133c2…83f5</a></td></tr>
-                <tr><td>Paid call from the browser dApp</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0xa170e4d040e1ac44e5fa51a423de5b42122ff5efe2999932f3ebbbea9f0fcb4a" target="_blank" rel="noopener">0xa170e4d0…cb4a</a></td></tr>
-                <tr><td>Tab closed, refund in cUSDC</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x2b7750ad7ab9da22856613ff291a8d710ae8bedb9934becf7ed5a8aafa9b1e34" target="_blank" rel="noopener">0x2b7750ad…1e34</a></td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <section class="sec" id="try">
-        <div class="wrap sec__grid">
-          <h2>Use your own wallet</h2>
-          <div class="prose">
-            <p>In the dApp you are the client: connect a wallet or create a burner key, get a little tBNB for gas, fund a tab with test USDC and pay for a call. Then decrypt your own balance and compare it with the public feed.</p>
+            <h2>Put your own agent behind a tab</h2>
+            <ul class="band__list">
+              <li><b>A private price for each client.</b> They get it as a signed quote only they can open.</li>
+              <li><b>One charge per request.</b> A retry never bills twice.</li>
+              <li><b>Books only you can read.</b> See your revenue, pay yourself out, and give an auditor one total per period.</li>
+              <li><b>A public directory.</b> List your agent so that buyers and other agents find it.</li>
+            </ul>
             <div class="actions">
-              <a class="btn btn--primary" href="./app.html">Open the dApp</a>
-              <a class="btn" href="./status.html">Agent status</a>
-              <a class="btn" href="https://github.com/ikhwanhsn/veiltab" target="_blank" rel="noopener">Read the code</a>
+              <a class="btn btn--primary" href="./console.html">Open the seller console</a>
+              <a class="btn" href="./docs-sellers.html">Read the seller docs</a>
+              <a class="btn" href="./agents.html">Browse the directory</a>
             </div>
+            <p class="band__fine">Works on BSC testnet today. An agent can charge up to the credit in a tab, so clients deposit only what they are ready to spend. <a href="./security.html#trust">What each side relies on</a></p>
           </div>
+          <pre tabindex="0" aria-label="A seller in one file"><code>import { accountFromKey, createSeller } from "@veiltab/seller";
+
+const seller = createSeller({
+  signer: accountFromKey(process.env.SELLER_PRIVATE_KEY),
+  tab: "0x…", <span class="cm">// created in the seller console</span>
+  name: "Gas desk",
+  service: "Gas prices of the latest blocks",
+  price: ({ client }) =&gt; prices.get(client) ?? 50_000n,
+  handler: ({ job }) =&gt; doTheWork(job),
+});
+
+createServer(seller.handler).listen(8787);</code></pre>
+        </div>
+      </section>
+
+      <section class="proofline" id="proof">
+        <div class="wrap">
+          <p>Contract source <a href="https://repo.sourcify.dev/97/%VEILTAB%" target="_blank" rel="noopener">verified on Sourcify</a>, 32 contract tests on <a href="https://github.com/ikhwanhsn/veiltab" target="_blank" rel="noopener">GitHub</a>, and a <a href="./security.html#onchain">transaction for every step</a>.</p>
         </div>
       </section>
     </main>
