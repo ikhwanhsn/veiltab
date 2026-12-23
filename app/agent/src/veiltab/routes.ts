@@ -73,7 +73,7 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
    */
   router.get("/warm", async (_req, res) => {
     const started = Date.now();
-    const cold = agent === null;
+    const cold = !agent?.ready;
     try {
       const a = getAgent();
       refillAfter(res, a, started);

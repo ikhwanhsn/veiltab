@@ -84,7 +84,7 @@
                 <li data-stage="signing"><b>Sign request</b><span>Your wallet signs the request id (EIP-191). No gas.</span><time></time></li>
                 <li data-stage="encrypting"><b>Encrypt price</b><span>The agent picks a one-time FHE ciphertext of your private price.</span><time></time></li>
                 <li data-stage="charging"><b>Charge on-chain</b><span><code>credit −= select(price ≤ credit, price, 0)</code></span><time></time></li>
-                <li data-stage="decrypting"><b>Decrypt outcome</b><span>The Zama KMS reveals only covered: yes or no, to the agent. Usually about 7 s.</span><time></time></li>
+                <li data-stage="decrypting"><b>Decrypt outcome</b><span>The Zama KMS reveals only covered: yes or no, to the agent. Usually 5 to 14 s.</span><time></time></li>
                 <li data-stage="serving"><b>Serve result</b><span>The job runs only if the charge was covered.</span><time></time></li>
               </ol>
               <p class="receipt__total"><span>Total</span><time id="call-total"></time></p>

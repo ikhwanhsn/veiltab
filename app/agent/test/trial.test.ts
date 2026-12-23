@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { test } from "node:test";
+import express from "express";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { veilTabRouter } from "../src/veiltab/routes.js";
 import type { VeilTabAgent } from "../src/veiltab/service.js";
 import { Trial, TRIAL_VIEWER } from "../src/veiltab/trial.js";
 
@@ -29,4 +33,19 @@ test("demo keys are stable across instances, differ from each other and are not 
   const [one, two] = await Promise.all([new Trial(agent()).addresses(), new Trial(agent()).addresses()]);
   assert.deepEqual(one, two);
   assert.equal(new Set([...one, TRIAL_VIEWER.address]).size, 6);
+});
+
+test("a warm-up counts as cold until the agent has finished loading", async () => {
+  const fake = { ...agent(), ready: false, fillPool: async () => {}, async warm() { this.ready = true; } };
+  const server = createServer(express().use("/veiltab", veilTabRouter({ createAgent: () => fake as unknown as VeilTabAgent })));
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/veiltab`;
+  const cold = async () => ((await (await fetch(`${base}/warm`)).json()) as { cold: boolean }).cold;
+  try {
+    await fetch(base);
+    assert.equal(await cold(), true);
+    assert.equal(await cold(), false);
+  } finally {
+    server.close();
+  }
 });
