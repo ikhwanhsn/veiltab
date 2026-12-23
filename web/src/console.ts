@@ -372,9 +372,9 @@ async function loadClients() {
   const run = generation;
   const note = $("clients-note");
   try {
-    note.textContent = "Searching the tab's events for clients…";
+    note.textContent = "Searching…";
     const found = await findClients(at, (p) => {
-      if (run === generation) note.textContent = `Searching the tab's events for clients: ${p}%`;
+      if (run === generation) note.textContent = `Searching ${p}%`;
     });
     const rows = await Promise.all(
       found.map(async (client) => ({
@@ -390,7 +390,7 @@ async function loadClients() {
   } catch (e) {
     if (run !== generation) return;
     console.error(e);
-    note.textContent = "The public RPC did not return the tab's events. Press Refresh to try again.";
+    note.textContent = "Not all found. Press Refresh.";
   }
   render();
 }
@@ -441,7 +441,7 @@ function render() {
   put("pub-lifetime", sealed(s.lifetime));
   put("prv-lifetime", amount(s.lifetime));
   put("pub-payers", sealed(s.payers));
-  put("prv-payers", clear.has(s.payers) ? open(`${clear.get(s.payers)} of ${s.minClients} clients`) : `<span class="seal">sealed</span>`);
+  put("prv-payers", clear.has(s.payers) ? open(`${clear.get(s.payers)} of ${s.minClients}`) : `<span class="seal">sealed</span>`);
   put("pub-calls", String(clients.reduce((n, c) => n + c.calls, 0n)));
   put(
     "clients",

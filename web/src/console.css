@@ -57,8 +57,11 @@
 .books__clients td {
   padding-block: 6px;
 }
-.books__clients .hint:empty {
-  display: none;
+.books__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
 }
 .books__clients {
   margin-top: var(--s-4);
@@ -71,9 +74,21 @@
 }
 .books__clients table {
   min-width: 0;
+  table-layout: fixed;
+}
+.books__clients th:nth-child(1) {
+  width: 31%;
+}
+.books__clients th:nth-child(2) {
+  width: 12%;
+}
+.books__clients th:nth-child(3) {
+  width: 33%;
 }
 .books__clients td {
   overflow-wrap: normal;
+}
+.books__clients td > * {
   white-space: nowrap;
 }
 .books__clients h3 {
