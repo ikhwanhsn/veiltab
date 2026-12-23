@@ -194,7 +194,7 @@ void describe('VeilTabRegistry', async function () {
 
   void it('removes a listing from any position, pages through the rest, and allows listing again', async function () {
     const s = await setup();
-    const tabs = [];
+    const tabs: Address[] = [];
     for (const name of ['a', 'b', 'c', 'd']) {
       const tab = await s.create(seller);
       await s.list(seller, tab.address, name);
