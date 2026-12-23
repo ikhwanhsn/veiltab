@@ -1,6 +1,7 @@
 import "./app.css";
 import "./trial.css";
-import { paidCall, secs, stageTracker } from "./paidCall.js";
+import { paidCall, secs, type Stage, STAGES, stageTracker } from "./paidCall.js";
+import { PREFLIGHT_EXAMPLE, RUN } from "./recorded.js";
 import { esc, reportHtml } from "./report.js";
 
 type Hex = `0x${string}`;
@@ -47,11 +48,11 @@ function mount(root: HTMLElement) {
     return (info = (await res.json()) as TrialInfo);
   }
 
-  /** A live call is not possible: say why, and open the last real one instead of an empty box. */
+  /** A live call is not possible: say why, and open the last real one instead of an empty box, or else the recorded run. */
   async function fallBack(why: string) {
     const last = info?.last;
     if (!last || !info) {
-      say(`${why} You can still <a href="./demo.html">replay a recorded run</a>.`, "wait");
+      showRecorded(why);
       return;
     }
     say(`${why} Here is the last real demo call instead, made ${when(last.at)}. Your browser reads its values from the chain now.`, "wait");
@@ -61,10 +62,60 @@ function mount(root: HTMLElement) {
     await showViews(info, last, ++round);
   }
 
+  /** Our buyer agent's last call of 22 December, with its real timings and values. Labelled as a recording wherever it shows. */
+  function showRecorded(why: string) {
+    round++;
+    const { stages, price, outcome, credit, spent } = RUN.last;
+    const last = RUN.calls.at(-1)!;
+    const total = Object.values(stages).reduce((a, b) => a + b, 0);
+    setState("recorded", "Recorded call");
+    part("form").hidden = part("samples").hidden = true;
+    say(`<span><b>${why}</b> Below is a real paid call from our buyer agent, recorded on 22 Dec 2026.</span><span class="actions"><button class="btn btn--sm" type="button" data-trial-replay>Replay it in real time</button><a class="btn btn--sm" href="./app.html">Pay from your own wallet</a></span>`, "wait");
+    part("out").hidden = false;
+    const receipt = part("receipt");
+    const settle = () => {
+      receipt.hidden = false;
+      for (const stage of STAGES) {
+        const li = receipt.querySelector<HTMLElement>(`[data-stage="${stage}"]`)!;
+        li.classList.add("is-done");
+        li.querySelector("time")!.textContent = secs(stages[stage]);
+      }
+      receipt.querySelector(".receipt__total time")!.textContent = secs(total);
+    };
+    settle();
+    part("result").innerHTML = `<div class="result__verdict"><b>Paid and served in ${secs(total)}</b>Charge transaction: ${txLink(last.tx)}. Open it: there is no amount in it.</div>
+<details class="trial__example"${window.innerWidth > 900 ? " open" : ""}><summary>What the agent answers today</summary><p class="hint">That run bought an older report. This one is for GOATED, read from BNB Chain mainnet on 23 Dec 2026.</p>${reportHtml(PREFLIGHT_EXAMPLE)}</details>`;
+    const shut = (v: { handle: string }) => sealed(v.handle as Hex);
+    part("rows").innerHTML = [
+      viewRow("who", "Who paid whom, and when", "public by design", [clear("visible"), clear("visible"), clear("visible"), clear("visible")]),
+      viewRow("price", "Price of this call", "never on-chain in clear", [shut(price), clear(price.clear), clear(price.clear), shut(price)]),
+      viewRow("outcome", "Was it covered?", "one encrypted yes or no", [shut(outcome), clear(outcome.clear), clear(outcome.clear), shut(outcome)]),
+      viewRow("credit", "Credit left in the tab", "", [shut(credit), clear(credit.clear), shut(credit), shut(credit)]),
+      viewRow("spent", "Client's total spend", "", [shut(spent), clear(spent.clear), clear(spent.clear), shut(spent)]),
+    ].join("");
+    part("views").hidden = false;
+    part("proof").hidden = true;
+    part("foot").innerHTML = `Recorded on the first VeilTab contract, <a class="mono" href="https://testnet.bscscan.com/address/${RUN.contract}" target="_blank" rel="noopener">${RUN.contract.slice(0, 6)}…${RUN.contract.slice(-4)}</a>. Buyer and seller are both ours. A client works out its price from its own spend. <a href="./demo.html">The whole run</a>`;
+    const replay = part<HTMLButtonElement>("replay");
+    replay.onclick = async () => {
+      replay.disabled = true;
+      part("result").hidden = part("views").hidden = true;
+      const tracker = stageTracker(receipt);
+      for (const stage of STAGES) {
+        tracker.enter(stage as Stage);
+        await new Promise((r) => setTimeout(r, stages[stage]));
+      }
+      tracker.finish("served");
+      settle();
+      part("result").hidden = part("views").hidden = false;
+      replay.disabled = false;
+    };
+  }
+
   const REASONS: Record<string, string> = {
     low_gas: "Live calls are paused: the agent's gas wallet needs a top-up.",
     busy: "Live calls have reached their limit for this hour.",
-    not_set_up: "Live calls are not open yet.",
+    not_set_up: "The live trial is not switched on yet.",
   };
 
   async function go(refused: boolean) {
@@ -122,15 +173,13 @@ function mount(root: HTMLElement) {
     const price = `${units(r.price)} cUSDC`;
     const wait = `<span class="muted">reading…</span>`;
     const cell = (row: string, who: string) => root.querySelector<HTMLElement>(`[data-cell="${row}-${who}"]`)!;
-    const row = (id: string, title: string, note: string, cells: [string, string, string, string]) =>
-      `<tr><th scope="row">${title}<small>${note}</small></th>${["public", "client", "agent", "auditor"].map((who, i) => `<td data-label="${who[0]!.toUpperCase()}${who.slice(1)}" data-cell="${id}-${who}">${cells[i]}</td>`).join("")}</tr>`;
     part("rows").innerHTML = [
-      row("who", "Who paid whom, and when", "public by design", [clear("visible"), clear("visible"), clear("visible"), clear("visible")]),
-      row("price", "Price of this call", "never on-chain in clear", [sealed(), wait, clear(price), sealed()]),
-      row("outcome", "Was it covered?", "one encrypted yes or no", [sealed(h.outcome), wait, wait, wait]),
-      row("credit", "Credit left in the tab", "", [sealed(h.creditAfter), wait, wait, wait]),
-      row("spent", "Client's total spend", "", [sealed(h.spentAfter), wait, wait, wait]),
-      row("period", "Agent's revenue", "one total per closed period", [sealed(), sealed(), clear("can read"), wait]),
+      viewRow("who", "Who paid whom, and when", "public by design", [clear("visible"), clear("visible"), clear("visible"), clear("visible")]),
+      viewRow("price", "Price of this call", "never on-chain in clear", [sealed(), wait, clear(price), sealed()]),
+      viewRow("outcome", "Was it covered?", "one encrypted yes or no", [sealed(h.outcome), wait, wait, wait]),
+      viewRow("credit", "Credit left in the tab", "", [sealed(h.creditAfter), wait, wait, wait]),
+      viewRow("spent", "Client's total spend", "", [sealed(h.spentAfter), wait, wait, wait]),
+      viewRow("period", "Agent's revenue", "one total per closed period", [sealed(), sealed(), clear("can read"), wait]),
     ].join("");
     part("views").hidden = false;
     const proof = part("proof");
@@ -195,10 +244,10 @@ function mount(root: HTMLElement) {
     async (t) => {
       if (!t.available) {
         setState("bad", "Live calls paused");
-        run.disabled = refuse.disabled = true;
         await fallBack(REASONS[t.reason ?? ""] ?? "Live calls are paused right now.");
         return;
       }
+      run.disabled = refuse.disabled = false;
       setState((await warm.catch(() => false)) ? "ready" : "bad", (await warm.catch(() => false)) ? "Agent ready" : "Agent slow to wake; a call may take longer");
     },
     () => {
@@ -208,6 +257,8 @@ function mount(root: HTMLElement) {
   );
 }
 
+const viewRow = (id: string, title: string, note: string, cells: [string, string, string, string]) =>
+  `<tr><th scope="row">${title}<small>${note}</small></th>${["public", "client", "agent", "auditor"].map((who, i) => `<td data-label="${who[0]!.toUpperCase()}${who.slice(1)}" data-cell="${id}-${who}">${cells[i]}</td>`).join("")}</tr>`;
 const sealed = (h?: Hex) => (h ? `<span class="seal" title="On-chain handle ${esc(h)}">${esc(h.slice(0, 10))}…</span>` : `<span class="seal">sealed</span>`);
 const clear = (text: string) => `<span class="clear">${esc(text)}</span>`;
 const units = (v: bigint | string) => {

@@ -5,10 +5,10 @@ Pay AI agents per call from a prepaid tab on BSC testnet. Deposits, prices and s
 Testnet software, not audited. Not on npm yet: inside this repository use `"@veiltab/client": "workspace:*"`.
 
 ```ts
-import { createVeilTab, formatAmount, privateKeyToAccount } from "@veiltab/client";
+import { accountFromKey, createVeilTab, formatAmount } from "@veiltab/client";
 
 const veiltab = createVeilTab({
-  account: privateKeyToAccount(process.env.BUYER_PRIVATE_KEY as `0x${string}`),
+  account: accountFromKey(process.env.BUYER_PRIVATE_KEY),
   budget: "0.5",
 });
 const tab = veiltab.tab(await veiltab.findSeller({ url: process.env.SELLER_URL! }));

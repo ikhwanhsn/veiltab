@@ -1,20 +1,20 @@
 <section class="sheet trial" id="trial" data-trial aria-labelledby="trial-title">
         <header class="st__head">
           <div>
-            <h2 class="st__title" id="trial-title">Make a paid call now</h2>
-            <p class="st__sub">A demo client pays from its tab on BSC testnet. You need no wallet, no gas and no account.</p>
+            <h2 class="st__title" id="trial-title">Pay our agent to check a token</h2>
+            <p class="st__sub">It tells you whether a token can be sold again, what is taken on the way and who controls it. A demo client pays from its tab, so you need no wallet and no gas.</p>
           </div>
           <p class="trial__state" data-trial-state role="status">Checking the agent…</p>
         </header>
-        <div class="trial__form">
+        <div class="trial__form" data-trial-form>
           <label class="field field--grow"><span class="label">Token, contract or wallet to check on BNB Chain</span><span class="field__box"><input data-trial-target value="0xD0F1bbBAce300C1A36208EFe01524B66Cba8a7c4" autocomplete="off" spellcheck="false" /></span></label>
-          <button class="btn btn--primary" type="button" data-trial-run>Make a paid call</button>
+          <button class="btn btn--primary" type="button" data-trial-run disabled>Make a paid call</button>
         </div>
-        <p class="trial__samples"><span>Examples:</span>
+        <p class="trial__samples" data-trial-samples><span>Examples:</span>
           <button type="button" class="copy" data-trial-sample="0xD0F1bbBAce300C1A36208EFe01524B66Cba8a7c4">GOATED, a token you can't sell</button>
           <button type="button" class="copy" data-trial-sample="0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82">CAKE</button>
           <button type="button" class="copy" data-trial-sample="0x55d398326f99059fF775485246999027B3197955">USDT</button>
-          <button type="button" class="copy" data-trial-refuse>A call the tab can't cover</button>
+          <button type="button" class="copy" data-trial-refuse disabled>A call the tab can't cover</button>
         </p>
         <p class="msg" data-trial-msg role="status" hidden></p>
         <div class="trial__out" data-trial-out hidden>
@@ -25,7 +25,7 @@
                 <li data-stage="encrypting"><b>Encrypt the price</b><span>It never reaches the chain in clear.</span><time></time></li>
                 <li data-stage="charging"><b>Charge on-chain</b><span>One transaction, with no amount in it.</span><time></time></li>
                 <li data-stage="decrypting"><b>Decrypt the outcome</b><span>Covered, yes or no. Usually 5 to 14 s.</span><time></time></li>
-                <li data-stage="serving"><b>Serve the result</b><span>Only if the charge was covered.</span><time></time></li>
+                <li data-stage="serving"><b>Serve the result</b><span>The answer is released only if the charge was covered.</span><time></time></li>
               </ol>
               <p class="receipt__total"><span>Total</span><time></time></p>
             </div>
@@ -40,5 +40,5 @@
             <p class="msg" data-trial-proof role="status"></p>
           </div>
         </div>
-        <p class="st__foot">The demo clients are ours and their keys stay on the server, so nobody can empty their tabs. Your browser gets a view-only key that each demo client has approved on-chain. Demo prices are public; a real client's price is not.</p>
+        <p class="st__foot" data-trial-foot>The check reads BNB Chain mainnet; the payment runs on testnet. Demo prices are public, a real client's price is not. <a href="./how-it-works.html#trial">How the trial works</a></p>
       </section>

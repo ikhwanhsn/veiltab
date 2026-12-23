@@ -1,7 +1,7 @@
 /**
  * List the hosted agent's tab in the public seller directory, or renew the listing for another 90 days.
  *
- *   pnpm list-agent                       # https://veiltab.vercel.app
+ *   pnpm list-agent                       # the agent in shared/site.json
  *   pnpm list-agent --url https://…
  *
  * What gets listed is fixed in shared/deployments/bsc-testnet-listing.json of the deployed version; this command cannot

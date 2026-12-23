@@ -1,0 +1,72 @@
+{
+  "service": "preflight",
+  "target": "0xD0F1bbBAce300C1A36208EFe01524B66Cba8a7c4",
+  "network": "bsc-mainnet",
+  "blockNumber": "141028253",
+  "checkedAt": "2026-12-23T12:54:37.045Z",
+  "kind": "token",
+  "decision": "stop",
+  "summary": "Do not go ahead: You could buy this token but not sell it.",
+  "findings": [
+    {
+      "id": "honeypot",
+      "level": "danger",
+      "title": "You could buy this token but not sell it",
+      "detail": "A small buy works and selling it back is rejected. Recent sells by others found: 0. The call answered: \"TransferHelper: TRANSFER_FROM_FA\"."
+    },
+    {
+      "id": "buy_tax",
+      "level": "caution",
+      "title": "21% is taken on every buy",
+      "detail": "Measured in the simulation: the pool's quote minus what actually arrived."
+    },
+    {
+      "id": "liquidity_withdrawable",
+      "level": "caution",
+      "title": "The pool's money may be taken out",
+      "detail": "The pool is small, about 9,407 USD on the BNB side. Only 18.1% of the pool's shares are burned or in a known locker. If its owner withdraws, the token can't be sold."
+    },
+    {
+      "id": "source",
+      "level": "ok",
+      "title": "Source code is published",
+      "detail": "The code on the chain matches source code on Sourcify."
+    }
+  ],
+  "token": {
+    "name": "BTC GOAT",
+    "symbol": "GOATED",
+    "decimals": 18,
+    "totalSupply": "21000000000000"
+  },
+  "trade": {
+    "venue": "PancakeSwap V2",
+    "pool": "0x04aD7D70A8a9D37EBae8B6f6237C54b26F05e162",
+    "quote": "BNB",
+    "quoteInPoolUsd": 9407,
+    "liquidityLockedPct": 18.1,
+    "buy": "ok",
+    "sell": "failed",
+    "buyTaxPct": 21,
+    "sellTaxPct": null,
+    "failure": "\"TransferHelper: TRANSFER_FROM_FA\"",
+    "priceImpact1000UsdPct": 9.6,
+    "recentSellers": 0
+  },
+  "control": {
+    "owner": "0x0000000000000000000000000000000000000000",
+    "ownerType": "renounced",
+    "upgradeable": false,
+    "implementation": null,
+    "upgradeAdmin": null,
+    "upgradeAdminType": "none",
+    "powers": [],
+    "roleBased": false
+  },
+  "source": "verified on Sourcify",
+  "limits": [
+    "Only PancakeSwap V2 and V3 pools are tested.",
+    "Rules can change after this block if someone still controls the contract.",
+    "Who holds the token, and how much, is not checked."
+  ]
+}

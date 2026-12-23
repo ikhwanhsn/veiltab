@@ -1,5 +1,6 @@
 import "./app.css";
 import { secs } from "./paidCall.js";
+import { RUN } from "./recorded.js";
 import { esc } from "./report.js";
 
 interface Status {
@@ -11,6 +12,7 @@ interface Status {
   warmUps: { at: number; cold: boolean; ms: number }[];
   gas: { tbnb: string; chargesLeft: number; level: "ok" | "low" | "empty"; warnBelow: number };
   lastHour: { charges: number; demo: number; limits: { demo: number; other: number; perClient: number } };
+  trialReady: boolean;
   taking: { demo: boolean; other: boolean };
   demoCalls: { at: number; chargeTx: string | null; covered: boolean | null; timings: Record<string, number> }[];
   period: { closed: number; openSince: string; closableFrom: string; auditor: string | null; last: { number: number; closedAt: string; auditor: string } | null };
@@ -53,6 +55,8 @@ function show(s: Status, warm: { warm?: boolean; cold?: boolean }, answered: num
       ? ["Calls are paused: the agent is out of gas", "The agent pays for every charge. Calls resume after its wallet is topped up."]
       : chainSlow
         ? ["BSC testnet looks slow", `The newest block is ${s.chain.blockAgeSeconds} s old, so charges may take longer.`]
+        : !s.trialReady && s.taking.other
+          ? ["The agent is taking calls from funded clients", "The live trial on the home page is not switched on yet. Anyone can open a tab in the dApp and call the agent."]
         : !s.taking.demo || !s.taking.other
           ? [s.taking.other ? "Demo calls are paused for now" : s.taking.demo ? "Only demo calls are open right now" : "Calls are paused for now", "The agent has reached an hourly limit or is saving gas. Calls open again as the hour passes or after a top-up."]
           : ["The agent is taking calls", "These figures are read from the chain or measured by the agent when you open this page."];
@@ -67,7 +71,7 @@ function show(s: Status, warm: { warm?: boolean; cold?: boolean }, answered: num
   const rows: [string, string][] = [
     ["Agent", warm.warm ? `${mark("ok", "ready")}, ${warm.cold ? `woken up for you in ${secs(answered)}` : `answered in ${secs(answered)}`}` : mark("bad", "not ready")],
     ["Call time", median === null ? "no demo call measured yet" : `${secs(median)} median of the last ${totals.length} demo call${totals.length === 1 ? "" : "s"}`],
-    ["Gas left", `${mark(gasTone, `${(Number(s.gas.tbnb) / 1e18).toFixed(4)} tBNB`)}, about ${s.gas.chargesLeft} charges${s.gas.level === "ok" ? "" : `; a top-up is due below ${s.gas.warnBelow}`}`],
+    ["Gas left", `${mark(gasTone, `${(Number(s.gas.tbnb) / 1e18).toFixed(4)} tBNB`)}, about ${s.gas.chargesLeft} charges at the current gas price${s.gas.level === "ok" ? "" : `; a top-up is due below ${s.gas.warnBelow}`}`],
     ["Open for", [s.taking.demo ? "demo calls" : "", s.taking.other ? "calls by funded clients" : ""].filter(Boolean).join(" and ") || mark("bad", "nothing right now")],
     ["Charges in the past hour", `${s.lastHour.charges}, of which ${s.lastHour.demo} demo calls`],
     ["Limits per hour", `${s.lastHour.limits.demo} demo calls, ${s.lastHour.limits.other} other calls, ${s.lastHour.limits.perClient} per client. Lower when gas runs low.`],
@@ -85,9 +89,11 @@ function show(s: Status, warm: { warm?: boolean; cold?: boolean }, answered: num
             `<tr><td>${at(c.at)}</td><td class="num mono">${secs(c.timings.total ?? 0)}</td><td class="num mono">${secs(c.timings.charge ?? 0)}</td><td class="num mono">${secs(c.timings.decrypt ?? 0)}</td><td>${c.covered ? "paid" : "refused on purpose"}</td><td>${c.chargeTx ? scan("tx", c.chargeTx) : ""}</td></tr>`,
         )
         .join("")
-    : `<tr><td colspan="6" class="muted">No demo call has been measured recently. <a href="./index.html">Make one</a>.</td></tr>`;
+    : `<tr><td colspan="6"><span class="status status--now">Recorded</span> No demo call yet${s.taking.demo ? `. <a href="./index.html#trial">Make one</a>` : ""}. For comparison, our buyer agent's paid calls of 22 Dec on the first contract:</td></tr>${RUN.calls
+        .map((c) => `<tr><td>${at(c.at)}</td><td class="num mono">${secs(c.total)}</td><td class="num mono">${secs(c.charge)}</td><td class="num mono">${secs(c.decrypt)}</td><td>paid</td><td>${scan("tx", c.tx)}</td></tr>`)
+        .join("")}`;
   $("warmups").innerHTML = s.warmUps.length
-    ? s.warmUps.map((w) => `<tr><td>${at(w.at)}</td><td>${w.cold ? "cold" : "warm"}</td><td class="num mono">${w.cold ? secs(w.ms) : "at once"}</td></tr>`).join("")
+    ? s.warmUps.slice(0, 10).map((w) => `<tr><td>${at(w.at)}</td><td>${w.cold ? "cold" : "warm"}</td><td class="num mono">${w.cold ? secs(w.ms) : "at once"}</td></tr>`).join("")
     : `<tr><td colspan="3" class="muted">No warm-up has been recorded yet.</td></tr>`;
 }
 

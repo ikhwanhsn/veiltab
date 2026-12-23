@@ -18,7 +18,7 @@ import {
 } from "viem";
 import { bsc } from "viem/chains";
 import { delegatedTo, minimalProxyTarget, powersIn } from "./bytecode.js";
-import { type AccountType, type Control, controlFindings, decide, type Decision, type Finding, type Trade, tradeFindings } from "./rules.js";
+import { type AccountType, type Control, controlFindings, decide, type Decision, type Finding, type Trade, tradeFindings, walletFindings } from "./rules.js";
 import { TRADE_PROBE_CODE } from "./tradeProbeCode.js";
 
 /**
@@ -168,12 +168,7 @@ function summarize(kind: string, decision: Decision, findings: Finding[]): strin
 
 async function walletReport(client: PublicClient, target: Address, runsCodeOf: Address | null): Promise<Omit<PreflightReport, "service" | "target" | "network" | "blockNumber" | "checkedAt">> {
   const [sent, balance] = await Promise.all([client.getTransactionCount({ address: target }), client.getBalance({ address: target })]);
-  const findings: Finding[] = [];
-  if (sent === 0 && balance === 0n) {
-    findings.push({ id: "unused", level: "caution", title: "This address has never been used on BSC mainnet", detail: "It has sent nothing and holds no BNB. Check for a typing mistake before you pay it." });
-  } else {
-    findings.push({ id: "wallet", level: "ok", title: "A wallet with history", detail: `It has sent ${sent} transactions and holds ${trim(formatEther(balance))} BNB.` });
-  }
+  const findings = walletFindings(target, sent, trim(formatEther(balance)));
   if (runsCodeOf) {
     findings.push({ id: "delegated", level: "caution", title: "This wallet runs contract code", detail: `It has delegated itself to ${runsCodeOf} (EIP-7702). Money sent to it may be moved on automatically.` });
   }

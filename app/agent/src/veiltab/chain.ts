@@ -16,6 +16,9 @@ export const rpcUrl =
 /** Other public nodes that also get the agent's transactions, so that one slow node does not delay them. */
 export const relayUrls = ["https://bsc-testnet-dataseed.bnbchain.org", "https://data-seed-prebsc-1-s1.bnbchain.org:8545"];
 
+/** The public address of this site and agent. shared/site.json is the only place it is set. */
+export const siteUrl = (): string => (JSON.parse(readFileSync(resolve(sharedDir, "site.json"), "utf8")) as { url: string }).url;
+
 /** Zama's confidential USDC mock on BSC testnet (ERC-7984 wrapper of USDCMock). */
 export const CUSDC: Address = "0xbD875FBC6048461f703691793049Da082CeF9e78";
 export const USDC: Address = "0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC";
@@ -70,18 +73,18 @@ export const registryAbi = parseAbi([
 ]);
 
 /**
- * The one directory listing this agent makes: its own tab, with the name, endpoint and ERC-8004 id checked in under
- * shared/deployments. A null id lists without an identity.
+ * The one directory listing this agent makes: its own tab, with the name and ERC-8004 id checked in under
+ * shared/deployments and the endpoint at the address in shared/site.json. A null id lists without an identity.
  */
 export function directoryListing() {
   const read = (file: string) => JSON.parse(readFileSync(resolve(sharedDir, "deployments", file), "utf8"));
   const { registry } = read("bsc-testnet-registry.json") as { registry: Address };
-  const { name, endpoint, agentId } = read("bsc-testnet-listing.json") as { name: string; endpoint: string; agentId: string | null };
+  const { name, agentId } = read("bsc-testnet-listing.json") as { name: string; agentId: string | null };
   return {
     address: getAddress(registry),
     abi: registryAbi,
     functionName: "list",
-    args: [getAddress(deployment().veilTab), name, endpoint, agentId === null ? maxUint256 : BigInt(agentId)],
+    args: [getAddress(deployment().veilTab), name, `${siteUrl()}/veiltab`, agentId === null ? maxUint256 : BigInt(agentId)],
   } as const;
 }
 

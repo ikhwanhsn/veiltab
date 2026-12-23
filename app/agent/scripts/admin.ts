@@ -1,7 +1,7 @@
 /** Shared by the owner's admin commands: they call the hosted agent's secret-protected routes. */
 import { createPublicClient, getAddress, http, isAddress } from "viem";
 import { bscTestnet } from "viem/chains";
-import { deployment, veilTabAbi } from "../src/veiltab/chain.js";
+import { deployment, siteUrl, veilTabAbi } from "../src/veiltab/chain.js";
 
 export function flag(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -10,7 +10,7 @@ export function flag(name: string): string | undefined {
 
 /** The agent's base URL and the tab it serves, which must be the one this checkout knows or the one in --tab. */
 export async function target() {
-  const base = (flag("url") ?? "https://veiltab.vercel.app").replace(/\/+$/, "");
+  const base = (flag("url") ?? siteUrl()).replace(/\/+$/, "");
   const chain = createPublicClient({ chain: bscTestnet, transport: http(flag("rpc") ?? "https://bsc-testnet-rpc.publicnode.com") });
   const info = (await (await fetch(`${base}/veiltab`)).json()) as { tab?: string };
   if (!isAddress(info.tab ?? "")) throw new Error(`${base}/veiltab did not name a tab contract`);

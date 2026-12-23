@@ -21,17 +21,32 @@
       <div class="wrap doc">
         <nav class="toc" aria-label="On this page">
           <strong>On this page</strong>
+          <a href="#why">Why it exists</a>
           <a href="#architecture">Architecture</a>
           <a href="#lifecycle">Life of a paid call</a>
           <a href="#contract">Contract API</a>
           <a href="#agent">Agent API</a>
+          <a href="#preflight">What the agent sells</a>
+          <a href="#trial">The live trial</a>
+          <a href="#built-on">What it is built on</a>
           <a href="#quickstart">Quickstart</a>
           <a href="#faq">FAQ</a>
         </nav>
         <div class="prose">
+          <section id="why">
+            <h2>Why it exists</h2>
+            <p>AI agents on BNB Chain sell services through x402, ERC-8183 and plain token transfers. All of these settle in public, so every payment also publishes business data:</p>
+            <ul>
+              <li><b>The price list.</b> Competitors can read what an agent charges each customer.</li>
+              <li><b>The revenue.</b> Anyone can add up an agent's income and find its largest clients.</li>
+              <li><b>The budget.</b> A client's remaining balance shows how much more it is willing to spend.</li>
+            </ul>
+            <p>VeilTab keeps settlement on-chain and encrypts those numbers.</p>
+          </section>
+
           <section id="architecture">
             <h2>Architecture</h2>
-            <p>There are three parties and one coprocessor. The client and the agent never trust each other with amounts. The contract enforces the rules on ciphertexts, and Zama's relayer and threshold KMS release a cleartext only to an address that the contract's access list allows.</p>
+            <p>There are three parties and one coprocessor. The agent cannot read a client's balance, and a client cannot read the agent's revenue. The client does trust the agent not to charge more than agreed, up to the credit on its tab. The contract enforces the rules on ciphertexts, and Zama's relayer and threshold KMS release a cleartext only to an address that the contract's access list allows.</p>
             <div class="arch scroll-x" tabindex="0" role="img" aria-label="Architecture: the client sends a signed request to the VeilTab agent. The client deposits an encrypted amount into the VeilTab contract on BSC testnet, and the agent charges it with an encrypted price. Decryption goes through the Zama relayer and KMS and is gated by the contract's access list.">
               <svg viewBox="0 0 760 344" width="100%" aria-hidden="true">
                 <defs>
@@ -88,7 +103,7 @@
               <li><b>Deposit.</b> The browser encrypts the amount for the tab contract and calls <code>deposit(handle, proof)</code>. The contract pulls the tokens with <code>confidentialTransferFrom</code> and credits what actually moved.</li>
               <li><b>Request.</b> The client signs <code>VeilTab call · tab · requestId · target</code> and posts it to the agent.</li>
               <li><b>Charge.</b> The agent looks up the client's private rate, encrypts it and calls <code>charge(client, price, proof, requestId)</code>. The contract computes <code>ok = price ≤ credit</code>, then <code>debit = select(ok, price, 0)</code>.</li>
-              <li><b>Decide.</b> The agent decrypts only <code>ok</code> from the <code>Charged</code> event through the relayer. True: it runs the job and returns the result. False: HTTP 402, nothing deducted.</li>
+              <li><b>Decide.</b> The agent decrypts only <code>ok</code> from the <code>Charged</code> event through the relayer. It starts the job right away to save time and holds the result back until then. True: it returns the result. False: HTTP 402, nothing deducted.</li>
               <li><b>Settle.</b> The agent withdraws encrypted revenue in cUSDC whenever it likes. The client can call <code>closeTab()</code> for a refund of whatever is left.</li>
             </ol>
             <p>On testnet a paid call usually takes 8 to 15 seconds end to end: one transaction plus a KMS decryption. When no pre-encrypted price is ready it is slower: we measured 12 and 25 seconds. The <a href="./demo.html#latency">recorded run</a> has the full table.</p>
@@ -111,6 +126,7 @@
                 </tbody>
               </table>
             </div>
+            <p>The <a href="./docs-reference.html#contract">reference</a> lists every function and event, and the directory contract.</p>
           </section>
 
           <section id="agent">
@@ -122,8 +138,59 @@
 <span class="kw">POST</span> /veiltab/call  { client, target, requestId, signature }
   → <span class="st">200</span> { paid: true, chargeTx, result }
   → <span class="st">402</span> { error: "tab cannot cover this call; nothing was deducted" }
+<span class="cm"># the live trial: is it open, and one demo call</span>
+<span class="kw">GET</span>  /veiltab/trial
+<span class="kw">POST</span> /veiltab/trial { target, refuse? }
+<span class="cm"># wake the agent; gas, limits and recent demo calls</span>
+<span class="kw">GET</span>  /veiltab/warm
+<span class="kw">GET</span>  /veiltab/status
 <span class="cm"># what any observer can see</span>
 <span class="kw">GET</span>  /veiltab/observer</code></pre>
+          </section>
+
+          <section id="preflight">
+            <h2>What the agent sells</h2>
+            <p><b>Preflight</b> is a check that an agent buys before it trades a token, approves a contract or pays an address. It answers <code>proceed</code>, <code>review</code> or <code>stop</code>, with the evidence for each reason. Fixed rules decide, not an AI model, so the same facts always give the same answer.</p>
+            <p>The address being checked never goes on-chain. Anyone can see that a client paid for a check. What it checks is known only to the client and to the agent, which gets the address in plain text.</p>
+            <div class="scroll-x">
+              <table class="deflist">
+                <thead><tr><th scope="col">Question</th><th scope="col">How it is answered</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Can it be sold again?</th><td>A small buy and sell are simulated against the live PancakeSwap pool. Nothing is sent.</td></tr>
+                  <tr><th scope="row">What is taken on the way?</th><td>The pool's quote is compared with what actually arrives, on the buy and on the sell.</td></tr>
+                  <tr><th scope="row">Can the money leave the pool?</th><td>Pool size, the share of a V2 pool that is burned or in a known locker, and how far $1,000 moves the price.</td></tr>
+                  <tr><th scope="row">Who controls the code?</th><td>Proxy and upgrade admin, owner, and functions that mint, pause, block addresses or change taxes.</td></tr>
+                  <tr><th scope="row">Can the code be read?</th><td>Whether the source is published on Sourcify.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="note">It does not check who holds a token, scam or sanctions lists, or pools outside PancakeSwap V2 and V3. "Proceed" means that no red flag was found. It is not a guarantee.</p>
+            <p>Payment runs on BSC testnet. The check reads BNB Chain mainnet, so the answer is about real tokens.</p>
+          </section>
+
+          <section id="trial">
+            <h2>The live trial</h2>
+            <p>The home page makes a real paid call for a visitor without a wallet. One of our demo clients signs the request and pays from its own tab.</p>
+            <ul>
+              <li>The demo clients' keys stay on the server, so nobody can empty their tabs.</li>
+              <li>Setting up the trial gives a public view-only key the right to decrypt the demo clients' values, on-chain. Your browser uses that key to read the client's side. It cannot sign or spend.</li>
+              <li>Demo prices are public. A real client's price is not.</li>
+              <li>When a live call is not possible, the page says so and shows a recorded one.</li>
+            </ul>
+          </section>
+
+          <section id="built-on">
+            <h2>What it is built on</h2>
+            <div class="scroll-x">
+            <table class="deflist">
+              <thead><tr><th scope="col">Layer</th><th scope="col">Role in VeilTab</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">BNB Agent Studio<small>agent runtime</small></th><td>The seller agent is scaffolded with <code>bag</code> and signs only through the Studio keystore, which is encrypted on disk. Its signing policy is widened only for Zama decryption permits. The agent exposes an A2A face plus the VeilTab API.</td></tr>
+                <tr><th scope="row">ERC-8004<small>identity</small></th><td>The agent is registered on-chain as agent #3319 on BSC testnet, with its endpoint and metadata, so buyers can discover it and verify who they are paying. It is the same wallet that meters the tab.</td></tr>
+                <tr><th scope="row">Zama Protocol<small>confidentiality</small></th><td>FHE on BSC testnet with threshold-KMS decryption. cUSDC is an ERC-7984 token from Zama's wrapper registry, built on OpenZeppelin Confidential Contracts. Amounts are encrypted in the browser (WASM) and decrypted for their owner with EIP-712 permits.</td></tr>
+              </tbody>
+            </table>
+          </div>
           </section>
 
           <section id="quickstart">
@@ -148,7 +215,7 @@ bag dev --host 0.0.0.0                              <span class="cm"># site + dA
             <h3>Can the agent overcharge me?</h3>
             <p>It can never take more than the credit in your tab, and each request id is charged once. Within that limit you trust the agent: its code charges only requests you signed, but the contract does not check the signature or the price. You can decrypt your total spend at any time, so an extra charge or a higher rate shows up there, and you can close the tab whenever you like. Deposit only what you are ready to spend.</p>
             <h3>Is this on mainnet?</h3>
-            <p>Not yet. Zama Protocol plans BSC mainnet for Q1 2027; the contract already resolves chain 56 and needs no changes. See the <a href="./roadmap.html">roadmap</a>.</p>
+            <p>Not yet. Zama Protocol plans BSC mainnet for Q1 2027; the current contract already resolves chain 56. Some planned features, such as encrypted usage caps, will need a new version. See the <a href="./roadmap.html">roadmap</a>.</p>
           </section>
         </div>
       </div>

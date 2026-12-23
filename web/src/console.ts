@@ -7,9 +7,9 @@ import registryRecord from "../../shared/deployments/bsc-testnet-registry.json";
 import { type Clear, decrypt, findClients, read } from "./seller/tabdata";
 import { $, addressLink, day, esc, kv, sealed, short, txLink } from "./seller/ui";
 import { connectBrowserWallet, connectTestKey, hasBrowserWallet, publicClient, type Session, testKey } from "./seller/wallet";
+import { FAUCET, walletProblem } from "./wallet";
 
 const REGISTRY = getAddress(registryRecord.registry);
-const FAUCET = '<a href="https://t.me/bnbchain_official_bot" target="_blank" rel="noopener">faucet bot</a>';
 const LISTING_TTL_DAYS = 90;
 const MAX_REPORTS = 12;
 
@@ -80,12 +80,10 @@ function explain(e: unknown): string {
     const revert = e.walk((x) => x instanceof ContractFunctionRevertedError) as ContractFunctionRevertedError | null;
     const known = REVERTS[revert?.data?.errorName ?? ""];
     if (known) return known;
-    if ((e.walk((x) => (x as { code?: number }).code === 4001) as unknown) !== null) return "You rejected the request in your wallet. Nothing was sent.";
   }
   const raw = (err.shortMessage ?? err.message ?? String(e)).split("\n")[0]!;
-  if (err.code === 4001 || /user rejected|user denied|rejected the request/i.test(raw)) return "You rejected the request in your wallet. Nothing was sent.";
-  if (/insufficient funds|exceeds the balance|gas required exceeds/i.test(raw)) return `Not enough tBNB for gas. Send about 0.005 tBNB to ${me ? esc(me.address) : "your address"} (${FAUCET}) and try again.`;
-  if (/failed to fetch|networkerror|load failed|http request failed/i.test(raw)) return "A network request failed. Check your connection and try again.";
+  const known = walletProblem(e, me && esc(me.address), "0.005");
+  if (known) return known;
   return esc(raw);
 }
 
@@ -194,7 +192,7 @@ function end(why: string) {
 
 $("connect-injected").onclick = () =>
   busy("connect-injected", "wallet", async () => {
-    say("wallet", "Approve the connection in your wallet, and the switch to BSC testnet if it asks.", "wait");
+    say("wallet", "Your wallet asks for up to two approvals: BSC testnet first, then your account.", "wait");
     await start(await connectBrowserWallet(() => end("Your wallet changed its account or network. Connect again to continue.")));
   });
 $("connect-test").onclick = () => busy("connect-test", "wallet", () => start(connectTestKey()));

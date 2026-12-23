@@ -115,7 +115,21 @@ function toc() {
   });
 }
 
+/** A box that scrolls sideways must be reachable by keyboard, and one that doesn't should not be a tab stop. */
+function scrollBoxes() {
+  const boxes = [...document.querySelectorAll<HTMLElement>(".scroll-x, pre")];
+  const io = new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      const box = target as HTMLElement;
+      if (box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1) box.tabIndex = 0;
+      else box.removeAttribute("tabindex");
+    }
+  });
+  boxes.forEach((b) => io.observe(b));
+}
+
 nav();
+scrollBoxes();
 copyButtons();
 statement();
 toc();

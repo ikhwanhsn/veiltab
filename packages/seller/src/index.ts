@@ -6,6 +6,7 @@ import { createHandler } from "./http.js";
 import type { Json } from "./protocol.js";
 import { Tab } from "./tab.js";
 
+export { accountFromKey } from "./key.js";
 export { BillingError, type PriceInput, type ResultStore } from "./billing.js";
 export { type Books, PeriodNotClosableError } from "./books.js";
 export type { Json, PaidBody, SellerInfo } from "./protocol.js";

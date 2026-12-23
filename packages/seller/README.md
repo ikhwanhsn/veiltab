@@ -8,11 +8,10 @@ Testnet software, not audited. Not on npm yet: inside this repository use `"@vei
 
 ```ts
 import { createServer } from "node:http";
-import { createSeller } from "@veiltab/seller";
-import { privateKeyToAccount } from "viem/accounts";
+import { accountFromKey, createSeller } from "@veiltab/seller";
 
 const seller = createSeller<{ text: string }>({
-  signer: privateKeyToAccount(process.env.SELLER_PRIVATE_KEY as `0x${string}`),
+  signer: accountFromKey(process.env.SELLER_PRIVATE_KEY),
   tab: "0xYourTab",
   name: "Translator",
   service: "English to Indonesian",

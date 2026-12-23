@@ -11,11 +11,11 @@
     <!--@nav-->
     <main id="main" class="wrap dapp">
       <header class="dapp__head">
-        <h1>Open a tab and pay the agent</h1>
-        <p class="lede">Deposit encrypted cUSDC, pay the live agent for one call, then compare what you can decrypt with what everyone else sees. Test tokens only.</p>
+        <h1>Pay an AI agent from your own wallet</h1>
+        <p class="lede">Four steps with free test money. At the end you can read your balance and everyone else sees only sealed values. No wallet at hand? <a href="./index.html#trial">Try it without one</a>.</p>
         <dl class="statusbar">
-          <div><dt class="label">Network</dt><dd id="net-status" data-state="ready">BSC testnet, chain 97</dd></div>
-          <div><dt class="label">Agent</dt><dd id="agent-pill" data-state="warming"><span id="agent-pill-text">Waking the agent: loading its wallet, the FHE key and its decryption permit…</span></dd></div>
+          <div><dt class="label">Network</dt><dd id="net-status" data-state="idle">BSC testnet, chain 97</dd></div>
+          <div><dt class="label">Agent</dt><dd id="agent-pill" data-state="warming"><span id="agent-pill-text">Waking up…</span></dd></div>
           <div><dt class="label">Wallet</dt><dd id="wallet-status" data-state="idle">Not connected</dd></div>
         </dl>
         <div class="alert" id="api-alert" role="alert" hidden>
@@ -28,34 +28,34 @@
         </div>
       </header>
 
-      <!--@trial-->
-
-      <h2 class="dapp__own">Or use your own wallet</h2>
-      <div class="dapp__grid">
+      <div class="dapp__grid flow">
         <section class="step" id="step-wallet" data-state="ready" aria-labelledby="h-wallet">
           <span class="step__n" aria-hidden="true">1</span>
           <div class="step__main">
-            <div class="step__title"><h2 id="h-wallet">Connect a wallet</h2><span class="step__state"></span></div>
-            <p class="step__what">Use a browser wallet, or a burner key that is created and kept in this browser. Either one needs a little tBNB for gas, from the <a href="https://t.me/bnbchain_official_bot" target="_blank" rel="noopener">faucet bot</a>.</p>
+            <div class="step__title"><h2 id="h-wallet"><button class="step__toggle" type="button" data-open-step="wallet" aria-expanded="true" aria-controls="body-wallet">Connect a wallet</button></h2><span class="step__state"></span></div>
+            <div class="step__body" id="body-wallet">
+            <p class="step__what">Use your browser wallet, or a throwaway key that this page creates and keeps in this browser. Either one needs about 0.002 tBNB for gas, free from the <a href="https://t.me/bnbchain_official_bot" target="_blank" rel="noopener">BNB Chain faucet bot</a>.</p>
             <div class="actions">
               <button class="btn btn--primary" id="connect-injected" type="button">Connect browser wallet</button>
-              <button class="btn" id="connect-burner" type="button">Use a burner key</button>
+              <button class="btn" id="connect-burner" type="button">Use a throwaway key</button>
             </div>
             <p class="msg" data-msg="wallet" role="status" hidden></p>
             <dl class="kv" id="wallet"></dl>
-            <button class="btn btn--sm step__aux" id="wallet-refresh" type="button" hidden>Refresh balances</button>
+            <div class="actions" id="wallet-more" hidden><button class="btn btn--sm" id="wallet-refresh" type="button">Refresh balances</button><button class="btn btn--sm" id="wallet-forget" type="button">Disconnect</button></div>
+            </div>
           </div>
         </section>
 
         <section class="step" id="step-fund" data-state="locked" aria-labelledby="h-fund">
           <span class="step__n" aria-hidden="true">2</span>
           <div class="step__main">
-            <div class="step__title"><h2 id="h-fund">Fund the tab</h2><span class="step__state"><span class="lock">Connect a wallet first</span></span></div>
-            <p class="step__what">Four steps, five transactions the first time: mint test USDC, shield it into cUSDC (ERC-7984, an approval and a wrap), let the tab pull it, then deposit an amount that is encrypted in your browser. Everyone can see the amount you shield, so shield more than you deposit. The rest stays in your wallet as cUSDC for later deposits.</p>
+            <div class="step__title"><h2 id="h-fund"><button class="step__toggle" type="button" data-open-step="fund" aria-expanded="false" aria-controls="body-fund">Put money in your tab</button></h2><span class="step__state"><span class="lock">Connect a wallet first</span></span></div>
+            <div class="step__body" id="body-fund" hidden>
+            <p class="step__what">One click mints test USDC, shields it into its encrypted form (cUSDC) and deposits part of it. It takes up to five transactions the first time. Everyone can see how much you shield, so shield more than you deposit; the rest stays in your wallet.</p>
             <div class="row">
               <label class="field"><span class="label">Shield (public)</span><span class="field__box"><input id="shield" type="number" inputmode="decimal" min="0" step="0.1" value="5" disabled /><em>USDC</em></span></label>
               <label class="field"><span class="label">Deposit (encrypted)</span><span class="field__box"><input id="amount" type="number" inputmode="decimal" min="0.1" step="0.1" value="1" disabled /><em>cUSDC</em></span></label>
-              <button class="btn btn--primary" id="fund" type="button" disabled>Fund tab</button>
+              <button class="btn btn--primary" id="fund" type="button" disabled>Fund my tab</button>
             </div>
             <p class="hint" id="fund-hint"></p>
             <ol class="substeps" id="fund-steps" hidden>
@@ -65,17 +65,19 @@
               <li data-sub="deposit"><span>Encrypt the amount and deposit</span><em></em></li>
             </ol>
             <p class="msg" data-msg="fund" role="status" hidden></p>
+            </div>
           </div>
         </section>
 
         <section class="step" id="step-call" data-state="locked" aria-labelledby="h-call">
           <span class="step__n" aria-hidden="true">3</span>
           <div class="step__main">
-            <div class="step__title"><h2 id="h-call">Call the agent</h2><span class="step__state"><span class="lock">Connect a wallet first</span></span></div>
-            <p class="step__what">You sign a request. The agent charges your tab with an encrypted price, learns only whether the charge was covered, then runs the job: Preflight, a check of any token, contract or wallet on BNB Chain mainnet.</p>
+            <div class="step__title"><h2 id="h-call"><button class="step__toggle" type="button" data-open-step="call" aria-expanded="false" aria-controls="body-call">Buy a check</button></h2><span class="step__state"><span class="lock">Connect a wallet first</span></span></div>
+            <div class="step__body" id="body-call" hidden>
+            <p class="step__what">Before you trade a token or pay an address, our agent checks it on BNB Chain mainnet: can it be sold again, what is taken on the way, who controls it. You sign the request; the agent charges your tab at a price that stays encrypted.</p>
             <div class="row">
               <label class="field field--grow"><span class="label">Token, contract or wallet to check</span><span class="field__box"><input id="target" value="0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82" placeholder="0x…" autocomplete="off" spellcheck="false" disabled /></span></label>
-              <button class="btn btn--primary" id="call" type="button" disabled>Call agent</button>
+              <button class="btn btn--primary" id="call" type="button" disabled>Pay for a check</button>
             </div>
             <p class="hint">A call usually takes 8 to 15 s, most of it waiting for the decryption. It can take up to 25 s when the agent has no pre-encrypted price ready.</p>
             <p class="msg" data-msg="call" role="status" hidden></p>
@@ -85,11 +87,26 @@
                 <li data-stage="encrypting"><b>Encrypt price</b><span>The agent picks a one-time FHE ciphertext of your private price.</span><time></time></li>
                 <li data-stage="charging"><b>Charge on-chain</b><span><code>credit −= select(price ≤ credit, price, 0)</code></span><time></time></li>
                 <li data-stage="decrypting"><b>Decrypt outcome</b><span>The Zama KMS reveals only covered: yes or no, to the agent. Usually 5 to 14 s.</span><time></time></li>
-                <li data-stage="serving"><b>Serve result</b><span>The job runs only if the charge was covered.</span><time></time></li>
+                <li data-stage="serving"><b>Serve result</b><span>The answer is released only if the charge was covered.</span><time></time></li>
               </ol>
               <p class="receipt__total"><span>Total</span><time id="call-total"></time></p>
             </div>
             <div id="result" class="result" aria-live="polite"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="step" id="step-close" data-state="locked" aria-labelledby="h-close">
+          <span class="step__n" aria-hidden="true">4</span>
+          <div class="step__main">
+            <div class="step__title"><h2 id="h-close"><button class="step__toggle" type="button" data-open-step="close" aria-expanded="false" aria-controls="body-close">Take the rest back</button></h2><span class="step__state"><span class="lock">Connect a wallet first</span></span></div>
+            <div class="step__body" id="body-close" hidden>
+            <p class="step__what">One transaction returns the credit that is left to your wallet as cUSDC. You can open the tab again later.</p>
+            <div class="actions">
+              <button class="btn" id="close" type="button" disabled>Close tab and refund</button>
+            </div>
+            <p class="msg" data-msg="close" role="status" hidden></p>
+            </div>
           </div>
         </section>
 
@@ -109,7 +126,7 @@
                 <tr><th scope="row">Last call covered</th><td id="pub-ok"><span class="muted">–</span></td><td id="prv-ok"><span class="muted">–</span></td></tr>
                 <tr><th scope="row">Calls charged</th><td id="pub-count"><span class="muted">–</span></td><td><span class="muted">public</span></td></tr>
                 <tr><th scope="row">cUSDC in your wallet</th><td id="pub-wallet"><span class="muted">–</span></td><td id="prv-wallet"><span class="muted">–</span></td></tr>
-                <tr><th scope="row">Price per call</th><td><span class="muted">never on-chain in clear</span></td><td><span class="muted">agent only</span></td></tr>
+                <tr><th scope="row">Price per call</th><td><span class="muted">never on-chain in clear</span></td><td><span class="muted">see it in Total spent</span></td></tr>
               </tbody>
             </table>
             <div class="actions">
@@ -120,25 +137,13 @@
           </div>
           <p class="st__foot">Decrypting asks for one EIP-712 signature and no gas. The Zama KMS re-encrypts these values for this browser only; it takes a few seconds.</p>
         </aside>
-
-        <section class="step" id="step-close" data-state="locked" aria-labelledby="h-close">
-          <span class="step__n" aria-hidden="true">4</span>
-          <div class="step__main">
-            <div class="step__title"><h2 id="h-close">Close the tab</h2><span class="step__state"><span class="lock">Connect a wallet first</span></span></div>
-            <p class="step__what">One transaction refunds whatever credit is left to your wallet as cUSDC. You can open a new tab afterwards.</p>
-            <div class="actions">
-              <button class="btn" id="close" type="button" disabled>Close tab and refund</button>
-            </div>
-            <p class="msg" data-msg="close" role="status" hidden></p>
-          </div>
-        </section>
       </div>
 
       <section class="feed" aria-labelledby="h-feed">
         <div class="feed__head">
           <div>
-            <h2 id="h-feed">Public feed</h2>
-            <p class="step__what">Every event of the VeilTab contract that an indexer or a competitor can read. It has addresses and ciphertext handles, and no amounts, prices or balances. <span id="feed-range"></span></p>
+            <h2 id="h-feed">What everyone else sees</h2>
+            <p class="step__what">What a competitor can read about all of this: addresses and sealed values, with no amounts, prices or balances. <span id="feed-range"></span></p>
           </div>
           <button class="btn btn--sm" id="refresh" type="button">Refresh</button>
         </div>

@@ -25,7 +25,7 @@ const startedAt = Date.now();
  * The public status report. Every figure is read from the chain or was measured by this agent. Call times come from demo
  * calls only: whether a customer's call was covered is private, and its duration would hint at it.
  */
-export async function statusReport(agent: VeilTabAgent | null, guard: Guard, trial: Trial, tab: { read: VeilTabAgent["read"]; address: Address; agent: Address }) {
+export async function statusReport(agent: VeilTabAgent | null, guard: Guard, trial: Trial, trialReady: boolean, tab: { read: VeilTabAgent["read"]; address: Address; agent: Address }) {
   const [gas, usage, block, openedAt, minPeriod, reports, auditor, recent, warmUps, trialAddresses] = await Promise.all([
     guard.gasLeft(),
     guard.charges(),
@@ -52,7 +52,8 @@ export async function statusReport(agent: VeilTabAgent | null, guard: Guard, tri
     warmUps: (warmUps ?? []).slice(0, 30),
     gas: { tbnb: gas.wei.toString(), chargesLeft: gas.chargesLeft, gasPerCharge: GAS_PER_CHARGE.toString(), level: gasLevel(gas.chargesLeft), warnBelow: LIMITS.warnBelow },
     lastHour: { charges: usage.clients.length, demo: usage.clients.filter((c) => demo.has(c)).length, limits: { demo: LIMITS.trialPerHour, other: LIMITS.directPerHour, perClient: LIMITS.clientPerHour } },
-    taking: { demo: admit("trial", use) === null, other: admit("direct", use) === null },
+    trialReady,
+    taking: { demo: trialReady && admit("trial", use) === null, other: admit("direct", use) === null },
     demoCalls: recent.map(({ at, chargeTx, covered, timings }) => ({ at, chargeTx, covered, timings })),
     period: {
       closed: Number(reports),

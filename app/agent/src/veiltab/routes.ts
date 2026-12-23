@@ -176,7 +176,8 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
   router.get("/status", async (_req, res) => {
     try {
       const a = getAgent();
-      const report = await statusReport(a, getGuard(), getTrial(), { read: a.read.bind(a), address: a.tab, agent: a.account.address });
+      const t = getTrial();
+      const report = await statusReport(a, getGuard(), t, await trialReady((await t.addresses())[0]!), { read: a.read.bind(a), address: a.tab, agent: a.account.address });
       res.set("cache-control", "public, max-age=0, s-maxage=10").json(report);
     } catch (e) {
       fail(res, 503, "status unavailable", e);

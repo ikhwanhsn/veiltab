@@ -6,7 +6,7 @@
   "type": "module",
   "keywords": ["ai-agents", "payments", "fhe", "zama", "erc-7984", "erc-8004", "bnb-chain", "privacy"],
   "repository": { "type": "git", "url": "git+https://github.com/ikhwanhsn/veiltab.git", "directory": "packages/client" },
-  "homepage": "https://veiltab.vercel.app/docs.html",
+  "homepage": "https://github.com/ikhwanhsn/veiltab/tree/main/packages/client#readme",
   "bugs": "https://github.com/ikhwanhsn/veiltab/issues",
   "engines": { "node": ">=22" },
   "sideEffects": false,

@@ -1,5 +1,5 @@
 import "./app.css";
-import "./trial.js";
+import "./trial.css";
 import { ZamaSDK, indexedDBStorage } from "@zama-fhe/sdk";
 import { bscTestnet as fheBscTestnet, type FheChain } from "@zama-fhe/sdk/chains";
 import { createConfig } from "@zama-fhe/sdk/viem";
@@ -25,13 +25,20 @@ import {
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import { paidCall, secs, stageTracker } from "./paidCall.js";
+import { RUN } from "./recorded.js";
 import { esc, reportHtml } from "./report.js";
+import { connectAccount, FAUCET, forgetSite, injectedWallet, RPC, SCAN, switchToTestnet, walletProblem } from "./wallet.js";
 
-const RPC = "https://bsc-testnet-rpc.publicnode.com";
-const SCAN = "https://testnet.bscscan.com";
 const USDC: Address = "0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC";
 const CUSDC: Address = "0xbD875FBC6048461f703691793049Da082CeF9e78";
-const FAUCET = '<a href="https://t.me/bnbchain_official_bot" target="_blank" rel="noopener">faucet bot</a>';
+/**
+ * What a wallet needs in hand before a first deposit. The transactions cost less, but MetaMask reserves up to 0.0007 tBNB for
+ * the last of them, after paying about 0.0005 for the others.
+ */
+const minGas = () => parseEther(injected ? "0.0012" : "0.0004");
+const GAS_ADVICE = "0.002";
+/** Which wallet to bring back after a reload. */
+const REMEMBER = "veiltab-wallet";
 
 const tabAbi = parseAbi([
   "function deposit(bytes32 encAmount, bytes inputProof) returns (bytes32)",
@@ -82,14 +89,26 @@ const tx = (h: Hex) => `<a class="mono" href="${SCAN}/tx/${h}" target="_blank" r
 
 /** Turn a wallet, RPC or network error into one sentence a person can act on. */
 function explain(e: unknown): string {
-  const err = e as { code?: number; shortMessage?: string; message?: string; cause?: { code?: number } };
-  const raw = (err.shortMessage ?? err.message ?? String(e)).split("\n")[0]!;
-  if (err.code === 4001 || err.cause?.code === 4001 || /user rejected|user denied|rejected the request/i.test(raw)) return "You rejected the request in your wallet. Nothing was sent.";
-  if (/insufficient funds|exceeds the balance|gas required exceeds/i.test(raw)) {
-    return `Not enough tBNB for gas. Send about 0.005 tBNB to ${account ? esc(addr()) : "your address"} (${FAUCET}) and try again.`;
+  return walletProblem(e, account ? addr() : null, GAS_ADVICE) ?? esc(((e as { shortMessage?: string }).shortMessage ?? (e as Error).message ?? String(e)).split("\n")[0]!);
+}
+
+const FLOW = ["wallet", "fund", "call", "close"] as const;
+/** One step is open at a time. The others keep their title, their state and a way to open them. */
+function openStep(open: (typeof FLOW)[number]) {
+  for (const scope of FLOW) {
+    $(`body-${scope}`).hidden = scope !== open;
+    document.querySelector(`[data-open-step="${scope}"]`)!.setAttribute("aria-expanded", String(scope === open));
   }
-  if (/failed to fetch|networkerror|load failed/i.test(raw)) return "A network request failed. Check your connection and try again.";
-  return esc(raw);
+}
+document.querySelectorAll<HTMLElement>("[data-open-step]").forEach((b) => (b.onclick = () => openStep(b.dataset.openStep as (typeof FLOW)[number])));
+
+/** Opens the step this wallet needs next: gas first, then a funded tab, then a call. */
+let hasTab = false;
+let gas = 0n;
+function openNext() {
+  if (lockReason()) return openStep("wallet");
+  if (hasTab) setStep("fund", "done");
+  openStep(hasTab ? "call" : gas < minGas() ? "wallet" : "fund");
 }
 
 /** Why the steps after "connect" cannot run yet, or "" when they can. */
@@ -142,7 +161,7 @@ function needWallet() {
   if (wrongChain) throw new Error("Your wallet is on another network. Switch it to BSC testnet first.");
 }
 
-function setup(wc: WalletClient, acct: Account | Address, kind: "browser wallet" | "burner key") {
+function setup(wc: WalletClient, acct: Account | Address, kind: "browser wallet" | "throwaway key") {
   walletClient = wc;
   account = acct;
   const fheChain = { ...fheBscTestnet, network: RPC } as const satisfies FheChain;
@@ -162,10 +181,13 @@ function setup(wc: WalletClient, acct: Account | Address, kind: "browser wallet"
   status.textContent = `${shortHex(addr())} (${kind})`;
   status.dataset.state = "ready";
   $("tab-owner").innerHTML = `Tab of <span class="mono">${shortHex(addr())}</span> with the VeilTab agent`;
-  $("wallet-refresh").hidden = false;
+  $("wallet-more").hidden = false;
+  localStorage.setItem(REMEMBER, kind);
+  hasTab = false;
   setStep("wallet", "done");
+  if (stepEl("fund").dataset.state === "done") setStep("fund", "ready");
   refreshLocks();
-  return showWallet();
+  return showWallet().then(openNext);
 }
 
 function kv(id: string, rows: [string, string][]) {
@@ -184,8 +206,9 @@ async function showWallet() {
     ["Public test USDC", `${formatUnits(usdc, 6)} USDCMock`],
     ["Tab contract", info ? `<a href="${SCAN}/address/${info.tab}" target="_blank" rel="noopener">${info.tab}</a>` : "unknown: agent API unreachable"],
   ]);
-  if (bnb < parseEther("0.001")) {
-    say("wallet", `This address has ${formatEther(bnb)} tBNB, which is not enough for gas. Send about 0.005 tBNB to it (${FAUCET}), then press Refresh balances. Signing a call and decrypting need no gas.`, "wait");
+  gas = bnb;
+  if (bnb < minGas()) {
+    say("wallet", `One thing left: gas. This address has ${formatEther(bnb)} tBNB. Get about ${GAS_ADVICE} for it from the ${FAUCET}, then press Refresh balances.`, "wait");
   } else if (msgEl("wallet").dataset.tone === "wait") {
     say("wallet", "Gas received.", "ok");
   }
@@ -206,17 +229,6 @@ async function send(address: Address, abi: readonly unknown[], functionName: str
   return hash;
 }
 
-async function switchToTestnet(eth: EIP1193Provider) {
-  try {
-    await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x61" }] });
-  } catch {
-    await eth.request({
-      method: "wallet_addEthereumChain",
-      params: [{ chainId: "0x61", chainName: "BNB Smart Chain Testnet", nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 }, rpcUrls: [RPC], blockExplorerUrls: [SCAN] }],
-    });
-  }
-}
-
 /** A browser wallet can change network at any time; say so instead of letting the next transaction fail. */
 async function checkChain() {
   if (!injected) return;
@@ -228,6 +240,7 @@ async function checkChain() {
   net.textContent = wrongChain ? `Wrong network: chain ${id}` : "BSC testnet, chain 97";
   net.dataset.state = wrongChain ? "bad" : "ready";
   refreshLocks();
+  if (wrongChain) openStep("wallet");
 }
 
 function disconnect(why: string) {
@@ -237,7 +250,16 @@ function disconnect(why: string) {
   wrongChain = false;
   $("net-alert").hidden = true;
   $("wallet").innerHTML = "";
-  $("wallet-refresh").hidden = true;
+  $("wallet-more").hidden = true;
+  localStorage.removeItem(REMEMBER);
+  for (const scope of ["fund", "call", "tab", "close"] as const) say(scope, "");
+  $("result").innerHTML = "";
+  $("call-receipt").hidden = $("fund-steps").hidden = true;
+  for (const cell of ["credit", "spent", "ok", "count", "wallet"]) $(`pub-${cell}`).innerHTML = `<span class="muted">–</span>`;
+  for (const id of PRIVATE_CELLS) $(id).innerHTML = `<span class="muted">–</span>`;
+  const net = $("net-status");
+  net.textContent = "BSC testnet, chain 97";
+  net.dataset.state = "idle";
   const status = $("wallet-status");
   status.textContent = "Not connected";
   status.dataset.state = "idle";
@@ -245,6 +267,7 @@ function disconnect(why: string) {
   setStep("wallet", "ready");
   say("wallet", why);
   refreshLocks();
+  openStep("wallet");
 }
 
 let listening: EIP1193Provider | null = null;
@@ -267,46 +290,58 @@ function watchWallet(eth: EIP1193Provider) {
   });
 }
 
+async function useInjected(eth: EIP1193Provider, a: Address) {
+  injected = eth;
+  watchWallet(eth);
+  say("wallet", "Wallet connected.", "ok");
+  await setup(createWalletClient({ account: a, chain: bscTestnet, transport: custom(eth) }), a, "browser wallet");
+  await checkChain();
+}
+
+async function useThrowaway() {
+  let key = localStorage.getItem("veiltab-burner") as Hex | null;
+  const fresh = !key;
+  if (!key) {
+    key = generatePrivateKey();
+    localStorage.setItem("veiltab-burner", key);
+  }
+  const acct = privateKeyToAccount(key);
+  injected = null;
+  wrongChain = false;
+  $("net-alert").hidden = true;
+  const net = $("net-status");
+  net.textContent = "BSC testnet, chain 97";
+  net.dataset.state = "ready";
+  say("wallet", `${fresh ? "New key created" : "Key loaded"}. It is stored in this browser only: use it for test funds and nothing else.`, "ok");
+  await setup(createWalletClient({ account: acct, chain: bscTestnet, transport: http(RPC) }), acct, "throwaway key");
+}
+
 $("connect-injected").onclick = () =>
   busy("connect-injected", "wallet", async () => {
-    const eth = (window as unknown as { ethereum?: EIP1193Provider }).ethereum;
+    const eth = injectedWallet();
     if (!eth) {
-      say("wallet", "No browser wallet was found. Install MetaMask or another EVM wallet and reload, or use a burner key: it is created in this browser and needs about 0.005 tBNB for gas.", "bad");
+      say("wallet", "No browser wallet was found. Install MetaMask or another EVM wallet and reload, or use a throwaway key.", "bad");
       return;
     }
-    say("wallet", "Approve the connection in your wallet. If it asks, also approve switching to BSC testnet.", "wait");
-    const [a] = await eth.request({ method: "eth_requestAccounts" });
-    await switchToTestnet(eth);
-    injected = eth;
-    watchWallet(eth);
-    say("wallet", "Wallet connected.", "ok");
-    await setup(createWalletClient({ account: getAddress(a!), chain: bscTestnet, transport: custom(eth) }), getAddress(a!), "browser wallet");
-    await checkChain();
+    say("wallet", "Your wallet asks for up to two approvals: BSC testnet first, then your account.", "wait");
+    await useInjected(eth, await connectAccount(eth));
   });
 
-$("connect-burner").onclick = () =>
-  busy("connect-burner", "wallet", async () => {
-    let key = localStorage.getItem("veiltab-burner") as Hex | null;
-    const fresh = !key;
-    if (!key) {
-      key = generatePrivateKey();
-      localStorage.setItem("veiltab-burner", key);
-    }
-    const acct = privateKeyToAccount(key);
+$("connect-burner").onclick = () => busy("connect-burner", "wallet", useThrowaway);
+
+$("wallet-forget").onclick = () =>
+  busy("wallet-forget", "wallet", async () => {
+    const eth = injected;
     injected = null;
-    wrongChain = false;
-    $("net-alert").hidden = true;
-    const net = $("net-status");
-    net.textContent = "BSC testnet, chain 97";
-    net.dataset.state = "ready";
-    say("wallet", `${fresh ? "New burner key created" : "Burner key loaded"}. It is stored in this browser only: use it for test funds and nothing else.`, "ok");
-    await setup(createWalletClient({ account: acct, chain: bscTestnet, transport: http(RPC) }), acct, "burner key");
+    disconnect("Disconnected.");
+    if (eth) await forgetSite(eth);
   });
 
 $("wallet-refresh").onclick = () =>
   busy("wallet-refresh", "wallet", async () => {
     await showWallet();
     setStep("wallet", "done");
+    openNext();
   });
 
 $("net-switch").onclick = async () => {
@@ -318,6 +353,7 @@ $("net-switch").onclick = async () => {
     return;
   }
   await checkChain();
+  if (!wrongChain) openNext();
 };
 
 type FundStep = "mint" | "shield" | "operator" | "deposit";
@@ -337,7 +373,9 @@ function fundAmounts() {
 function fundHint() {
   const { shield, deposit } = fundAmounts();
   $("fund-hint").textContent =
-    shield === 0n
+    shield < 0n || deposit < 0n
+      ? "Enter amounts of zero or more."
+      : shield === 0n
       ? "Nothing new to shield: the deposit comes from cUSDC already in your wallet and no amount is published."
       : shield === deposit
         ? "Both amounts are equal, so anyone can guess your deposit from the shielded amount. Shield more to hide it."
@@ -358,6 +396,8 @@ $("fund").onclick = () =>
     needWallet();
     const { shield, deposit: units } = fundAmounts();
     if (units <= 0n) throw new Error("Enter a deposit above zero.");
+    if (shield < 0n) throw new Error("Enter zero or more to shield.");
+    if ((await publicClient.getBalance({ address: addr() })) < minGas()) throw new Error("insufficient funds");
     if (shield < units) {
       say("fund", "Checking that your wallet holds enough cUSDC for this deposit…", "wait");
       const held = await walletCusdc();
@@ -365,7 +405,7 @@ $("fund").onclick = () =>
     }
     $("fund-steps").hidden = false;
     FUND_STEPS.forEach((s) => fundStep(s, "todo"));
-    say("fund", injected ? "Confirm each transaction in your wallet as it appears." : "Sending up to five transactions from the burner key. Keep this tab open.", "wait");
+    say("fund", injected ? "Confirm each transaction in your wallet as it appears." : "Sending up to five transactions. Keep this page open.", "wait");
     let current: FundStep = "mint";
     const enter = (s: FundStep, note: string) => fundStep((current = s), "active", note);
     try {
@@ -395,8 +435,11 @@ $("fund").onclick = () =>
       fundStep("deposit", "active", "waiting for the transaction…");
       const h = await send(info!.tab, tabAbi, "deposit", [encryptedValues[0], inputProof]);
       fundStep("deposit", "done", tx(h));
-      say("fund", `Tab funded. The deposit ${tx(h)} carries a ciphertext handle instead of an amount.`, "ok");
+      hasTab = true;
+      say("fund", `Tab funded. The deposit ${tx(h)} carries a sealed value instead of an amount.`, "ok");
+      say("call", `Your tab is funded. Open the <a href="${SCAN}/tx/${h}" target="_blank" rel="noopener">deposit</a>: there is no amount in it.`, "ok");
       setStep("fund", "done");
+      window.setTimeout(openNext, 1200);
     } catch (e) {
       fundStep(current, "failed", "failed");
       throw e;
@@ -420,12 +463,19 @@ ${raw}`;
 }
 
 function refusalText(status: number, body: Record<string, any>, charge: string): string {
-  if (body.code === "no_tab") return "<b>You have no tab yet</b>Nothing was charged (HTTP 402). Fund the tab in step 2, then call again.";
-  if (body.code === "unchanged_since_refusal") return `<b>Refused: your tab cannot cover this call</b>Your tab has not changed since it was last refused, so the agent sent no new charge. Fund it in step 2, then call again.${charge.replace("Charge transaction", "Last charge")}`;
-  if (status === 402) return `<b>Refused: your tab cannot cover this call</b>Nothing was deducted (HTTP 402). Fund the tab in step 2, then call again.${charge} On-chain, this charge looks the same as a paid one.`;
+  if (body.code === "no_tab") return "<b>You have no tab yet</b>Nothing was charged (HTTP 402). <a href='#step-fund' data-to-fund>Put money in it</a>, then try again.";
+  if (body.code === "unchanged_since_refusal") return `<b>Refused: your tab cannot cover this call</b>Your tab has not changed since it was last refused, so the agent sent no new charge. <a href='#step-fund' data-to-fund>Put money in it</a>, then try again.${charge.replace("Charge transaction", "Last charge")}`;
+  if (status === 402) return `<b>Refused: your tab cannot cover this call</b>Nothing was deducted (HTTP 402). <a href='#step-fund' data-to-fund>Put money in it</a>, then try again.${charge} On-chain, this charge looks the same as a paid one.`;
   if (status === 429 || status === 503) return `<b>The agent is not taking this call right now</b>${esc(body.error ?? "")}${body.retryAfterSeconds ? ` Try again in about ${Math.ceil(body.retryAfterSeconds / 60)} min.` : ""}`;
   return `<b>The call failed (HTTP ${status})</b>${esc(body.error ?? "The agent returned an error.")}`;
 }
+
+$("result").addEventListener("click", (e) => {
+  if (!(e.target as HTMLElement).closest("[data-to-fund]")) return;
+  e.preventDefault();
+  openStep("fund");
+  document.querySelector<HTMLElement>('[data-open-step="fund"]')!.focus();
+});
 
 $("call").onclick = () =>
   busy("call", "call", async () => {
@@ -440,15 +490,16 @@ $("call").onclick = () =>
     $("result").innerHTML = "";
     say("call", injected ? "Confirm the signature in your wallet." : "Signing the request…", "wait");
     stages.enter("signing");
-    const started = performance.now();
+    let started = performance.now();
     let outcome: "served" | "refused" | "failed" = "failed";
     try {
       const signature = await walletClient!.signMessage({ account: account as never, message });
-      say("call", "Request sent. Waiting for the agent: usually about 8 s.", "wait");
+      started = performance.now(); // the time you took to confirm is not the agent's
+      say("call", "Request sent. The agent usually answers in 8 to 15 s.", "wait");
       const { status, body } = await paidCall("/veiltab/call", { client: addr(), target, requestId, signature, service: "preflight" }, (stage) => stages.enter(stage));
       outcome = status === 200 ? "served" : status === 402 ? "refused" : "failed";
       renderResult(status, performance.now() - started, body);
-      say("call", "");
+      say("call", outcome === "served" ? "Now press Decrypt my tab: only you can read what this cost." : "", "ok");
       setStep("call", outcome === "served" ? "done" : outcome === "refused" ? "refused" : "error");
     } finally {
       stages.finish(outcome);
@@ -470,6 +521,7 @@ async function showPublic() {
     publicClient.readContract({ address: info.tab, abi: tabAbi, functionName: "chargeCount", args: [a] }),
     publicClient.readContract({ address: CUSDC, abi: cTokenAbi, functionName: "confidentialBalanceOf", args: [a] }),
   ]);
+  hasTab = BigInt(credit) !== 0n;
   $("pub-credit").innerHTML = sealed(credit);
   $("pub-spent").innerHTML = sealed(spent);
   $("pub-ok").innerHTML = sealed(lastOk);
@@ -494,7 +546,7 @@ $("decrypt").onclick = () =>
     );
     const held = await publicClient.readContract({ address: CUSDC, abi: cTokenAbi, functionName: "confidentialBalanceOf", args: [a] });
     const live = handles.filter((h) => BigInt(h) !== 0n);
-    if (live.length === 0 && BigInt(held) === 0n) throw new Error("There is nothing to decrypt yet. Fund the tab first.");
+    if (live.length === 0 && BigInt(held) === 0n) throw new Error("There is nothing to decrypt yet. Put money in the tab first.");
     say("tab", `${injected ? "Sign the decryption permit (EIP-712) in your wallet, then wait" : "Signing the decryption permit (EIP-712) and waiting"} for the Zama KMS. This takes a few seconds.`, "wait");
     const entries: { encryptedValue: Hex; contractAddress: Address }[] = live.map((encryptedValue) => ({ encryptedValue, contractAddress: info!.tab }));
     if (BigInt(held) !== 0n) entries.push({ encryptedValue: held, contractAddress: CUSDC });
@@ -538,7 +590,12 @@ async function loadEvents() {
     });
     $("feed-range").textContent = data.fromBlock && data.toBlock ? `Showing blocks ${data.fromBlock} to ${data.toBlock}.` : "";
     if (rows.length) tbody.innerHTML = rows.join("");
-    else empty("No tab events in this block range. Fund a tab or call the agent and one appears here.");
+    else {
+      const row = (event: string, tx: string, block: number, payload: string) =>
+        `<tr><td><a href="${SCAN}/tx/${tx}" target="_blank" rel="noopener">${event}</a></td><td>${block}</td><td>${RUN.client.slice(0, 10)}…</td><td>${payload}</td></tr>`;
+      $("feed-range").textContent = "Nothing happened on this contract recently. These are the events of a recorded run, 22 Dec 2026, on the first VeilTab contract.";
+      tbody.innerHTML = [...RUN.calls.map((c) => row("Charged", c.tx, c.block, `ok: ${c.ok}`)).reverse(), row("TabFunded", RUN.deposit.tx, RUN.deposit.block, `credited: ${RUN.deposit.credited}`)].join("");
+    }
   } catch (e) {
     console.error(e);
     empty("The feed could not be loaded. Press Refresh to try again.");
@@ -564,17 +621,17 @@ async function warmAgent() {
   const text = $("agent-pill-text");
   const started = performance.now();
   pill.dataset.state = "warming";
-  text.textContent = "Waking the agent: loading its wallet, the FHE key and its decryption permit…";
+  text.textContent = "Waking up, up to 25 s…";
   try {
     const res = await fetch("/veiltab/warm", { cache: "no-store" });
     const body = (await res.json()) as { warm?: boolean; cold?: boolean };
     if (!res.ok || !body.warm) throw new Error();
     const took = ((performance.now() - started) / 1000).toFixed(1);
     pill.dataset.state = "ready";
-    text.textContent = body.cold ? `Ready: cold start absorbed in ${took} s, before your first call` : `Warm (${took} s): wallet, FHE key and permit loaded`;
+    text.textContent = body.cold ? `Ready, woken up in ${took} s` : "Ready";
   } catch {
     pill.dataset.state = "down";
-    text.textContent = "Warm-up failed; the first call may take longer";
+    text.textContent = "Slow to wake; the first call may take longer";
   }
 }
 
@@ -600,13 +657,24 @@ $("api-retry").onclick = () =>
     await loadInfo();
   });
 
-/** Wallets inject a little after load. With none present, lead with the burner key. */
-window.setTimeout(() => {
-  if ((window as unknown as { ethereum?: unknown }).ethereum || account) return;
-  $("connect-burner").classList.add("btn--primary");
-  $("connect-injected").classList.remove("btn--primary");
-  if (msgEl("wallet").hidden) say("wallet", "No browser wallet detected. A burner key works for everything on this page.");
-}, 1200);
-
 void warmAgent();
 await loadInfo();
+
+/** After a reload, bring back the wallet that was connected, without asking for anything. */
+async function restore() {
+  const kind = localStorage.getItem(REMEMBER);
+  if (kind === "throwaway key") return useThrowaway();
+  const eth = injectedWallet();
+  if (kind !== "browser wallet" || !eth) return;
+  const [a] = await eth.request({ method: "eth_accounts" });
+  if (a) await useInjected(eth, getAddress(a));
+}
+
+/** Wallets inject a little after load. With none present, lead with the throwaway key. */
+window.setTimeout(async () => {
+  await restore().catch(console.error);
+  if (injectedWallet() || account) return;
+  $("connect-burner").classList.add("btn--primary");
+  $("connect-injected").classList.remove("btn--primary");
+  if (msgEl("wallet").hidden) say("wallet", "No browser wallet found. A throwaway key works for everything on this page.");
+}, 600);

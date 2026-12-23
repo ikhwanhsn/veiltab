@@ -1,10 +1,15 @@
-import { REGISTRY } from "@veiltab/seller";
+import { accountFromKey, REGISTRY } from "@veiltab/seller";
 import { registryAbi } from "@veiltab/seller/registry";
 import { createPublicClient, createWalletClient, http, parseEventLogs } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 
-const account = privateKeyToAccount(process.env.SELLER_PRIVATE_KEY as `0x${string}`);
+// One readable line instead of a stack trace.
+process.on("uncaughtException", (e: Error & { shortMessage?: string }) => {
+  console.error(e.shortMessage ?? e.message);
+  process.exit(1);
+});
+
+const account = accountFromKey(process.env.SELLER_PRIVATE_KEY);
 const transport = http("https://bsc-testnet-rpc.publicnode.com");
 const publicClient = createPublicClient({ chain: bscTestnet, transport });
 const walletClient = createWalletClient({ account, chain: bscTestnet, transport });

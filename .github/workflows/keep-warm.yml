@@ -13,9 +13,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - run: curl -fsS --max-time 60 https://veiltab.vercel.app/veiltab/warm
+      - uses: actions/checkout@v4
+      - run: echo "SITE=$(jq -r .url shared/site.json)" >> "$GITHUB_ENV"
+      - run: curl -fsS --max-time 60 "$SITE/veiltab/warm"
       - name: The agent has enough gas
         run: |
-          curl -fsS --max-time 60 https://veiltab.vercel.app/veiltab/status > status.json
+          curl -fsS --max-time 60 "$SITE/veiltab/status" > status.json
           jq '{agent, gas}' status.json
           jq -e '.gas.level == "ok"' status.json > /dev/null || { echo "::error::The agent's gas wallet is low. Send tBNB to the agent address above."; exit 1; }

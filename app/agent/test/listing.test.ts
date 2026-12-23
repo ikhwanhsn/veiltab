@@ -4,14 +4,14 @@ import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import express from "express";
 import { decodeFunctionData, encodeFunctionData } from "viem";
-import { deployment, directoryListing, registryAbi } from "../src/veiltab/chain.js";
+import { deployment, directoryListing, registryAbi, siteUrl } from "../src/veiltab/chain.js";
 import { veilTabRouter } from "../src/veiltab/routes.js";
 
 test("the listing is the checked-in tab, name, endpoint and identity", () => {
   const { address, functionName, args } = directoryListing();
   assert.equal(address, "0x066F013Ef6f227167e443f0A122a1Ef783F51447");
   const sent = decodeFunctionData({ abi: registryAbi, data: encodeFunctionData({ abi: registryAbi, functionName, args }) });
-  assert.deepEqual(sent, { functionName: "list", args: [deployment().veilTab, "VeilTab", "https://veiltab.vercel.app/veiltab", 3319n] });
+  assert.deepEqual(sent, { functionName: "list", args: [deployment().veilTab, "VeilTab", `${siteUrl()}/veiltab`, 3319n] });
 });
 
 test("the listing action takes no input", async () => {
