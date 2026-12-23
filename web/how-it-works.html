@@ -146,7 +146,7 @@ bag dev --host 0.0.0.0                              <span class="cm"># site + dA
             <h3>Why not just use a private payment pool?</h3>
             <p>Pools hide who paid whom for one-off transfers. Agents need metering: many small charges against a balance, with prices that differ per client. VeilTab keeps that running state encrypted while the contract still enforces it.</p>
             <h3>Can the agent overcharge me?</h3>
-            <p>It can only charge requests you signed, once each, and only up to your credit. Your total spend is readable by you at any time, so an unexpected rate is visible immediately, and you can close the tab whenever you like.</p>
+            <p>It can never take more than the credit in your tab, and each request id is charged once. Within that limit you trust the agent: its code charges only requests you signed, but the contract does not check the signature or the price. You can decrypt your total spend at any time, so an extra charge or a higher rate shows up there, and you can close the tab whenever you like. Deposit only what you are ready to spend.</p>
             <h3>Is this on mainnet?</h3>
             <p>Not yet. Zama Protocol plans BSC mainnet for Q1 2027; the contract already resolves chain 56 and needs no changes. See the <a href="./roadmap.html">roadmap</a>.</p>
           </section>

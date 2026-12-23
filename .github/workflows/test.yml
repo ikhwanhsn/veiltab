@@ -39,11 +39,11 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @veiltab/seller --filter @veiltab/client --filter @veiltab/mcp build
       - run: pnpm --filter veiltab-agent typecheck
       - run: pnpm --filter veiltab-agent test
       - run: pnpm --filter @veiltab/seller typecheck
       - run: pnpm --filter @veiltab/seller test
-      - run: pnpm --filter @veiltab/seller build
       - run: pnpm --filter @veiltab/client typecheck
       - run: pnpm --filter @veiltab/client test
       - run: pnpm --filter @veiltab/mcp typecheck
