@@ -8,6 +8,7 @@
  *     settle(...)       claim payment after the dispute window
  *     setVeilTabAuditor(...) appoint the VeilTab revenue auditor (admin route only)
  *     closeVeilTabPeriod(...) close the VeilTab reporting period (admin route only)
+ *     listVeilTab()          list this agent's tab in the seller directory (admin route only)
  *     setUpTrialClient(...)  open or refill one demo tab of the live trial (admin route only)
  *
  * These functions are NEVER registered as LLM-callable tools (`tools.ts` holds
@@ -54,7 +55,7 @@ import {
 import { getWallet } from "@bnbagent/studio-runtime/wallet";
 import { type Address, getAddress, type Hex } from "viem";
 import { agentAccount } from "./veiltab/account.js";
-import { chain, CUSDC, cTokenAbi, deployment, erc20Abi, USDC, veilTabAbi } from "./veiltab/chain.js";
+import { chain, CUSDC, cTokenAbi, deployment, directoryListing, erc20Abi, USDC, veilTabAbi } from "./veiltab/chain.js";
 import { type VeilTabAgent, withRetry } from "./veiltab/service.js";
 import { type Trial, TRIAL_VIEWER } from "./veiltab/trial.js";
 import { clients, decryptHandles, encryptU64, zamaSdk } from "./veiltab/zama.js";
@@ -519,6 +520,23 @@ export async function setVeilTabAuditor(auditor: Address): Promise<{ txHash: Hex
   const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
   if (receipt.status !== "success") throw new Error(`setAuditor reverted: ${txHash}`);
   return { txHash, auditor: target };
+}
+
+/**
+ * List this agent's tab in the public seller directory, or renew its listing for another 90 days. Fixed code without
+ * inputs: registry, tab, name, endpoint and identity come from files checked in under shared/deployments. Reached only
+ * from the secret-protected admin route, never from an LLM tool.
+ */
+export async function listVeilTab(): Promise<{ txHash: Hex; registry: Address; tab: Address }> {
+  const account = agentAccount();
+  const { publicClient, walletClient } = clients(account);
+  const request = { ...directoryListing(), account };
+  await publicClient.simulateContract(request);
+  const gasPrice = await publicClient.getGasPrice();
+  const txHash = await walletClient.writeContract({ ...request, chain: walletClient.chain, type: "legacy", gasPrice });
+  const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+  if (receipt.status !== "success") throw new Error(`list reverted: ${txHash}`);
+  return { txHash, registry: request.address, tab: request.args[0] };
 }
 
 /** The contract, or the agent's own check, says this period cannot be closed yet. Safe to show to the admin. */

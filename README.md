@@ -58,7 +58,7 @@ The home page and the dApp make a real paid call for a visitor who has no wallet
 
 - **The demo clients' keys never leave the server.** They are derived from a signature of the agent's wallet. If they were public, anyone could close a demo tab and take its credit.
 - **The client view is decrypted in the visitor's browser.** Each demo client has delegated its decryption rights on the tab to a public viewer key, through Zama's on-chain access list. That key can read, and cannot sign calls or move money.
-- **Four demo clients have credit and pay different prices; the fifth has an empty tab** and shows a refused call. Demo prices are public.
+- **Four demo clients have credit and pay one of two prices; the fifth has an empty tab** and shows a refused call. Demo prices are public.
 - **When a live call is not possible**, the page says why and opens the last real demo call from the chain instead.
 - **Setup and top-up are one command**, `pnpm trial-setup`. It opens missing demo tabs, refills any below 100 cUSDC and changes nothing else. The first run costs the agent about 0.0025 tBNB.
 
@@ -104,7 +104,7 @@ Each charge is bound to the client, the request id, the target and the service. 
 - Only the agent can charge; each `requestId` can be charged once (`RequestAlreadyCharged`).
 - A charge the tab cannot cover deducts an encrypted zero; nothing reverts on encrypted state, so failure leaks nothing.
 - The agent only serves after decrypting `ok == true` for that exact charge; retries with the same signed request reuse the existing charge instead of charging again.
-- Requests are signed by the client (EIP-191), so nobody can spend someone else's tab.
+- Requests are signed by the client (EIP-191), so no other client can spend from a tab. The contract does not check that signature: a dishonest agent could charge up to a tab's credit, and the client would see it in its own total.
 - Real custody: deposits, withdrawals and refunds move cUSDC with `confidentialTransferFrom` / `confidentialTransfer`, crediting the amount actually transferred.
 - The agent's Studio wallet signing policy is widened only for Zama's user-decryption permit (`UserDecryptRequestVerification` on the Zama Decryption contract); token approvals stay blocked.
 
@@ -173,7 +173,10 @@ Both actions are fixed code, `setVeilTabAuditor()` and `closeVeilTabPeriod()` in
 # both ask for the admin secret in a hidden prompt
 pnpm appoint-auditor                  # the public demo auditor, or --auditor 0x…
 pnpm close-period                     # once 3 clients have paid and the period is a day old
+pnpm list-agent                       # put this agent in the seller directory, or renew it (every 90 days)
 ```
+
+The listing is fixed code too, `listVeilTab()` behind `POST /veiltab/admin/list`. Registry, name, endpoint and identity come from [`shared/deployments/`](shared/deployments), and the request body is ignored.
 
 ## Buyer-agent demo
 
@@ -264,7 +267,7 @@ The A2A / ERC-8183 faces of the Studio agent run only under `bag dev` / `bag dep
 
 ### Keeping the agent warm
 
-An idle function is shut down, and the next caller waits about 22 s. A free outside scheduler such as [cron-job.org](https://cron-job.org) prevents that: one job, `GET https://veiltab.vercel.app/veiltab/warm`, every 5 minutes. It needs no key, sends no transaction and spends no gas. [`keep-warm.yml`](.github/workflows/keep-warm.yml) is only a backup, because GitHub runs its schedule hours apart. Vercel Hobby includes 4 CPU hours a month and a cold start uses many CPU seconds, so check Vercel's usage page after a few days.
+An idle function is shut down, and the next caller waits about 22 s. A free outside scheduler such as [cron-job.org](https://cron-job.org) keeps an instance ready: one job, `GET https://veiltab.vercel.app/veiltab/warm`, every 5 minutes. It needs no key, sends no transaction and spends no gas. [`keep-warm.yml`](.github/workflows/keep-warm.yml) is only a backup, because GitHub runs its schedule hours apart. Vercel Hobby includes 4 CPU hours a month and a cold start uses many CPU seconds, so check Vercel's usage page after a few days.
 
 ## Demo script (3 minutes)
 

@@ -16,6 +16,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "veiltab:appoint-auditor": "tsx scripts/appoint-auditor.ts",
     "veiltab:close-period": "tsx scripts/close-period.ts",
+    "veiltab:list-agent": "tsx scripts/list-agent.ts",
     "veiltab:trial-setup": "tsx scripts/trial-setup.ts"
   },
   "dependencies": {

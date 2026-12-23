@@ -337,6 +337,23 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
     }
   });
 
+  /** Admin: list this agent's tab in the seller directory, or renew the listing. Same bearer; the request body is ignored. */
+  router.post("/admin/list", async (req, res) => {
+    res.set("cache-control", "no-store");
+    const state = adminState(req.headers.authorization);
+    if (state !== "ok") {
+      res.status(state === "disabled" ? 404 : 401).json({ error: state === "disabled" ? "not found" : "unauthorized" });
+      return;
+    }
+    try {
+      const { listVeilTab } = await import("../signing.js");
+      res.json(await listVeilTab());
+    } catch (e) {
+      console.error("[veiltab] listing failed:", (e as Error).message);
+      res.status(500).json({ error: "listing failed" });
+    }
+  });
+
   /** Admin: open or refill one demo tab of the live trial. Same bearer and same fixed code path as above. */
   router.post("/admin/trial", express.json(), async (req, res) => {
     res.set("cache-control", "no-store");

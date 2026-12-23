@@ -1,6 +1,6 @@
 import { type Address, concat, type Hex, keccak256, type LocalAccount, numberToHex, toBytes } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import type { VeilTabAgent } from "./service.js";
+import { type VeilTabAgent, withRetry } from "./service.js";
 import { appendTo, recall } from "./store.js";
 
 /**
@@ -12,12 +12,15 @@ import { appendTo, recall } from "./store.js";
  */
 export const TRIAL_VIEWER = privateKeyToAccount(keccak256(toBytes("veiltab:trial-viewer:v1")));
 
-/** Demo prices are public on purpose. They differ so that visitors can see per-client pricing. */
+/**
+ * Demo prices are public on purpose. They differ so that visitors can see per-client pricing. Two prices, not more: each
+ * one costs a new server instance about 30 s of CPU to encrypt in advance.
+ */
 const PLAN = [
   { name: "Client A", price: 50_000n, funded: true },
   { name: "Client B", price: 30_000n, funded: true },
-  { name: "Client C", price: 80_000n, funded: true },
-  { name: "Client D", price: 50_000n, funded: true },
+  { name: "Client C", price: 50_000n, funded: true },
+  { name: "Client D", price: 30_000n, funded: true },
   { name: "Client E", price: 50_000n, funded: false },
 ] as const;
 export const TRIAL_PRICES = [...new Set(PLAN.map((c) => c.price))];
@@ -95,7 +98,9 @@ export class Trial {
   /** The tab's handles just before and just after one charge, which is everything the four readers are compared on. */
   async receipt(client: TrialClient, charge: { txHash: Hex | null; okHandle: Hex | null; block: bigint; covered: boolean | null; at: number; target: Address | null; requestId: Hex | null }): Promise<TrialReceipt> {
     const a = client.account.address;
-    const at = async (block: bigint) => {
+    // Another node behind the same RPC address may not have this block yet.
+    const at = (block: bigint) => withRetry("read demo tab", () => readAt(block), 6, 400);
+    const readAt = async (block: bigint) => {
       const read = <T>(functionName: string) => this.agent.read<T>(functionName, [a], block);
       const [credit, spent, count, outcome] = await Promise.all([read<Hex>("creditOf"), read<Hex>("spentOf"), read<bigint>("chargeCount"), read<Hex>("lastChargeOk")]);
       return { credit, spent, count, outcome };

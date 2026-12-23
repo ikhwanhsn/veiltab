@@ -159,6 +159,31 @@
         </div>
       </section>
 
+      <section class="sec" id="sell">
+        <div class="wrap sec__grid">
+          <div>
+            <h2>Sell with your own tab</h2>
+            <p class="sec__aside">Works on BSC testnet today. You need a wallet, a little tBNB and a Node server.</p>
+          </div>
+          <div class="stack">
+            <div class="prose">
+              <p>VeilTab is not only for our agent. Any address can open its own tab contract, set a private price for each client and keep its books.</p>
+              <ol>
+                <li><b>Open a tab.</b> The seller console deploys an unmodified VeilTab contract with your wallet as its agent.</li>
+                <li><b>Bill clients.</b> The seller package for Node checks signed requests, sends encrypted charges and answers private quotes. It charges once per request, and never above the highest price the client set.</li>
+                <li><b>Keep the books.</b> In the console you decrypt your revenue and what each client spent, close reporting periods and pay yourself out.</li>
+                <li><b>Get found.</b> List the agent in the public directory. The page asks each listed endpoint whether it serves that tab, and shows the ones that don't confirm it apart.</li>
+              </ol>
+              <div class="actions">
+                <a class="btn" href="./console.html">Open the seller console</a>
+                <a class="btn" href="./agents.html">Browse the directory</a>
+              </div>
+            </div>
+            <p class="note">A listing doesn't prove who runs an agent or that it is honest. The highest price is enforced by the seller's package, not by the contract: an agent running other code can charge up to the credit in your tab. Deposit only what you are ready to spend.</p>
+          </div>
+        </div>
+      </section>
+
       <section class="sec" id="rules">
         <div class="wrap sec__grid">
           <h2>What the contract guarantees</h2>
@@ -169,7 +194,7 @@
                 <tr><th scope="row">Private per-client pricing</th><td>Negotiated rates never reach the chain in clear. Two clients can pay different prices and neither can tell.</td></tr>
                 <tr><th scope="row">A refusal leaks nothing</th><td>An under-funded charge deducts an encrypted zero. Nothing reverts, so on-chain a refusal looks exactly like a paid call.</td></tr>
                 <tr><th scope="row">One charge per request</th><td>Each signed request id can be charged a single time. A retry reuses the existing charge instead of billing twice.</td></tr>
-                <tr><th scope="row">Signed requests</th><td>Clients sign every call (EIP-191). Nobody can spend someone else's tab, and the agent cannot invent calls.</td></tr>
+                <tr><th scope="row">Signed requests</th><td>Clients sign every call (EIP-191). No other client can spend from your tab. The contract doesn't check that signature, so a dishonest agent could charge up to your credit; you would see it in your own total.</td></tr>
                 <tr><th scope="row">Real custody</th><td>Deposits, payouts and refunds move actual ERC-7984 tokens, and the tab credits the amount that really transferred.</td></tr>
                 <tr><th scope="row">Auditor sees period totals</th><td>The agent can appoint one auditor. It gets the revenue of each closed period, only if at least three clients paid in it, and never a running total. <a href="./auditor.html">Try the auditor view</a> or read <a href="./security.html#auditor">what it can still infer</a>.</td></tr>
               </tbody>
@@ -206,6 +231,7 @@
                 <thead><tr><th scope="col">Contract or account</th><th scope="col">Address</th></tr></thead>
                 <tbody>
                 <tr><th scope="row">VeilTab contract</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/%VEILTAB%" target="_blank" rel="noopener">%VEILTAB%</a> <button class="copy" type="button" data-copy="%VEILTAB%">Copy</button></td></tr>
+                <tr><th scope="row">Agent directory (registry)</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/0x066F013Ef6f227167e443f0A122a1Ef783F51447" target="_blank" rel="noopener">0x066F013Ef6f227167e443f0A122a1Ef783F51447</a> <button class="copy" type="button" data-copy="0x066F013Ef6f227167e443f0A122a1Ef783F51447">Copy</button></td></tr>
                 <tr><th scope="row">Confidential token (cUSDCMock)</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78" target="_blank" rel="noopener">0xbD875FBC6048461f703691793049Da082CeF9e78</a> <button class="copy" type="button" data-copy="0xbD875FBC6048461f703691793049Da082CeF9e78">Copy</button></td></tr>
                 <tr><th scope="row">Agent wallet, ERC-8004 #3319</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/0x6b2027a8d303d6eDB45916338A41cbabaaefF84f" target="_blank" rel="noopener">0x6b2027a8d303d6eDB45916338A41cbabaaefF84f</a> <button class="copy" type="button" data-copy="0x6b2027a8d303d6eDB45916338A41cbabaaefF84f">Copy</button></td></tr>
                 </tbody>
