@@ -5,6 +5,9 @@
   "packageManager": "pnpm@10.24.0",
   "scripts": {
     "demo": "pnpm --filter veiltab-client buyer",
-    "appoint-auditor": "pnpm --filter veiltab-agent veiltab:appoint-auditor"
+    "appoint-auditor": "pnpm --filter veiltab-agent veiltab:appoint-auditor",
+    "close-period": "pnpm --filter veiltab-agent veiltab:close-period",
+    "list-agent": "pnpm --filter veiltab-agent veiltab:list-agent",
+    "trial-setup": "pnpm --filter veiltab-agent veiltab:trial-setup"
   }
 }

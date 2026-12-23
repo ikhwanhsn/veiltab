@@ -1,67 +1,39 @@
-.note {
-  color: var(--muted);
-  font-size: 0.8rem;
-  margin: 12px 0 0;
+.statusbar--even {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.muted {
-  color: var(--muted);
+.sheet__sub {
+  margin: var(--s-5) 0 var(--s-2);
 }
-.mono {
-  font-family: var(--mono);
-  word-break: break-all;
+.tabsheet .kv dd {
+  font-size: var(--fs-xs);
 }
+
 .matrix {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.86rem;
   min-width: 620px;
 }
-.matrix th,
-.matrix td {
-  text-align: left;
-  padding: 11px 12px;
-  border-bottom: 1px solid var(--line);
+.matrix tbody th {
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--rule-soft);
 }
-.matrix th {
-  font-family: var(--mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
-  font-weight: 500;
+.matrix td.is-checked {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  padding-left: 8px;
 }
-.matrix td:first-child {
-  color: var(--text);
+.matrix .bad {
+  font-weight: 600;
 }
-.matrix td.yes,
-.matrix td.no {
-  font-family: var(--mono);
-  font-size: 0.76rem;
-}
-.matrix td.yes {
-  color: var(--cipher);
-}
-.matrix td.no {
-  color: var(--soft);
-  opacity: 0.7;
-}
-.matrix td.is-verified {
-  opacity: 1;
-  animation: verified 0.9s ease;
-}
-.matrix td.no.is-verified {
-  color: var(--gold);
-}
-@keyframes verified {
-  from {
-    background: rgba(124, 245, 211, 0.18);
+
+@media (max-width: 640px) {
+  .statusbar--even {
+    grid-template-columns: 1fr;
   }
-  to {
-    background: transparent;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .matrix td.is-verified {
-    animation: none;
+  .statusbar--even > div {
+    grid-template-columns: 96px minmax(0, 1fr) !important;
   }
 }

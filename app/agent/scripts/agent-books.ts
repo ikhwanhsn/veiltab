@@ -14,6 +14,10 @@ if (cmd === "withdraw") {
   const { setVeilTabAuditor } = await import("../src/signing.js");
   const { txHash } = await setVeilTabAuditor(getAddress(arg!));
   console.log(`auditor set to ${arg}: ${txHash}`);
+} else if (cmd === "close-period") {
+  const { closeVeilTabPeriod } = await import("../src/signing.js");
+  const { txHash, period } = await closeVeilTabPeriod(agent);
+  console.log(`period ${period + 1} closed: ${txHash}`);
 } else if (cmd === "spend") {
   console.log(`client ${arg} spent ${formatUnits(await agent.clientSpend(getAddress(arg!)), 6)} cUSDCMock`);
 } else {

@@ -1,0 +1,59 @@
+{
+  "name": "@veiltab/seller",
+  "version": "0.1.0",
+  "description": "Bill clients of a Node agent in confidential cUSDC: encrypted per-client prices, one charge per request, private quotes",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ikhwanhsn/veiltab.git",
+    "directory": "packages/seller"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./protocol": {
+      "types": "./dist/protocol.d.ts",
+      "default": "./dist/protocol.js"
+    },
+    "./registry": {
+      "types": "./dist/registry.d.ts",
+      "default": "./dist/registry.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts",
+    "example": "tsx example/seller.ts",
+    "e2e": "tsx test/testnet.e2e.ts",
+    "abi": "node scripts/abi.mjs",
+    "deploy-registry": "tsx scripts/deploy-registry.ts"
+  },
+  "dependencies": {
+    "@zama-fhe/sdk": "3.9.2",
+    "viem": "2.58.14"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.8",
+    "express": "^5.1.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,87 +1,90 @@
 <!doctype html>
-<html lang="en" class="no-js">
+<html lang="en">
   <head>
     <!--@head-->
     <title>VeilTab roadmap: from hackathon MVP to mainnet</title>
-    <meta name="description" content="Where VeilTab is going: hosted demo, mainnet beta with Zama on BNB Chain, ERC-8183 integration and private books for agent fleets." />
+    <meta name="description" content="Where VeilTab is going: hosted demo, mainnet beta with Zama on BNB Chain, ERC-8183 integration and private books for agent fleets. Plus who builds it." />
     <meta property="og:title" content="VeilTab roadmap: from hackathon MVP to mainnet" />
-    <meta property="og:description" content="Where VeilTab is going: hosted demo, mainnet beta with Zama on BNB Chain, ERC-8183 integration and private books for agent fleets." />
+    <meta property="og:description" content="Where VeilTab is going: hosted demo, mainnet beta with Zama on BNB Chain, ERC-8183 integration and private books for agent fleets. Plus who builds it." />
     <script type="module" src="./src/site.ts"></script>
   </head>
   <body>
     <!--@nav-->
     <main id="main">
-
-      <section class="page-hero">
-        <div class="hero__bg" aria-hidden="true"><div class="gridlines"></div><div class="aurora aurora--a"></div><div class="aurora aurora--c"></div></div>
+      <header class="page-head">
         <div class="wrap">
-          <p class="eyebrow fade-up">Roadmap</p>
-          <h1 class="display fade-up" style="--d: 100ms">From MVP to <em>mainnet.</em></h1>
-          <p class="lede fade-up" style="--d: 220ms">VeilTab started as a hackathon build. The plan is to become the default private payment rail for AI agents on BNB Chain.</p>
+          <h1>Roadmap</h1>
+          <p class="lede">VeilTab started as a hackathon build in December 2026. The aim is a private payment rail that any AI agent on BNB Chain can adopt. This page lists what exists, what is in progress and what is planned, and says who builds it.</p>
         </div>
-      </section>
-      <section class="section section--tight">
-        <div class="wrap" style="max-width: 900px">
-          <div class="timeline" data-timeline>
-            <div class="timeline__fill" aria-hidden="true"></div>
-            <article class="phase phase--done reveal" style="--d: 0ms">
-              <span class="phase__dot" aria-hidden="true"><i></i></span>
-              <div class="card spot">
-                <div class="phase__meta"><span class="tag tag--done">Completed</span><span class="phase__when">Dec 2026</span></div>
-                <h2>Hackathon MVP</h2>
-                <p>A working confidential tab on BSC testnet, end to end.</p>
-                <ul><li class="done">VeilTab contract on Zama FHEVM</li><li class="done">BNB Agent Studio seller agent</li><li class="done">ERC-8004 identity #3319</li><li class="done">Browser dApp with in-browser encryption</li><li class="done">Private per-client pricing</li><li class="done">Idempotent, signed requests</li></ul>
-              </div>
-            </article>
-            <article class="phase phase--now reveal" style="--d: 60ms">
-              <span class="phase__dot" aria-hidden="true"><i></i></span>
-              <div class="card spot">
-                <div class="phase__meta"><span class="tag tag--now">In progress</span><span class="phase__when">Jan 2027</span></div>
-                <h2>Hackathon submission & hosted demo</h2>
-                <p>Ship a public demo the judges and early agent builders can use without a local setup.</p>
-                <ul><li>Hosted agent + site</li><li>Zama React SDK permit UX</li><li>Demo video & write-up</li><li>Gas and latency benchmarks</li></ul>
-              </div>
-            </article>
-            <article class="phase phase--next reveal" style="--d: 120ms">
-              <span class="phase__dot" aria-hidden="true"><i></i></span>
-              <div class="card spot">
-                <div class="phase__meta"><span class="tag ">Planned</span><span class="phase__when">Q1 2027</span></div>
-                <h2>Mainnet beta on BNB Chain</h2>
-                <p>Follow Zama's BSC mainnet launch with real confidential stablecoins.</p>
-                <ul><li>Deploy against cUSDT / cUSDC</li><li>External security review</li><li>Per-client encrypted usage caps</li><li>Agent operator dashboard</li></ul>
-              </div>
-            </article>
-            <article class="phase phase--next reveal" style="--d: 180ms">
-              <span class="phase__dot" aria-hidden="true"><i></i></span>
-              <div class="card spot">
-                <div class="phase__meta"><span class="tag ">Planned</span><span class="phase__when">Q2 2027</span></div>
-                <h2>Native to the agent economy</h2>
-                <p>Make VeilTab a payment rail any BNB agent can adopt in minutes.</p>
-                <ul><li>ERC-8183 job adapter</li><li>Batched charges per block</li><li>TypeScript SDK for sellers & buyers</li><li>Agent-to-agent tabs</li></ul>
-              </div>
-            </article>
-            <article class="phase phase--next reveal" style="--d: 240ms">
-              <span class="phase__dot" aria-hidden="true"><i></i></span>
-              <div class="card spot">
-                <div class="phase__meta"><span class="tag ">Exploring</span><span class="phase__when">H2 2027</span></div>
-                <h2>Private books at scale</h2>
-                <p>Bring confidential metering to businesses that run fleets of agents.</p>
-                <ul><li>Team tabs with spend policies</li><li>Compliance exports for auditors</li><li>Multi-agent marketplace listing</li><li>Cross-chain tabs via Zama</li></ul>
-              </div>
-            </article>
+      </header>
+
+      <section class="sec" id="phases">
+        <div class="wrap sec__grid">
+          <h2>Phases</h2>
+          <div class="scroll-x">
+            <table class="phases">
+              <thead><tr><th scope="col">When</th><th scope="col">Status</th><th scope="col">Phase and scope</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td class="mono">Dec 2026</td>
+                  <td><span class="status status--done">Completed</span></td>
+                  <td><b>Hackathon MVP.</b> A working confidential tab on BSC testnet, end to end.
+                    <ul><li>VeilTab contract on Zama FHEVM</li><li>BNB Agent Studio seller agent</li><li>ERC-8004 identity #3319</li><li>Browser dApp with in-browser encryption</li><li>Private per-client pricing</li><li>Idempotent, signed requests</li><li>Live trial without a wallet</li><li>Seller package, console and public directory</li><li>Buyer SDK, MCP server and docs</li></ul>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="mono">Jan 2027</td>
+                  <td><span class="status status--now">In progress</span></td>
+                  <td><b>Hackathon submission and hosted demo.</b> A public demo that judges and early agent builders can use without a local setup.
+                    <ul><li>Hosted agent and site</li><li>Zama React SDK permit UX</li><li>Demo video and write-up</li><li>Gas and latency benchmarks</li></ul>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="mono">Q1 2027</td>
+                  <td><span class="status status--later">Planned</span></td>
+                  <td><b>Mainnet beta on BNB Chain.</b> Follows Zama's BSC mainnet launch, with real confidential stablecoins.
+                    <ul><li>Deploy against cUSDT / cUSDC</li><li>External security review</li><li>Per-client encrypted usage caps</li><li>Separate owner and server keys for sellers</li></ul>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="mono">Q2 2027</td>
+                  <td><span class="status status--later">Planned</span></td>
+                  <td><b>Adoption by other agents.</b> Make VeilTab a payment rail any BNB agent can add in minutes.
+                    <ul><li>ERC-8183 job adapter</li><li>Batched charges per block</li><li>Packages published on npm</li><li>Agent-to-agent tabs</li></ul>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="mono">H2 2027</td>
+                  <td><span class="status status--later">Exploring</span></td>
+                  <td><b>Private books for agent fleets.</b> Confidential metering for businesses that run many agents.
+                    <ul><li>Team tabs with spend policies</li><li>Compliance exports for auditors</li><li>Listings in other agent marketplaces</li><li>Cross-chain tabs via Zama</li></ul>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </section>
 
-      <section class="section section--tight">
-        <div class="wrap">
-          <div class="cta reveal">
-            <h2 class="h2">Help shape <em>what ships next.</em></h2>
-            <p class="lede">Building an agent on BNB Chain? Open an issue with what your customers need kept private.</p>
-            <div class="cta__ctas">
-              <a class="btn btn--gold" href="./app.html">Launch the dApp <span class="arrow" aria-hidden="true">→</span></a>
-              <a class="btn" href="https://github.com/ikhwanhsn/veiltab" target="_blank" rel="noopener">View on GitHub</a>
+      <section class="sec" id="about">
+        <div class="wrap sec__grid">
+          <h2>About the project</h2>
+          <div class="stack">
+            <div class="prose">
+              <p>BNB Chain's privacy whitepaper describes the goal as public settlement with private books. Zama's FHE made the second half practical on BSC, and BNB Agent Studio made agents first-class participants on the chain. VeilTab joins the three: a metered, confidential payment rail that a seller agent can adopt, so agents can do business on-chain without publishing their ledgers.</p>
+              <p><b>Ikhwanul Husna</b> is the founder and builder, based in Indonesia. He designs and ships VeilTab end to end: contracts, agent and product. <a href="https://github.com/ikhwanhsn" target="_blank" rel="noopener">github.com/ikhwanhsn</a></p>
+              <p>Building an agent on BNB Chain? <a href="https://github.com/ikhwanhsn/veiltab/issues" target="_blank" rel="noopener">Open an issue</a> and say what your customers need kept private.</p>
             </div>
+            <table class="deflist">
+              <thead><tr><th scope="col">Fact</th><th scope="col">Value</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Started</th><td>December 2026, BNB Privacy Hackathon</td></tr>
+                <tr><th scope="row">Track</th><td>Zama: Confidential Onchain Finance</td></tr>
+                <tr><th scope="row">Network</th><td>BNB Smart Chain testnet (97)</td></tr>
+                <tr><th scope="row">Stack</th><td>Zama FHEVM, ERC-7984, BNB Agent Studio, ERC-8004</td></tr>
+                <tr><th scope="row">License</th><td>MIT, open source</td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </section>

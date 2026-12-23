@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type Abi, type Address, getAddress, parseAbi } from "viem";
+import { type Abi, type Address, getAddress, maxUint256, parseAbi } from "viem";
 import { bscTestnet } from "viem/chains";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -12,6 +12,9 @@ export const sharedDir = resolve(
 export const chain = bscTestnet;
 export const rpcUrl =
   process.env.VEILTAB_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com";
+
+/** Other public nodes that also get the agent's transactions, so that one slow node does not delay them. */
+export const relayUrls = ["https://bsc-testnet-dataseed.bnbchain.org", "https://data-seed-prebsc-1-s1.bnbchain.org:8545"];
 
 /** Zama's confidential USDC mock on BSC testnet (ERC-7984 wrapper of USDCMock). */
 export const CUSDC: Address = "0xbD875FBC6048461f703691793049Da082CeF9e78";
@@ -51,6 +54,35 @@ export function deployment(): Deployment {
   throw new Error(
     `VeilTab is not deployed yet: run \`pnpm veiltab:deploy\` (expected ${deploymentFile})`,
   );
+}
+
+export const registryAbi = parseAbi([
+  "error NotTheAgent()",
+  "error WrongToken()",
+  "error NotListed()",
+  "error InvalidName()",
+  "error InvalidEndpoint()",
+  "error IdentityNotHeld()",
+  "struct Listing { address tab; address agent; uint256 agentId; uint64 listedAt; uint64 expiresAt; string name; string endpoint; }",
+  "struct ListingView { Listing listing; bool createdHere; bool identityHeld; }",
+  "function list(address tab, string name, string endpoint, uint256 agentId)",
+  "function listingOf(address tab) view returns (ListingView)",
+]);
+
+/**
+ * The one directory listing this agent makes: its own tab, with the name, endpoint and ERC-8004 id checked in under
+ * shared/deployments. A null id lists without an identity.
+ */
+export function directoryListing() {
+  const read = (file: string) => JSON.parse(readFileSync(resolve(sharedDir, "deployments", file), "utf8"));
+  const { registry } = read("bsc-testnet-registry.json") as { registry: Address };
+  const { name, endpoint, agentId } = read("bsc-testnet-listing.json") as { name: string; endpoint: string; agentId: string | null };
+  return {
+    address: getAddress(registry),
+    abi: registryAbi,
+    functionName: "list",
+    args: [getAddress(deployment().veilTab), name, endpoint, agentId === null ? maxUint256 : BigInt(agentId)],
+  } as const;
 }
 
 export const erc20Abi = parseAbi([

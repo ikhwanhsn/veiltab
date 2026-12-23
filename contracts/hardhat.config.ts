@@ -8,7 +8,13 @@ export default defineConfig({
     profiles: {
       default: {
         version: '0.8.27',
-        settings: { evmVersion: 'cancun' },
+        settings: {
+          evmVersion: 'cancun',
+          optimizer: {
+            enabled: true,
+            runs: 200,
+          },
+        },
       },
       production: {
         version: '0.8.27',

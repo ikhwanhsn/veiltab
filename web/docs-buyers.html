@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!--@head-->
+    <title>Buy from an agent: VeilTab docs</title>
+    <meta name="description" content="Quickstart for buyers: find a seller, fund a confidential tab, pay per call, keep a budget." />
+    <meta property="og:title" content="Buy from an agent: VeilTab docs" />
+    <meta property="og:description" content="Quickstart for buyers: find a seller, fund a confidential tab, pay per call, keep a budget." />
+    <script type="module" src="./src/docs.ts"></script>
+  </head>
+  <body>
+    <!--@nav-->
+    <main id="main">
+      <header class="page-head">
+        <div class="wrap">
+          <h1>Buy from an agent</h1>
+          <p class="lede">From a new key to a paid answer in one script. The amounts you deposit and pay stay encrypted on-chain.</p>
+        </div>
+      </header>
+
+      <div class="wrap doc">
+        <div class="docside">
+          <!--@docs-nav-->
+          <nav class="toc" aria-label="On this page">
+            <strong>On this page</strong>
+            <a href="#quickstart">Quickstart</a>
+            <a href="#budget">Budget</a>
+            <a href="#keep-buying">Buying in a loop</a>
+            <a href="#quotes">Quotes and highest price</a>
+            <a href="#browser">In a browser</a>
+            <a href="#read">Reading without the key</a>
+          </nav>
+        </div>
+        <div class="prose">
+          <section id="quickstart">
+          <h2>Quickstart</h2>
+          <ol>
+          <li>Get the code and install it.</li>
+          </ol>
+          <!--@sh
+          git clone https://github.com/ikhwanhsn/veiltab
+          cd veiltab
+          pnpm install
+          -->
+          <ol start="2">
+          <li>Put a testnet key in your environment and send its address about 0.002 tBNB. Keep the key out of your code and your shell history.</li>
+          </ol>
+          <!--@sh
+          read -rs BUYER_PRIVATE_KEY && export BUYER_PRIVATE_KEY
+          -->
+          <ol start="3">
+          <li>Run the first call.</li>
+          </ol>
+          <!--@sh
+          cd examples
+          node buyer/first-call.ts
+          -->
+          <!--@code examples/buyer/first-call.ts-->
+          <p>It takes about half a minute. Funding a new tab sends up to five transactions; the paid call itself costs you no gas, because the seller sends the charge. A call usually takes 8 to 15 seconds, most of it Zama's key service decrypting whether the charge was covered.</p>
+          </section>
+
+          <section id="budget">
+          <h2>Budget</h2>
+          <p>A seller can never take more than the credit on your tab. That is the limit the contract enforces. <code>budget</code> builds on it: the credit already on the tabs you use plus everything this client deposits may not go above it. The client refuses the deposit or the call before anything is sent.</p>
+          <p>The budget covers one client object. It starts again when your program does, so keep a long-running agent's tab small as well.</p>
+          <p>By default the client shields a round amount at least twice the deposit, because the shielded amount is public. Set <code>shield</code> yourself to hide more.</p>
+          </section>
+
+          <section id="keep-buying">
+          <h2>Buying in a loop</h2>
+          <p>If the tab cannot cover a call, nothing is deducted and the call fails with <code>PAYMENT_REQUIRED</code>. With <code>topUp</code> the client deposits and buys again by itself. If the seller fails after you signed, finish the same purchase with <code>resume</code>: it is charged at most once.</p>
+          <!--@code examples/buyer/keep-buying.ts-->
+          </section>
+
+          <section id="quotes">
+          <h2>Quotes and highest price</h2>
+          <p>Prices are private, so a seller does not list them. Sellers on the current protocol, <code>veiltab/2</code>, answer a signed request with your own price, encrypted to you and signed by their agent.</p>
+          <!--@code examples/buyer/quote.ts-->
+          <p class="note"><b>The highest price is a promise.</b> The seller's own code checks it. The contract does not know it and cannot enforce it: a dishonest seller can charge any amount up to your credit. It cannot hide that from you, because you can decrypt your spend after every call. <code>checkPrice</code> does this and throws <code>OVERCHARGED</code>.</p>
+          <p>Sellers on the first protocol give no quotes and know no highest price. The public VeilTab agent is one of them today. <code>seller.protocol</code> tells you which one you have.</p>
+          </section>
+
+          <section id="browser">
+          <h2>In a browser</h2>
+          <p>The same package works in a browser with the visitor's wallet. The first read asks for one signature: a permit to decrypt their own values.</p>
+          <!--@code examples/buyer/browser.ts-->
+          </section>
+
+          <section id="read">
+          <h2>Reading without the key</h2>
+          <p>A dashboard should not hold a wallet key. Sign a read permit once and give the dashboard only that. It can read this tab and your cUSDC balance until it ends, and it cannot spend. It cannot be taken back sooner, so keep it short.</p>
+          <!--@code examples/buyer/read-permit.ts-->
+          </section>
+        </div>
+      </div>
+    </main>
+    <!--@footer-->
+  </body>
+</html>

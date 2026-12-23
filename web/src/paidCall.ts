@@ -1,0 +1,86 @@
+export const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+
+export type Stage = "signing" | "encrypting" | "charging" | "decrypting" | "serving";
+export const STAGES: Stage[] = ["signing", "encrypting", "charging", "decrypting", "serving"];
+
+/** Drives the five-step tracker from the agent's streamed stage lines; each step shows its own duration. */
+export function stageTracker(receipt: HTMLElement) {
+  const list = receipt.querySelector<HTMLElement>(".stages")!;
+  const total = receipt.querySelector<HTMLElement>(".receipt__total time")!;
+  receipt.hidden = false;
+  const items = new Map(STAGES.map((s) => [s, list.querySelector<HTMLElement>(`[data-stage="${s}"]`)!]));
+  for (const li of items.values()) {
+    li.classList.remove("is-active", "is-done", "is-failed", "is-skipped");
+    li.removeAttribute("aria-current");
+    li.querySelector("time")!.textContent = "";
+  }
+  let current: Stage | null = null;
+  let finished = false;
+  const started = performance.now();
+  let since = started;
+  const tick = window.setInterval(() => {
+    const now = performance.now();
+    total.textContent = secs(now - started);
+    if (current) items.get(current)!.querySelector("time")!.textContent = secs(now - since);
+  }, 100);
+  const close = (cls: "is-done" | "is-failed") => {
+    if (!current) return;
+    const li = items.get(current)!;
+    li.classList.remove("is-active");
+    li.removeAttribute("aria-current");
+    li.classList.add(cls);
+    li.querySelector("time")!.textContent = secs(performance.now() - since);
+  };
+  return {
+    enter(stage: Stage, note?: string) {
+      if (stage === current || !items.has(stage)) return;
+      close("is-done");
+      current = stage;
+      since = performance.now();
+      const li = items.get(stage)!;
+      li.classList.add("is-active");
+      li.setAttribute("aria-current", "step");
+      if (note) li.title = note;
+    },
+    /** A refused charge is a completed decryption with the answer "no": the job is skipped, nothing failed. */
+    finish(outcome: "served" | "refused" | "failed") {
+      if (finished) return;
+      finished = true;
+      close(outcome === "failed" ? "is-failed" : "is-done");
+      if (outcome === "refused") {
+        const serve = items.get("serving")!;
+        serve.classList.add("is-skipped");
+        serve.querySelector("time")!.textContent = "not run";
+      }
+      current = null;
+      clearInterval(tick);
+      total.textContent = secs(performance.now() - started);
+    },
+  };
+}
+
+/** POST a paid call asking for NDJSON stage lines; falls back to a plain JSON body (errors, older agents). */
+export async function paidCall(path: "/veiltab/call" | "/veiltab/trial", payload: object, onStage: (stage: Stage, line: Record<string, unknown>) => void) {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/x-ndjson" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.headers.get("content-type")?.includes("ndjson") || !res.body) {
+    return { status: res.status, body: (await res.json()) as Record<string, any> };
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (value) buf += value;
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = JSON.parse(buf.slice(0, nl)) as Record<string, any>;
+      buf = buf.slice(nl + 1);
+      if (line.stage === "done") return { status: line.status as number, body: line.body as Record<string, any> };
+      onStage(line.stage as Stage, line);
+    }
+    if (done) throw new Error("The agent closed the stream before the call finished. Call again: a request is never charged twice.");
+  }
+}

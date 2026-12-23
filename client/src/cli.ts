@@ -1,43 +1,14 @@
-import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { memoryStorage, ZamaSDK } from "@zama-fhe/sdk";
-import { bscTestnet as fheBscTestnet, type FheChain } from "@zama-fhe/sdk/chains";
-import { node } from "@zama-fhe/sdk/node";
-import { createConfig } from "@zama-fhe/sdk/viem";
-import {
-  type Abi,
-  type Address,
-  createPublicClient,
-  createWalletClient,
-  formatUnits,
-  getAddress,
-  type Hex,
-  http,
-  parseAbi,
-  parseUnits,
-} from "viem";
+import { createVeilTab, formatAmount, USDC, VeilTabError, type VeilTabEvent } from "@veiltab/client";
+import { type Address, formatUnits, getAddress, type Hex, parseAbi } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { bscTestnet } from "viem/chains";
 
-const root = resolve(import.meta.dirname, "../..");
 const envFile = resolve(import.meta.dirname, "../.env");
-const rpcUrl = process.env.VEILTAB_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com";
 const agentUrl = process.env.VEILTAB_AGENT_URL ?? "http://127.0.0.1:9000";
-const USDC: Address = "0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC";
-const CUSDC: Address = "0xbD875FBC6048461f703691793049Da082CeF9e78";
-
-const dep = JSON.parse(readFileSync(resolve(root, "shared/deployments/bsc-testnet.json"), "utf8")) as {
-  veilTab: Address;
-  agent: Address;
-};
-const tabAbi = (JSON.parse(readFileSync(resolve(root, "shared/veiltab-artifact.json"), "utf8")) as { abi: Abi }).abi;
-const usdcAbi = parseAbi(["function mint(address to, uint256 amount)", "function balanceOf(address) view returns (uint256)"]);
-const cTokenAbi = parseAbi([
-  "function setOperator(address operator, uint48 until)",
-  "function isOperator(address holder, address spender) view returns (bool)",
-  "function confidentialBalanceOf(address) view returns (bytes32)",
-]);
+const deployment = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../shared/deployments/bsc-testnet.json"), "utf8")) as { veilTab: Address };
+/** VEILTAB_TAB points at another deployment, for example to close a tab on a contract that was replaced. */
+const tabAddress = getAddress(process.env.VEILTAB_TAB ?? deployment.veilTab);
 
 function clientKey(): Hex {
   if (process.env.CLIENT_PRIVATE_KEY) return process.env.CLIENT_PRIVATE_KEY as Hex;
@@ -51,109 +22,75 @@ function clientKey(): Hex {
   return key;
 }
 
-const account = privateKeyToAccount(clientKey());
-const transport = http(rpcUrl, { retryCount: 4 });
-const publicClient = createPublicClient({ chain: bscTestnet, transport });
-const walletClient = createWalletClient({ account, chain: bscTestnet, transport });
-const fheChain = { ...fheBscTestnet, network: rpcUrl } as const satisfies FheChain;
-const sdk = new ZamaSDK(
-  createConfig({ chains: [fheChain], publicClient, walletClient, storage: memoryStorage, relayers: { [fheChain.id]: node() } }),
-);
+const steps = {
+  mint: "mint test USDC (public)",
+  shield: "shield it into cUSDC (public amount)",
+  allow: "let the tab pull cUSDC for one hour",
+  deposit: "deposit an encrypted amount into the tab",
+  close: "refund the rest of the tab",
+};
 
-const fmt = (v: bigint) => `${formatUnits(v, 6)} cUSDCMock`;
-
-async function send(address: Address, abi: Abi, functionName: string, args: unknown[]): Promise<Hex> {
-  const hash = await walletClient.writeContract({ address, abi, functionName, args, account, chain: bscTestnet });
-  const receipt = await publicClient.waitForTransactionReceipt({ hash });
-  if (receipt.status !== "success") throw new Error(`${functionName} reverted: ${hash}`);
-  return hash;
+function report(e: VeilTabEvent) {
+  if (e.type === "transaction") console.log(`${steps[e.step]}: ${e.hash}`);
+  else if (e.type === "stage") console.log(`${e.stage}${e.chargeTx ? ` (charge ${e.chargeTx})` : ""}`);
+  else if (e.type === "retry") console.log(`${e.reason}; sending the same request again, it is never charged twice`);
 }
 
-async function decrypt(contractAddress: Address, handles: Hex[]): Promise<Record<string, unknown>> {
-  const live = handles.filter((h) => BigInt(h) !== 0n);
-  if (live.length === 0) return {};
-  for (let i = 0; ; i++) {
-    try {
-      return (await sdk.decryption.decryptValues(live.map((encryptedValue) => ({ encryptedValue, contractAddress })))) as Record<string, unknown>;
-    } catch (e) {
-      if (i >= 11) throw e;
-      await new Promise((r) => setTimeout(r, 4000));
-    }
-  }
-}
+const veiltab = createVeilTab({ account: privateKeyToAccount(clientKey()), rpcUrl: process.env.VEILTAB_RPC_URL, onEvent: report });
+const cusdc = (v: bigint) => `${formatAmount(v)} cUSDC`;
 
-async function fund(amount: string) {
-  const units = parseUnits(amount, 6);
-  console.log(`client: ${account.address}`);
-  console.log(`1/4 mint ${amount} USDCMock (public test faucet): ${await send(USDC, usdcAbi, "mint", [account.address, units])}`);
-  const wrapped = sdk.createWrappedToken(CUSDC);
-  const shield = await wrapped.shield(units);
-  console.log(`2/4 shield into cUSDCMock (ERC-7984): ${shield.txHash}`);
-  const until = Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
-  console.log(`3/4 allow the tab to pull cUSDCMock: ${await send(CUSDC, cTokenAbi as Abi, "setOperator", [dep.veilTab, until])}`);
-  const { encryptedValues, inputProof } = await sdk.encrypt({
-    values: [{ value: units, type: "euint64" }],
-    contractAddress: dep.veilTab,
-    userAddress: account.address,
-  });
-  console.log(`4/4 deposit an encrypted amount into the tab: ${await send(dep.veilTab, tabAbi, "deposit", [encryptedValues[0], inputProof])}`);
+async function status() {
+  const tab = veiltab.tab(tabAddress);
+  const [state, wallet, usdc] = await Promise.all([
+    tab.state(),
+    veiltab.balance(),
+    veiltab.publicClient.readContract({
+      address: USDC,
+      abi: parseAbi(["function balanceOf(address) view returns (uint256)"]),
+      functionName: "balanceOf",
+      args: [veiltab.address],
+    }),
+  ]);
+  console.log(`client ${veiltab.address} on tab ${tab.address}`);
+  console.log("\nwhat everyone sees:");
+  console.log(`  credit handle  ${state.handles.credit}`);
+  console.log(`  spent handle   ${state.handles.spent}`);
+  console.log(`  charges        ${state.calls}`);
+  console.log(`  public USDC    ${formatUnits(usdc, 6)}`);
+  console.log("\nwhat only this client can decrypt:");
+  console.log(`  tab credit     ${cusdc(state.credit)}`);
+  console.log(`  total spent    ${cusdc(state.spent)}`);
+  console.log(`  last charge ok ${state.lastChargeCovered ?? "n/a"}`);
+  console.log(`  wallet cUSDC   ${cusdc(wallet)}`);
 }
 
 async function call(target: Address) {
-  const requestId = `0x${randomBytes(32).toString("hex")}` as Hex;
-  const message = `VeilTab call\ntab: ${getAddress(dep.veilTab)}\nrequest: ${requestId}\ntarget: ${getAddress(target)}`;
-  const signature = await account.signMessage({ message });
-  const body = JSON.stringify({ client: account.address, target, requestId, signature });
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    const started = Date.now();
-    const res = await fetch(`${agentUrl}/veiltab/call`, { method: "POST", headers: { "content-type": "application/json" }, body });
-    const out = await res.json();
-    console.log(`HTTP ${res.status} in ${Date.now() - started} ms (request ${requestId})`);
-    console.log(JSON.stringify(out, null, 2));
-    if (res.status !== 500) return;
-    console.log("retrying the same request; the agent never charges a requestId twice");
-  }
+  const seller = await veiltab.findSeller({ url: agentUrl });
+  const out = await veiltab.tab(seller).call(target);
+  console.log(`paid and served in ${out.ms} ms, charge ${out.chargeTx}`);
+  console.log(JSON.stringify(out.result, null, 2));
 }
 
-async function status() {
-  const read = (functionName: string, args: unknown[] = []) =>
-    publicClient.readContract({ address: dep.veilTab, abi: tabAbi, functionName, args }) as Promise<Hex>;
-  const [credit, spent, lastOk] = await Promise.all([read("creditOf", [account.address]), read("spentOf", [account.address]), read("lastChargeOk", [account.address])]);
-  const count = (await publicClient.readContract({ address: dep.veilTab, abi: tabAbi, functionName: "chargeCount", args: [account.address] })) as bigint;
-  const wallet = (await publicClient.readContract({ address: CUSDC, abi: cTokenAbi, functionName: "confidentialBalanceOf", args: [account.address] })) as Hex;
-
-  console.log(`client ${account.address} on tab ${dep.veilTab}`);
-  console.log("\nwhat everyone sees:");
-  console.log(`  credit handle  ${credit}`);
-  console.log(`  spent handle   ${spent}`);
-  console.log(`  charges        ${count}`);
-  console.log(`  public USDCMock ${formatUnits((await publicClient.readContract({ address: USDC, abi: usdcAbi, functionName: "balanceOf", args: [account.address] })) as bigint, 6)}`);
-
-  const clear = await decrypt(dep.veilTab, [credit, spent, lastOk]);
-  const walletClear = await decrypt(CUSDC, [wallet]);
-  console.log("\nwhat only this client can decrypt:");
-  console.log(`  tab credit     ${fmt(BigInt((clear[credit] as bigint) ?? 0n))}`);
-  console.log(`  total spent    ${fmt(BigInt((clear[spent] as bigint) ?? 0n))}`);
-  console.log(`  last charge ok ${clear[lastOk] ?? "n/a"}`);
-  console.log(`  wallet cUSDC   ${fmt(BigInt((walletClear[wallet] as bigint) ?? 0n))}`);
-}
-
-async function close() {
-  console.log(`refund the rest of the tab: ${await send(dep.veilTab, tabAbi, "closeTab", [])}`);
-}
-
-const [cmd, arg] = process.argv.slice(2);
+const [cmd, arg, arg2] = process.argv.slice(2);
 try {
-  if (cmd === "address") console.log(account.address);
-  else if (cmd === "fund") await fund(arg ?? "1");
-  else if (cmd === "call") await call(getAddress(arg ?? account.address));
+  if (cmd === "address") console.log(veiltab.address);
+  else if (cmd === "fund") {
+    const [deposit, shield] = [arg ?? "1", arg2 ?? "5"];
+    if (deposit === shield) console.log("note: the deposit equals the shielded amount, so anyone can work it out");
+    await veiltab.tab(tabAddress).fund({ deposit, shield });
+  } else if (cmd === "call") await call(getAddress(arg ?? veiltab.address));
   else if (cmd === "status") await status();
-  else if (cmd === "close") await close();
+  else if (cmd === "close") await veiltab.tab(tabAddress).close();
   else {
-    console.log("usage: pnpm veiltab <address|fund [amount]|call [target]|status|close>");
+    console.log("usage: pnpm veiltab <address|fund [deposit] [shield]|call [target]|status|close>");
     process.exitCode = 1;
   }
+} catch (e) {
+  if (!(e instanceof VeilTabError)) throw e;
+  console.error(`${e.code}: ${e.message}`);
+  if (e.chargeTx) console.error(`charge ${e.chargeTx}`);
+  process.exitCode = 1;
 } finally {
-  sdk.terminate?.();
+  veiltab.dispose();
 }
 process.exit(process.exitCode ?? 0);

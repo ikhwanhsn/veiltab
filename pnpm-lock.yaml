@@ -18,10 +18,10 @@ importers:
         version: 3.1193.0
       '@bnbagent/sdk':
         specifier: 0.6.1
-        version: 0.6.1(mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
+        version: 0.6.1(mppx@0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
       '@bnbagent/studio-runtime':
         specifier: 0.0.17
-        version: 0.0.17(@bnbagent/sdk@0.6.1(mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76))(express@5.3.0)(typescript@5.9.3)(zod@3.25.76)
+        version: 0.0.17(@bnbagent/sdk@0.6.1(mppx@0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76))(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(zod@3.25.76)
       '@vercel/functions':
         specifier: 4.0.7
         version: 4.0.7(@aws-sdk/credential-provider-web-identity@3.973.2)(ws@8.23.1)
@@ -36,7 +36,7 @@ importers:
         version: 5.3.0
       viem:
         specifier: 2.58.14
-        version: 2.58.14(mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
+        version: 2.58.14(mppx@0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
       zod:
         specifier: ^3.25.0
         version: 3.25.76
@@ -56,9 +56,9 @@ importers:
 
   client:
     dependencies:
-      '@zama-fhe/sdk':
-        specifier: 3.9.2
-        version: 3.9.2(typescript@5.9.3)(viem@2.58.14(typescript@5.9.3)(zod@4.6.7))
+      '@veiltab/client':
+        specifier: workspace:*
+        version: link:../packages/client
       viem:
         specifier: 2.58.14
         version: 2.58.14(typescript@5.9.3)(zod@4.6.7)
@@ -73,17 +73,105 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
+  examples:
+    dependencies:
+      '@veiltab/client':
+        specifier: workspace:*
+        version: link:../packages/client
+      '@veiltab/seller':
+        specifier: workspace:*
+        version: link:../packages/seller
+      viem:
+        specifier: 2.58.14
+        version: 2.58.14(typescript@5.9.3)(zod@4.6.7)
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.8
+        version: 22.20.8
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
+  packages/client:
+    dependencies:
+      '@veiltab/seller':
+        specifier: workspace:*
+        version: link:../seller
+      '@zama-fhe/sdk':
+        specifier: 3.9.2
+        version: 3.9.2(typescript@5.9.3)(viem@2.58.14(typescript@5.9.3)(zod@4.6.7))
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.8
+        version: 22.20.8
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      viem:
+        specifier: 2.58.14
+        version: 2.58.14(typescript@5.9.3)(zod@4.6.7)
+
+  packages/mcp:
+    dependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: 1.32.3
+        version: 1.32.3(@cfworker/json-schema@4.1.9)(zod@4.6.7)
+      '@veiltab/client':
+        specifier: workspace:*
+        version: link:../client
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.8
+        version: 22.20.8
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
+  packages/seller:
+    dependencies:
+      '@zama-fhe/sdk':
+        specifier: 3.9.2
+        version: 3.9.2(typescript@5.9.3)(viem@2.58.14(typescript@5.9.3)(zod@4.6.7))
+      viem:
+        specifier: 2.58.14
+        version: 2.58.14(typescript@5.9.3)(zod@4.6.7)
+    devDependencies:
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@types/node':
+        specifier: ^22.20.8
+        version: 22.20.8
+      express:
+        specifier: ^5.1.0
+        version: 5.3.0
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   web:
     dependencies:
-      '@fontsource-variable/geist':
+      '@fontsource-variable/archivo':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource-variable/geist-mono':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/instrument-serif':
-        specifier: ^5.3.1
-        version: 5.3.1
+      '@fontsource/ibm-plex-mono':
+        specifier: ^5.3.2
+        version: 5.3.2
+      '@veiltab/seller':
+        specifier: workspace:*
+        version: link:../packages/seller
       '@zama-fhe/sdk':
         specifier: 3.9.2
         version: 3.9.2(typescript@5.9.3)(viem@2.58.14(typescript@5.9.3)(zod@4.6.7))
@@ -515,14 +603,27 @@ packages:
       viem:
         optional: true
 
-  '@fontsource-variable/geist-mono@5.3.1':
-    resolution: {integrity: sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw==}
+  '@fontsource-variable/archivo@5.3.1':
+    resolution: {integrity: sha512-kslyKExv7f1/M2puYDcNKh7cqWIBkkjKguP4cX2luuXuAW4Ogzz9DFvm6g8p92sozdTBUaxum0KNyrLvZt+DYg==}
 
-  '@fontsource-variable/geist@5.3.1':
-    resolution: {integrity: sha512-s87HOQJ5W0CjbcUleorSPFCZHs/P8i/a3Pl/OWU6U0LAKJAY01HuwVe2JRshu0agZCQnuf8SYDZDp0RuBWN38w==}
+  '@fontsource/ibm-plex-mono@5.3.2':
+    resolution: {integrity: sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w==}
 
-  '@fontsource/instrument-serif@5.3.1':
-    resolution: {integrity: sha512-Z1xRLMeqGfl774ebhwMG7LeOjheQVb/y8vonL7stYirkT/tKA506JJr2Pa0gwHBaiYMMf6CN+cw9bpPhBKdhHQ==}
+  '@hono/node-server@2.1.13':
+    resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      hono: ^4 || ^5.0.0-0
+
+  '@modelcontextprotocol/sdk@1.32.3':
+    resolution: {integrity: sha512-S6tReHTa9RR8WYYnofFPnLG4nqKWAQV6Oso4565HRMaPf0UwwMnfjM1SM+7wwVWhnleXTxuf0C1C6CAqUjE90w==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      '@cfworker/json-schema': ^4.1.1
+      zod: ^3.25 || ^4.0
+    peerDependenciesMeta:
+      '@cfworker/json-schema':
+        optional: true
 
   '@modelcontextprotocol/server@2.0.0-alpha.4':
     resolution: {integrity: sha512-/KEo3ZJ50HlagHp0lz2vPgfBZFtXHu6zTBXT9XqPc+4O9i4+IbBVWKq/a9yAfv/ifp0u3+mRo8SUk5kMKzhN8A==}
@@ -893,6 +994,10 @@ packages:
     resolution: {integrity: sha512-e+H0ZXHSWYrENhQzw1LPuP4oF5MzVKmDU6d3hxlvaPEYLLg62MxtQNPRx4SYSuYJSBUgnQIG4HIN2tEtNv7Dog==}
     engines: {node: '>=18'}
 
+  content-type@1.0.5:
+    resolution: {integrity: sha512-nTjqfcBFEipKdXCv4YDQWCfmcLZKm81ldF0pAopTvyrFGVbcR6P/VAAd5G7N+0tTr8QqiU0tFadD6FK4NtJwOA==}
+    engines: {node: '>= 0.6'}
+
   content-type@2.1.0:
     resolution: {integrity: sha512-mj7UPXE0jaqaOsukNZRUEfEi2AcL7C/vwmwcHV0O97eO1E1pxBZuyjlZrx5seTaNBg1U6+o35wpa35Qfcc+7ag==}
     engines: {node: '>=18'}
@@ -904,6 +1009,10 @@ packages:
   cookie@0.7.2:
     resolution: {integrity: sha512-yki5XnKuf750l50uGTllt6kKILY4nQ1eNIQatoXEByZ5dWgnKqbnqmTrBE5B4N7lrMJKQ2ytWMiTO2o0v6Ew/w==}
     engines: {node: '>= 0.6'}
+
+  cors@2.8.6:
+    resolution: {integrity: sha512-tJtZBBHA6vjIAaF6EnIaq6laBBP9aq/Y3ouVJjEfoHbRBcHBAHYcMh/w8LDrk2PvIMMq8gmopa5D4V8RmbrxGw==}
+    engines: {node: '>= 0.10'}
 
   cross-spawn@7.1.2:
     resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
@@ -995,9 +1104,19 @@ packages:
     resolution: {integrity: sha512-EKN1vKAMcZ8MlYMpaNuxN6R9yakzH6uajHcHVTqWJzvu5pWw9DyhbP35HH8MVBQ+dZjAfDxk+A8NiR9KWaXiyQ==}
     engines: {node: '>=18.0.0'}
 
+  eventsource@3.0.7:
+    resolution: {integrity: sha512-CRT1WTyuQoD771GW56XEZFQ/ZoSfWid1alKGDYMmkt2yl8UXrVR4pspqWNEcqKvVIzg6PAltWjxcSSPrboA4iA==}
+    engines: {node: '>=18.0.0'}
+
   execa@5.1.1:
     resolution: {integrity: sha512-8uSpZZocAZRBAPIEINJj3Lo9HyGitllczc27Eh5YYojjMFMn8yHMDMaUHE2Jqfq05D/wucwI4JGURyXt1vchyg==}
     engines: {node: '>=10'}
+
+  express-rate-limit@8.7.6:
+    resolution: {integrity: sha512-dJhOEVq65pkGdDvM1sw/w8FbZTC+zvbfK53sW/7wXLnIaNw6p9lD9R5jz87T1XAyOKrxU8ICDlibW9VvlZ9p4Q==}
+    engines: {node: '>= 16'}
+    peerDependencies:
+      express: '>= 4.11'
 
   express@5.3.0:
     resolution: {integrity: sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g==}
@@ -1075,6 +1194,10 @@ packages:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
 
+  hono@4.13.28:
+    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
+    engines: {node: '>=16.9.0'}
+
   http-errors@2.0.1:
     resolution: {integrity: sha512-4FbRdAX+bSdmo4AUFuS0WNiPz8NgFt+r8ThgNWmlrjQjt1Q7ZR9+zTlce2859x4KSXrwIsaeTqDoKQmtP8pLmQ==}
     engines: {node: '>= 0.8'}
@@ -1102,6 +1225,10 @@ packages:
 
   inherits@2.0.4:
     resolution: {integrity: sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ==}
+
+  ip-address@10.7.8:
+    resolution: {integrity: sha512-+8FnKCMojco38ZaIPeXH3tuGvPugGeu9qn3047/yst8m7wfd4B9H4rXTi9rD3hRTIQqYEj8EAea0MpBHR0m6Lg==}
+    engines: {node: '>= 12'}
 
   ipaddr.js@1.9.1:
     resolution: {integrity: sha512-0KI/607xoxSToH7GjN1FfSbLoU0+btTicjsQSWQlh/hZykN8KpmMf7uYwPW3R+akZ6R/w18ZlXSHBYXiYUPO3g==}
@@ -1143,8 +1270,14 @@ packages:
     peerDependencies:
       ws: '*'
 
+  jose@6.3.1:
+    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
+
   json-schema-traverse@1.0.0:
     resolution: {integrity: sha512-NM8/P9n3XjXhIZn1lLhkFaACTOURQXjWhV4BA/RnOv8xvgqtqpAX9IO4mRQxSx1Rlo4tqzeqb0sOlruaOy3dug==}
+
+  json-schema-typed@8.0.2:
+    resolution: {integrity: sha512-fQhoXdcvc3V28x7C7BMs4P5+kNlgUURe2jmUT1T//oBRMDrqy1QPelJimwZGo7Hg9VPV3EQV5Bnq4hbFy2vetA==}
 
   json-schema@0.4.0:
     resolution: {integrity: sha512-es94M3nTIfsEPisRafak+HDLfHXnKBhV3vU5eqPcS3flIWqcxJWgXHXiey3YrpaNsanY5ei1VoYEbOzijuq9BA==}
@@ -1321,6 +1454,10 @@ packages:
     resolution: {integrity: sha512-S48WzZW777zhNIrn7gxOlISNAqi9ZC/uQFnRdbeIHhZhCA6UqpkOT8T1G7BvfdgP4Er8gF4sUbaS0i7QvIfCWw==}
     engines: {node: '>=8'}
 
+  object-assign@4.1.1:
+    resolution: {integrity: sha512-rJgTQnkUnH1sFw8yT6VSU3zD3sWmu6sZhIseY8VX+GRu3P6F7Fu+JNDoXfklElbLJSnc3FUQHVe4cU5hj+BcUg==}
+    engines: {node: '>=0.10.0'}
+
   object-inspect@1.14.0:
     resolution: {integrity: sha512-IVgHNlp/jwQX271+Xzoq9LZNTWXxZK+cEOrGBOBxXNbn7fapnZ+Ts6TVMgNOuAezwG2wdtnMX97tTPK6VEnuOQ==}
     engines: {node: '>= 0.4'}
@@ -1384,6 +1521,10 @@ packages:
   picomatch@4.0.7:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
+
+  pkce-challenge@5.0.2:
+    resolution: {integrity: sha512-vCc54+qyIfKC5e2UN28AZKElwqjLINgiIV3RKI8pDu93TjaAJoB3QrgMzEBouy8yOKsXVXdAinO1QArJf9x5WA==}
+    engines: {node: '>=16.20.0'}
 
   postcss@8.5.35:
     resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
@@ -1644,6 +1785,11 @@ packages:
     resolution: {integrity: sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==}
     engines: {node: '>= 14.6'}
     hasBin: true
+
+  zod-to-json-schema@3.25.2:
+    resolution: {integrity: sha512-O/PgfnpT1xKSDeQYSCfRI5Gy3hPf91mKVDuYLUHZJMiDFptvP41MSnWofm8dnCm0256ZNfZIM7DSzuSMAFnjHA==}
+    peerDependencies:
+      zod: ^3.25.28 || ^4
 
   zod@3.25.76:
     resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
@@ -2026,24 +2172,24 @@ snapshots:
 
   '@bnb-chain/b402@0.2.1(@x402/core@2.19.0)(viem@2.58.14)':
     dependencies:
-      viem: 2.58.14(mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
+      viem: 2.58.14(mppx@0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
     optionalDependencies:
       '@x402/core': 2.19.0
 
-  '@bnb-chain/mpp-b402@0.2.2(@x402/core@2.19.0)(mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14))(viem@2.58.14)':
+  '@bnb-chain/mpp-b402@0.2.2(@x402/core@2.19.0)(mppx@0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14))(viem@2.58.14)':
     dependencies:
       '@bnb-chain/b402': 0.2.1(@x402/core@2.19.0)(viem@2.58.14)
-      mppx: 0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14)
-      viem: 2.58.14(mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
+      mppx: 0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14)
+      viem: 2.58.14(mppx@0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
     transitivePeerDependencies:
       - '@x402/core'
 
-  '@bnbagent/sdk@0.6.1(mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)':
+  '@bnbagent/sdk@0.6.1(mppx@0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)':
     dependencies:
       '@noble/ciphers': 1.3.0
       '@noble/hashes': 1.8.2
       dotenv: 16.6.1
-      viem: 2.58.14(mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
+      viem: 2.58.14(mppx@0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
     transitivePeerDependencies:
       - bufferutil
       - fastslhdsa
@@ -2052,7 +2198,7 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@bnbagent/studio-runtime@0.0.17(@bnbagent/sdk@0.6.1(mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76))(express@5.3.0)(typescript@5.9.3)(zod@3.25.76)':
+  '@bnbagent/studio-runtime@0.0.17(@bnbagent/sdk@0.6.1(mppx@0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76))(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(zod@3.25.76)':
     dependencies:
       '@ai-sdk/amazon-bedrock': 5.0.167(zod@3.25.76)
       '@ai-sdk/anthropic': 4.0.125(zod@3.25.76)
@@ -2061,16 +2207,16 @@ snapshots:
       '@azure/identity': 4.14.1
       '@azure/storage-blob': 12.34.0
       '@bnb-chain/b402': 0.2.1(@x402/core@2.19.0)(viem@2.58.14)
-      '@bnb-chain/mpp-b402': 0.2.2(@x402/core@2.19.0)(mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14))(viem@2.58.14)
-      '@bnbagent/sdk': 0.6.1(mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
+      '@bnb-chain/mpp-b402': 0.2.2(@x402/core@2.19.0)(mppx@0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14))(viem@2.58.14)
+      '@bnbagent/sdk': 0.6.1(mppx@0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
       '@x402/core': 2.19.0
       ai: 7.1.14(zod@3.25.76)
       ajv: 8.20.0
       ajv-formats: 3.0.1(ajv@8.20.0)
-      mppx: 0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14)
+      mppx: 0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14)
       proper-lockfile: 4.1.2
       smol-toml: 1.9.1
-      viem: 2.58.14(mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
+      viem: 2.58.14(mppx@0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
     transitivePeerDependencies:
       - '@modelcontextprotocol/sdk'
       - bufferutil
@@ -2179,13 +2325,64 @@ snapshots:
       wasm-feature-detect: 1.10.1
     optionalDependencies:
       typescript: 5.9.3
-      viem: 2.58.14(mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
+      viem: 2.58.14(mppx@0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
 
-  '@fontsource-variable/geist-mono@5.3.1': {}
+  '@fontsource-variable/archivo@5.3.1': {}
 
-  '@fontsource-variable/geist@5.3.1': {}
+  '@fontsource/ibm-plex-mono@5.3.2': {}
 
-  '@fontsource/instrument-serif@5.3.1': {}
+  '@hono/node-server@2.1.13(hono@4.13.28)':
+    dependencies:
+      hono: 4.13.28
+
+  '@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76)':
+    dependencies:
+      '@hono/node-server': 2.1.13(hono@4.13.28)
+      ajv: 8.20.0
+      ajv-formats: 3.0.1(ajv@8.20.0)
+      content-type: 1.0.5
+      cors: 2.8.6
+      cross-spawn: 7.1.2
+      eventsource: 3.0.7
+      eventsource-parser: 3.1.1
+      express: 5.3.0
+      express-rate-limit: 8.7.6(express@5.3.0)
+      hono: 4.13.28
+      jose: 6.3.1
+      json-schema-typed: 8.0.2
+      pkce-challenge: 5.0.2
+      raw-body: 3.0.2
+      zod: 3.25.76
+      zod-to-json-schema: 3.25.2(zod@3.25.76)
+    optionalDependencies:
+      '@cfworker/json-schema': 4.1.9
+    transitivePeerDependencies:
+      - supports-color
+    optional: true
+
+  '@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@4.6.7)':
+    dependencies:
+      '@hono/node-server': 2.1.13(hono@4.13.28)
+      ajv: 8.20.0
+      ajv-formats: 3.0.1(ajv@8.20.0)
+      content-type: 1.0.5
+      cors: 2.8.6
+      cross-spawn: 7.1.2
+      eventsource: 3.0.7
+      eventsource-parser: 3.1.1
+      express: 5.3.0
+      express-rate-limit: 8.7.6(express@5.3.0)
+      hono: 4.13.28
+      jose: 6.3.1
+      json-schema-typed: 8.0.2
+      pkce-challenge: 5.0.2
+      raw-body: 3.0.2
+      zod: 4.6.7
+      zod-to-json-schema: 3.25.2(zod@4.6.7)
+    optionalDependencies:
+      '@cfworker/json-schema': 4.1.9
+    transitivePeerDependencies:
+      - supports-color
 
   '@modelcontextprotocol/server@2.0.0-alpha.4':
     dependencies:
@@ -2439,7 +2636,7 @@ snapshots:
       '@fhevm/sdk': 0.13.9(typescript@5.9.3)(viem@2.58.14)
       zod: 4.6.7
     optionalDependencies:
-      viem: 2.58.14(mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
+      viem: 2.58.14(mppx@0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
     transitivePeerDependencies:
       - typescript
 
@@ -2535,11 +2732,18 @@ snapshots:
 
   content-disposition@2.0.1: {}
 
+  content-type@1.0.5: {}
+
   content-type@2.1.0: {}
 
   cookie-signature@1.2.2: {}
 
   cookie@0.7.2: {}
+
+  cors@2.8.6:
+    dependencies:
+      object-assign: 4.1.1
+      vary: 1.1.2
 
   cross-spawn@7.1.2:
     dependencies:
@@ -2629,6 +2833,10 @@ snapshots:
 
   eventsource-parser@3.1.1: {}
 
+  eventsource@3.0.7:
+    dependencies:
+      eventsource-parser: 3.1.1
+
   execa@5.1.1:
     dependencies:
       cross-spawn: 7.1.2
@@ -2640,6 +2848,14 @@ snapshots:
       onetime: 5.1.2
       signal-exit: 3.0.7
       strip-final-newline: 2.0.0
+
+  express-rate-limit@8.7.6(express@5.3.0):
+    dependencies:
+      debug: 4.4.3
+      express: 5.3.0
+      ip-address: 10.7.8
+    transitivePeerDependencies:
+      - supports-color
 
   express@5.3.0:
     dependencies:
@@ -2748,6 +2964,8 @@ snapshots:
     dependencies:
       function-bind: 1.1.2
 
+  hono@4.13.28: {}
+
   http-errors@2.0.1:
     dependencies:
       depd: 2.0.0
@@ -2788,6 +3006,8 @@ snapshots:
 
   inherits@2.0.4: {}
 
+  ip-address@10.7.8: {}
+
   ipaddr.js@1.9.1: {}
 
   is-docker@3.0.0: {}
@@ -2814,7 +3034,11 @@ snapshots:
     dependencies:
       ws: 8.23.1
 
+  jose@6.3.1: {}
+
   json-schema-traverse@1.0.0: {}
+
+  json-schema-typed@8.0.2: {}
 
   json-schema@0.4.0: {}
 
@@ -2923,16 +3147,18 @@ snapshots:
 
   mimic-fn@2.1.0: {}
 
-  mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14):
+  mppx@0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14):
     dependencies:
       '@stripe/stripe-js': 9.9.0
       eventsource-parser: 3.1.0
       incur: 0.4.26
       ox: 0.14.30(typescript@5.9.3)(zod@4.6.7)
-      viem: 2.58.14(mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
+      viem: 2.58.14(mppx@0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76)
       zod: 4.6.7
     optionalDependencies:
+      '@modelcontextprotocol/sdk': 1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76)
       express: 5.3.0
+      hono: 4.13.28
     transitivePeerDependencies:
       - typescript
 
@@ -2950,6 +3176,8 @@ snapshots:
   npm-run-path@4.0.1:
     dependencies:
       path-key: 3.1.1
+
+  object-assign@4.1.1: {}
 
   object-inspect@1.14.0: {}
 
@@ -3034,6 +3262,8 @@ snapshots:
   picocolors@1.1.1: {}
 
   picomatch@4.0.7: {}
+
+  pkce-challenge@5.0.2: {}
 
   postcss@8.5.35:
     dependencies:
@@ -3222,7 +3452,7 @@ snapshots:
 
   vary@1.1.2: {}
 
-  viem@2.58.14(mppx@0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76):
+  viem@2.58.14(mppx@0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14))(typescript@5.9.3)(zod@3.25.76):
     dependencies:
       '@noble/curves': 1.9.1
       '@noble/hashes': 1.8.0
@@ -3233,7 +3463,7 @@ snapshots:
       ox: 0.16.7(typescript@5.9.3)(zod@3.25.76)
       ws: 8.23.1
     optionalDependencies:
-      mppx: 0.8.12(express@5.3.0)(typescript@5.9.3)(viem@2.58.14)
+      mppx: 0.8.12(@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.1.9)(zod@3.25.76))(express@5.3.0)(hono@4.13.28)(typescript@5.9.3)(viem@2.58.14)
       typescript: 5.9.3
     transitivePeerDependencies:
       - bufferutil
@@ -3300,6 +3530,15 @@ snapshots:
   xml-naming@0.3.1: {}
 
   yaml@2.9.1: {}
+
+  zod-to-json-schema@3.25.2(zod@3.25.76):
+    dependencies:
+      zod: 3.25.76
+    optional: true
+
+  zod-to-json-schema@3.25.2(zod@4.6.7):
+    dependencies:
+      zod: 4.6.7
 
   zod@3.25.76: {}
 

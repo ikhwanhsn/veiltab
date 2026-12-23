@@ -1,9 +1,10 @@
 {
   "network": "bsc-testnet",
   "chainId": 97,
-  "veilTab": "0x8fae508e2211df38b969afb9809082fd8bb2488e",
+  "veilTab": "0x9A47f0f2021EeDfddB28Fba4ab314ad8B25a030F",
   "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
   "agent": "0x6b2027a8d303d6eDB45916338A41cbabaaefF84f",
-  "deployTx": "0x9a4b3b7bddf3a1b47bf6ede36f2adfd4c9663579ec597399216116fedd6b5539",
-  "deployedAt": "2026-12-18T11:25:45.433Z"
+  "minPeriod": 86400,
+  "deployTx": "0x852b4af64247d1e50d8317f6a27f1a5b912022a75f743ddac538fbad7de2e09c",
+  "deployedAt": "2026-12-22T12:28:52.392Z"
 }

@@ -7,6 +7,9 @@
  *     submitResult(...) build manifest → upload → on-chain `submit`
  *     settle(...)       claim payment after the dispute window
  *     setVeilTabAuditor(...) appoint the VeilTab revenue auditor (admin route only)
+ *     closeVeilTabPeriod(...) close the VeilTab reporting period (admin route only)
+ *     listVeilTab()          list this agent's tab in the seller directory (admin route only)
+ *     setUpTrialClient(...)  open or refill one demo tab of the live trial (admin route only)
  *
  * These functions are NEVER registered as LLM-callable tools (`tools.ts` holds
  * only read-only tools). The price is FIXED by studio.toml — canonical
@@ -52,8 +55,10 @@ import {
 import { getWallet } from "@bnbagent/studio-runtime/wallet";
 import { type Address, getAddress, type Hex } from "viem";
 import { agentAccount } from "./veiltab/account.js";
-import { deployment, veilTabAbi } from "./veiltab/chain.js";
-import { clients } from "./veiltab/zama.js";
+import { chain, CUSDC, cTokenAbi, deployment, directoryListing, erc20Abi, USDC, veilTabAbi } from "./veiltab/chain.js";
+import { type VeilTabAgent, withRetry } from "./veiltab/service.js";
+import { type Trial, TRIAL_VIEWER } from "./veiltab/trial.js";
+import { clients, decryptHandles, encryptU64, zamaSdk } from "./veiltab/zama.js";
 
 const MAX_UINT256 = (1n << 256n) - 1n;
 
@@ -499,8 +504,8 @@ export async function settle(jobId: number): Promise<string> {
 // ── VeilTab selective disclosure ─────────────────────────────────────────────
 
 /**
- * Appoint the auditor who may decrypt the agent's revenue (and nothing else) on the VeilTab
- * contract. Fixed code: the only input is the auditor address, the target and function are
+ * Appoint the auditor who receives the revenue total of each reporting period closed from now on.
+ * The appointment itself discloses nothing. Fixed code: the only input is the auditor address, the target and function are
  * hard-wired. Reached only from the secret-protected admin route, never from an LLM tool.
  */
 export async function setVeilTabAuditor(auditor: Address): Promise<{ txHash: Hex; auditor: Address }> {
@@ -515,4 +520,133 @@ export async function setVeilTabAuditor(auditor: Address): Promise<{ txHash: Hex
   const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
   if (receipt.status !== "success") throw new Error(`setAuditor reverted: ${txHash}`);
   return { txHash, auditor: target };
+}
+
+/**
+ * List this agent's tab in the public seller directory, or renew its listing for another 90 days. Fixed code without
+ * inputs: registry, tab, name, endpoint and identity come from files checked in under shared/deployments. Reached only
+ * from the secret-protected admin route, never from an LLM tool.
+ */
+export async function listVeilTab(): Promise<{ txHash: Hex; registry: Address; tab: Address }> {
+  const account = agentAccount();
+  const { publicClient, walletClient } = clients(account);
+  const request = { ...directoryListing(), account };
+  await publicClient.simulateContract(request);
+  const gasPrice = await publicClient.getGasPrice();
+  const txHash = await walletClient.writeContract({ ...request, chain: walletClient.chain, type: "legacy", gasPrice });
+  const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+  if (receipt.status !== "success") throw new Error(`list reverted: ${txHash}`);
+  return { txHash, registry: request.address, tab: request.args[0] };
+}
+
+/** The contract, or the agent's own check, says this period cannot be closed yet. Safe to show to the admin. */
+export class PeriodNotClosableError extends Error {}
+
+/**
+ * Close the VeilTab reporting period: the contract gives its revenue total to the auditor. Fixed
+ * code without inputs, reached only from the secret-protected admin route, never from an LLM tool.
+ *
+ * The contract reports zero for a period in which too few clients paid, and still starts a new
+ * period. The agent may decrypt that count, so it checks first and leaves such a period open.
+ */
+export async function closeVeilTabPeriod(
+  agent: VeilTabAgent,
+): Promise<{ txHash: Hex; period: number; auditor: Address; total: Hex }> {
+  const [auditor, openedAt, minPeriod, minClients, payers, block] = await Promise.all([
+    agent.read<Address>("auditor"),
+    agent.read<bigint>("periodOpenedAt"),
+    agent.read<bigint>("minPeriod"),
+    agent.read<number>("MIN_PAYING_CLIENTS"),
+    agent.read<Hex>("periodPayers"),
+    agent.publicClient.getBlock(),
+  ]);
+  if (BigInt(auditor) === 0n) throw new PeriodNotClosableError("no auditor is appointed; appoint one first");
+  const closableAt = openedAt + minPeriod;
+  if (block.timestamp < closableAt) {
+    throw new PeriodNotClosableError(`the period can be closed from ${new Date(Number(closableAt) * 1000).toISOString()}`);
+  }
+  const clear = await withRetry("decrypt paying clients", () => decryptHandles(agent.sdk, agent.tab, [payers]), 10, 1000);
+  const paid = Number(clear[payers]);
+  if (!(paid >= minClients)) {
+    throw new PeriodNotClosableError(`${paid} client(s) paid in this period and the contract needs ${minClients}; the period stays open`);
+  }
+  const { hash, logs } = await agent.send("closePeriod", []);
+  const closed = logs.find((l) => l.eventName === "PeriodClosed");
+  if (!closed) throw new Error(`no PeriodClosed event in ${hash}`);
+  return {
+    txHash: hash,
+    period: Number(closed.args.period),
+    auditor: closed.args.auditor as Address,
+    total: closed.args.total as Hex,
+  };
+}
+
+/** Enough for a demo client's seven setup transactions at BSC testnet's 0.1 gwei. */
+const TRIAL_GAS = 500_000_000_000_000n;
+const TRIAL_DEPOSIT = 500_000_000n;
+const TRIAL_SHIELD = 2_000_000_000n;
+/** A demo tab with less credit than this gets another deposit: 100 cUSDC, over a thousand calls. */
+const TRIAL_REFILL_BELOW = 100_000_000n;
+
+export interface TrialSetup {
+  client: Address;
+  name: string;
+  credit: string;
+  steps: { step: string; tx: Hex }[];
+  remaining: number;
+}
+
+/**
+ * Open or refill the tab of one demo client and let the public viewer key read it. Fixed code: the only input is which of
+ * the fixed demo clients to work on. Amounts, addresses and functions are hard-wired, and a client that needs nothing
+ * costs nothing. Reached only from the secret-protected admin route, never from an LLM tool.
+ */
+export async function setUpTrialClient(agent: VeilTabAgent, trial: Trial, index: number): Promise<TrialSetup> {
+  const all = await trial.all();
+  const client = all[index];
+  if (!client) throw new Error(`no demo client ${index}`);
+  const address = client.account.address;
+  const { publicClient, walletClient } = clients(client.account);
+  const sdk = zamaSdk(client.account);
+  const steps: TrialSetup["steps"] = [];
+
+  try {
+    const [creditHandle, canRead] = await Promise.all([
+      agent.read<Hex>("creditOf", [address]),
+      sdk.delegations.isActive({ contractAddress: agent.tab, delegatorAddress: address, delegateAddress: TRIAL_VIEWER.address }),
+    ]);
+    let credit = 0n;
+    if (client.funded && BigInt(creditHandle) !== 0n) {
+      const clear = await withRetry("decrypt demo credit", () => decryptHandles(sdk, agent.tab, [creditHandle]), 5, 1000);
+      credit = BigInt(clear[creditHandle] ?? 0n);
+    }
+    const refill = client.funded && credit < TRIAL_REFILL_BELOW;
+
+    if ((refill || !canRead) && (await publicClient.getBalance({ address })) < TRIAL_GAS / 2n) {
+      steps.push({ step: "send gas", tx: await agent.sendGas(address, TRIAL_GAS) });
+    }
+    const send = async (step: string, to: Address, abi: typeof erc20Abi | typeof cTokenAbi | ReturnType<typeof veilTabAbi>, functionName: string, args: unknown[]) => {
+      const hash = await walletClient.writeContract({ address: to, abi: abi as ReturnType<typeof veilTabAbi>, functionName, args, account: client.account, chain });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      if (receipt.status !== "success") throw new Error(`demo client ${step} reverted: ${hash}`);
+      steps.push({ step, tx: hash });
+    };
+    if (refill) {
+      await send("mint test USDC", USDC, erc20Abi, "mint", [address, TRIAL_SHIELD]);
+      steps.push({ step: "shield", tx: (await sdk.createWrappedToken(CUSDC).shield(TRIAL_SHIELD)).txHash });
+      if (!(await publicClient.readContract({ address: CUSDC, abi: cTokenAbi, functionName: "isOperator", args: [address, agent.tab] }))) {
+        await send("let the tab pull cUSDC", CUSDC, cTokenAbi, "setOperator", [agent.tab, Math.floor(Date.now() / 1000) + 365 * 86_400]);
+      }
+      const enc = await encryptU64(sdk, TRIAL_DEPOSIT, agent.tab, address);
+      await send("deposit", agent.tab, agent.abi, "deposit", [enc.handle, enc.inputProof]);
+      credit += TRIAL_DEPOSIT;
+    }
+    if (!canRead) {
+      const { txHash } = await sdk.delegations.delegateDecryption({ contractAddress: agent.tab, delegateAddress: TRIAL_VIEWER.address });
+      steps.push({ step: "let the public viewer key read", tx: txHash });
+    }
+    return { client: address, name: client.name, credit: credit.toString(), steps, remaining: all.length - index - 1 };
+  } finally {
+    sdk.terminate?.();
+  }
 }

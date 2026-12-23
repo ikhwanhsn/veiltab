@@ -1,0 +1,218 @@
+import "./app.css";
+import "./trial.css";
+import { paidCall, secs, stageTracker } from "./paidCall.js";
+import { esc, reportHtml } from "./report.js";
+
+type Hex = `0x${string}`;
+interface Receipt {
+  at: number;
+  client: Hex;
+  name: string;
+  price: string;
+  chargeTx: Hex | null;
+  covered: boolean | null;
+  alone: boolean;
+  handles: { creditBefore: Hex; creditAfter: Hex; spentBefore: Hex; spentAfter: Hex; outcome: Hex };
+}
+interface TrialInfo {
+  available: boolean;
+  reason: string | null;
+  tab: Hex;
+  agent: Hex;
+  last: Receipt | null;
+}
+
+const root = document.querySelector<HTMLElement>("[data-trial]");
+if (root) mount(root);
+
+function mount(root: HTMLElement) {
+  const part = <T extends HTMLElement>(name: string) => root.querySelector<T>(`[data-trial-${name}]`)!;
+  const run = part<HTMLButtonElement>("run");
+  const refuse = part<HTMLButtonElement>("refuse");
+  const target = part<HTMLInputElement>("target");
+  const state = part("state");
+  let info: TrialInfo | null = null;
+  let round = 0;
+
+  const say = (html: string, tone = "") => {
+    const el = part("msg");
+    el.innerHTML = html;
+    el.dataset.tone = tone;
+    el.hidden = !html;
+  };
+
+  async function load(): Promise<TrialInfo> {
+    const res = await fetch("/veiltab/trial", { cache: "no-store" });
+    if (!res.ok) throw new Error(`trial returned ${res.status}`);
+    return (info = (await res.json()) as TrialInfo);
+  }
+
+  /** A live call is not possible: say why, and open the last real one instead of an empty box. */
+  async function fallBack(why: string) {
+    const last = info?.last;
+    if (!last || !info) {
+      say(`${why} You can still <a href="./demo.html">replay a recorded run</a>.`, "wait");
+      return;
+    }
+    say(`${why} Here is the last real demo call instead, made ${when(last.at)}. Your browser reads its values from the chain now.`, "wait");
+    part("out").hidden = false;
+    part("receipt").hidden = true;
+    part("result").innerHTML = `<div class="result__verdict"><b>The last demo call, by ${last.name}</b>${last.chargeTx ? `Charge transaction: ${txLink(last.chargeTx)}.` : ""}</div>`;
+    await showViews(info, last, ++round);
+  }
+
+  const REASONS: Record<string, string> = {
+    low_gas: "Live calls are paused: the agent's gas wallet needs a top-up.",
+    busy: "Live calls have reached their limit for this hour.",
+    not_set_up: "Live calls are not open yet.",
+  };
+
+  async function go(refused: boolean) {
+    const address = target.value.trim();
+    if (!/^0x[0-9a-fA-F]{40}$/.test(address)) {
+      say("Enter an address: 0x followed by 40 letters and digits.", "bad");
+      target.focus();
+      return;
+    }
+    const mine = ++round;
+    say("");
+    run.disabled = refuse.disabled = true;
+    run.classList.add("is-busy");
+    part("out").hidden = false;
+    part("views").hidden = true;
+    part("result").innerHTML = "";
+    const stages = stageTracker(part("receipt"));
+    stages.enter("signing");
+    const started = performance.now();
+    let outcome: "served" | "refused" | "failed" = "failed";
+    try {
+      const { status, body } = await paidCall("/veiltab/trial", { target: address, refuse: refused }, (stage) => stages.enter(stage));
+      const took = performance.now() - started;
+      if (body.code) {
+        part("receipt").hidden = true;
+        await load().catch(() => {});
+        await fallBack(body.code === "visitor_limit" ? `${esc(body.error)} You can make another in about ${Math.ceil(body.retryAfterSeconds / 60)} min.` : (REASONS[body.code] ?? esc(body.error)));
+        return;
+      }
+      if (status !== 200 && status !== 402) throw new Error(body.error);
+      outcome = status === 200 ? "served" : "refused";
+      const tx = txLink(body.chargeTx);
+      part("result").innerHTML =
+        status === 200
+          ? `<div class="result__verdict"><b>Paid and served in ${secs(took)}</b>Charge transaction: ${tx}. Open it: there is no amount in it.</div>${reportHtml(body.result)}`
+          : `<div class="result__verdict" data-tone="bad"><b>Refused in ${secs(took)}, nothing deducted</b>This demo client's tab is empty, so the agent did no work (HTTP 402). Charge transaction: ${tx}. On-chain it looks the same as a paid one.</div>`;
+      stages.finish(outcome);
+      const known = info ?? (await load());
+      if (body.receipt) await showViews(known, body.receipt as Receipt, mine);
+    } catch (e) {
+      console.error(e);
+      say("The call did not finish. Try again in a moment.", "bad");
+      await load().catch(() => {});
+    } finally {
+      stages.finish(outcome);
+      run.classList.remove("is-busy");
+      run.disabled = refuse.disabled = false;
+    }
+  }
+
+  /** The table fills in as facts arrive: handles at once, then the on-chain access list, then what this browser decrypts. */
+  async function showViews(t: TrialInfo, r: Receipt, mine: number) {
+    const stale = () => mine !== round;
+    const h = r.handles;
+    const price = `${units(r.price)} cUSDC`;
+    const wait = `<span class="muted">reading…</span>`;
+    const cell = (row: string, who: string) => root.querySelector<HTMLElement>(`[data-cell="${row}-${who}"]`)!;
+    const row = (id: string, title: string, note: string, cells: [string, string, string, string]) =>
+      `<tr><th scope="row">${title}<small>${note}</small></th>${["public", "client", "agent", "auditor"].map((who, i) => `<td data-label="${who[0]!.toUpperCase()}${who.slice(1)}" data-cell="${id}-${who}">${cells[i]}</td>`).join("")}</tr>`;
+    part("rows").innerHTML = [
+      row("who", "Who paid whom, and when", "public by design", [clear("visible"), clear("visible"), clear("visible"), clear("visible")]),
+      row("price", "Price of this call", "never on-chain in clear", [sealed(), wait, clear(price), sealed()]),
+      row("outcome", "Was it covered?", "one encrypted yes or no", [sealed(h.outcome), wait, wait, wait]),
+      row("credit", "Credit left in the tab", "", [sealed(h.creditAfter), wait, wait, wait]),
+      row("spent", "Client's total spend", "", [sealed(h.spentAfter), wait, wait, wait]),
+      row("period", "Agent's revenue", "one total per closed period", [sealed(), sealed(), clear("can read"), wait]),
+    ].join("");
+    part("views").hidden = false;
+    const proof = part("proof");
+    proof.dataset.tone = "wait";
+    proof.textContent = "Your browser is decrypting the client's values with Zama. This takes a few seconds.";
+
+    const chain = await import("./trialChain.js");
+    const values = { outcome: h.outcome, credit: h.creditAfter, spent: h.spentAfter };
+    const lists = (async () => {
+      for (const [name, handle] of Object.entries(values)) {
+        const [agent, auditor] = await Promise.all([chain.mayRead(handle, t.agent), chain.mayRead(handle, chain.DEMO_AUDITOR)]);
+        if (stale()) return;
+        cell(name, "agent").innerHTML = agent ? clear("can read") : sealed(handle);
+        cell(name, "auditor").innerHTML = auditor ? clear("can read") : sealed(handle);
+      }
+    })();
+    const audit = chain.auditorView(t.tab).then((v) => {
+      if (stale()) return;
+      cell("period", "auditor").innerHTML =
+        v.state === "read" ? clear(`${units(v.total)} cUSDC, period ${v.period}`) : v.state === "held" ? `<span class="muted">period ${v.period} held back: too few clients paid</span>` : `<span class="muted">${v.state === "none" ? "no period closed yet" : "held by another auditor"}</span>`;
+    });
+    const own = chain.decryptAsClient(t.tab, r.client, Object.values(h)).then(async (v) => {
+      await lists;
+      if (stale()) return;
+      const n = (x: Hex) => (BigInt(x) === 0n ? 0n : BigInt(v[x] as bigint));
+      const covered = v[h.outcome] === true;
+      const paid = n(h.spentAfter) - n(h.spentBefore);
+      cell("outcome", "client").innerHTML = clear(covered ? "yes" : "no");
+      cell("credit", "client").innerHTML = clear(`${units(n(h.creditAfter))} cUSDC`);
+      cell("spent", "client").innerHTML = clear(`${units(n(h.spentAfter))} cUSDC`);
+      cell("price", "client").innerHTML = !covered ? `<span class="muted">not told: nothing was deducted</span>` : r.alone ? clear(`${units(paid)} cUSDC`) : `<span class="muted">another visitor used this tab in the same block</span>`;
+      // The agent decrypts these two itself; the chain just confirmed that it may, and it is the same ciphertext.
+      for (const name of ["outcome", "spent"]) if (cell(name, "agent").querySelector(".clear")) cell(name, "agent").innerHTML = cell(name, "client").innerHTML;
+    });
+    const done = await Promise.allSettled([lists, own, audit]);
+    if (stale()) return;
+    const failed = done.some((d) => d.status === "rejected");
+    for (const d of done) if (d.status === "rejected") console.error(d.reason);
+    root.querySelectorAll("[data-trial-rows] .muted").forEach((el) => {
+      if (el.textContent === "reading…") el.textContent = "could not be read";
+    });
+    proof.dataset.tone = failed ? "bad" : "ok";
+    proof.innerHTML = failed
+      ? "Some values could not be read just now. The call itself was made; its transaction is above."
+      : `The client column was decrypted in this browser for ${r.name}. Black bars are values that the reader has no access to on-chain, checked just now.`;
+  }
+
+  run.onclick = () => void go(false);
+  refuse.onclick = () => void go(true);
+  target.onkeydown = (e) => {
+    if (e.key === "Enter" && !run.disabled) void go(false);
+  };
+  root.querySelectorAll<HTMLElement>("[data-trial-sample]").forEach((b) => (b.onclick = () => (target.value = b.dataset.trialSample!)));
+
+  const setState = (s: string, text: string) => {
+    state.dataset.state = s;
+    state.textContent = text;
+  };
+  setState("warming", "Waking the agent…");
+  const warm = fetch("/veiltab/warm", { cache: "no-store" }).then((r) => r.ok);
+  void load().then(
+    async (t) => {
+      if (!t.available) {
+        setState("bad", "Live calls paused");
+        run.disabled = refuse.disabled = true;
+        await fallBack(REASONS[t.reason ?? ""] ?? "Live calls are paused right now.");
+        return;
+      }
+      setState((await warm.catch(() => false)) ? "ready" : "bad", (await warm.catch(() => false)) ? "Agent ready" : "Agent slow to wake; a call may take longer");
+    },
+    () => {
+      setState("down", "Agent not reachable");
+      void fallBack("The agent can't be reached right now.");
+    },
+  );
+}
+
+const sealed = (h?: Hex) => (h ? `<span class="seal" title="On-chain handle ${esc(h)}">${esc(h.slice(0, 10))}…</span>` : `<span class="seal">sealed</span>`);
+const clear = (text: string) => `<span class="clear">${esc(text)}</span>`;
+const units = (v: bigint | string) => {
+  const n = BigInt(v);
+  return `${n / 1_000_000n}.${(n % 1_000_000n).toString().padStart(6, "0").replace(/0{1,4}$/, "")}`;
+};
+const txLink = (h: string) => (/^0x[0-9a-f]{64}$/i.test(h) ? `<a class="mono" href="https://testnet.bscscan.com/tx/${h}" target="_blank" rel="noopener">${h.slice(0, 10)}…${h.slice(-4)}</a>` : "");
+const when = (ms: number) => new Date(ms).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";

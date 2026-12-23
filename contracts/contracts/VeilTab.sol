@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {FHE, ebool, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, ebool, euint32, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaMultiChainConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
@@ -12,12 +12,44 @@ import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/Reentrancy
 /// revenue stay encrypted; observers only see that a call was charged.
 /// @dev Who can decrypt what:
 /// - client: own credit, own total spend, outcome of the last charge
-/// - agent: each client's total spend, outcome of each charge, own revenue
-/// - auditor (optional, set by the agent): agent revenue, for selective disclosure
+/// - agent: each client's total spend, outcome of each charge, own revenue, every period report
+/// - auditor (optional, set by the agent): the revenue total of each reporting period closed while it is the auditor
+///
+/// A running total is as revealing as its steps: whoever reads it before and after a charge knows the price. So the
+/// auditor never gets `revenue` or `lifetimeRevenue`, only one total per closed period, and only if at least
+/// MIN_PAYING_CLIENTS different clients paid in it. That count is encrypted because whether a charge was covered is
+/// private; refused charges and zero prices do not count. A period that falls short reports an encrypted zero and its
+/// revenue moves into the next period, whose own clients must reach the minimum again. Periods never overlap.
+///
+/// What an auditor can still work out:
+/// - The average price. Charges are public events, so total / number of charges is a close estimate, and it is the exact
+///   price if every client pays the same.
+/// - Individual prices, over many reports. Each report is one equation over public call counts. If the same clients keep
+///   the same prices, about as many reports as there are clients can be enough to solve for all of them. The minimum
+///   period length slows this down and does not prevent it.
+/// - More than others, if it knows some of the terms: an auditor that is also a client, controls clients or colludes with
+///   them can subtract what they paid. Addresses are free, so the minimum cannot stop an auditor that pays through
+///   several of its own.
+/// - That at least MIN_PAYING_CLIENTS clients were covered, when a report is released, or that fewer were, when not.
+/// Access to a ciphertext cannot be revoked: a former auditor keeps the reports it was given and gets no later ones. The
+/// agent knows every price and could always disclose them off-chain; these rules guard against accidental disclosure.
 contract VeilTab is ZamaMultiChainConfig, ReentrancyGuardTransient {
     IERC7984 public immutable token;
     address public immutable agent;
     address public auditor;
+
+    /// @notice Different clients that must have paid in a period before its total is released to the auditor.
+    uint32 public constant MIN_PAYING_CLIENTS = 3;
+    /// @notice Shortest time, in seconds, between the start of a period and its close.
+    uint64 public immutable minPeriod;
+
+    struct Report {
+        euint64 total;
+        ebool released;
+        address auditor;
+        uint64 openedAt;
+        uint64 closedAt;
+    }
 
     mapping(address client => euint64) private _credit;
     mapping(address client => euint64) private _spent;
@@ -28,31 +60,43 @@ contract VeilTab is ZamaMultiChainConfig, ReentrancyGuardTransient {
     euint64 private _revenue;
     euint64 private _lifetimeRevenue;
 
+    Report[] private _reports;
+    uint64 public periodOpenedAt;
+    euint64 private _periodRevenue;
+    euint32 private _periodPayers;
+    mapping(uint256 period => mapping(address client => ebool)) private _paidInPeriod;
+
     event TabFunded(address indexed client, euint64 credited);
     event Charged(address indexed client, bytes32 indexed requestId, ebool ok);
     event RevenueWithdrawn(address indexed to, euint64 amount);
     event TabClosed(address indexed client, euint64 refunded);
     event AuditorSet(address indexed auditor);
+    event PeriodClosed(uint256 indexed period, address indexed auditor, euint64 total, ebool released);
 
     error NotAgent();
     error RequestAlreadyCharged(bytes32 requestId);
     error ZeroAddress();
+    error NoAuditor();
+    error PeriodTooShort(uint256 closableAt);
+    error PayoutToAuditor();
 
     modifier onlyAgent() {
         if (msg.sender != agent) revert NotAgent();
         _;
     }
 
-    constructor(IERC7984 token_, address agent_) {
+    constructor(IERC7984 token_, address agent_, uint64 minPeriod_) {
         if (address(token_) == address(0) || agent_ == address(0)) revert ZeroAddress();
         token = token_;
         agent = agent_;
+        minPeriod = minPeriod_;
         _revenue = FHE.asEuint64(0);
         _lifetimeRevenue = FHE.asEuint64(0);
         FHE.allowThis(_revenue);
         FHE.allowThis(_lifetimeRevenue);
         FHE.allow(_revenue, agent_);
         FHE.allow(_lifetimeRevenue, agent_);
+        _openPeriod(FHE.asEuint64(0));
     }
 
     /// @notice Move an encrypted amount of the token into your tab. The tab must be an operator of the caller on the token.
@@ -100,6 +144,7 @@ contract VeilTab is ZamaMultiChainConfig, ReentrancyGuardTransient {
         _revenue = FHE.add(_revenue, debit);
         _lifetimeRevenue = FHE.add(_lifetimeRevenue, debit);
         _shareRevenue();
+        _recordInPeriod(client, debit);
 
         _lastChargeOk[client] = ok;
         FHE.allowThis(ok);
@@ -113,8 +158,11 @@ contract VeilTab is ZamaMultiChainConfig, ReentrancyGuardTransient {
     }
 
     /// @notice Pay out the agent's accumulated revenue in the confidential token.
+    /// @dev The token lets the receiver decrypt the amount, so paying the auditor would hand it a total outside a report.
+    /// Payouts do not change period totals.
     function withdrawRevenue(address to) external onlyAgent nonReentrant returns (euint64) {
         if (to == address(0)) revert ZeroAddress();
+        if (to == auditor) revert PayoutToAuditor();
         FHE.allowTransient(_revenue, address(token));
         euint64 sent = token.confidentialTransfer(to, _revenue);
         _revenue = FHE.sub(_revenue, sent);
@@ -139,11 +187,34 @@ contract VeilTab is ZamaMultiChainConfig, ReentrancyGuardTransient {
         return refunded;
     }
 
-    /// @notice Give an auditor (accountant, tax authority) read access to the agent's revenue. Nothing else is shared.
+    /// @notice Name the auditor (accountant, tax authority) who receives the reports of periods closed from now on.
+    /// @dev Grants nothing by itself. The zero address removes the auditor.
     function setAuditor(address auditor_) external onlyAgent {
         auditor = auditor_;
-        _shareRevenue();
         emit AuditorSet(auditor_);
+    }
+
+    /// @notice Close the reporting period, give its revenue total to the auditor and open the next one.
+    /// @dev If fewer than MIN_PAYING_CLIENTS clients paid, the reported total is an encrypted zero, `released` is an
+    /// encrypted false and the revenue is carried into the next period.
+    function closePeriod() external onlyAgent returns (uint256 period) {
+        if (auditor == address(0)) revert NoAuditor();
+        uint256 closableAt = uint256(periodOpenedAt) + minPeriod;
+        if (block.timestamp < closableAt) revert PeriodTooShort(closableAt);
+
+        ebool released = FHE.ge(_periodPayers, MIN_PAYING_CLIENTS);
+        euint64 total = FHE.select(released, _periodRevenue, FHE.asEuint64(0));
+        FHE.allowThis(total);
+        FHE.allow(total, agent);
+        FHE.allow(total, auditor);
+        FHE.allowThis(released);
+        FHE.allow(released, agent);
+        FHE.allow(released, auditor);
+
+        period = _reports.length;
+        _reports.push(Report(total, released, auditor, periodOpenedAt, uint64(block.timestamp)));
+        _openPeriod(FHE.sub(_periodRevenue, total));
+        emit PeriodClosed(period, auditor, total, released);
     }
 
     function creditOf(address client) external view returns (euint64) {
@@ -166,6 +237,48 @@ contract VeilTab is ZamaMultiChainConfig, ReentrancyGuardTransient {
         return _lifetimeRevenue;
     }
 
+    /// @notice Number of closed periods, which is also the index of the open one.
+    function reportCount() external view returns (uint256) {
+        return _reports.length;
+    }
+
+    function reportOf(uint256 period) external view returns (Report memory) {
+        return _reports[period];
+    }
+
+    /// @notice Handle of the number of clients that paid in the open period. Only the agent can decrypt it.
+    function periodPayers() external view returns (euint32) {
+        return _periodPayers;
+    }
+
+    function _openPeriod(euint64 carried) private {
+        periodOpenedAt = uint64(block.timestamp);
+        _periodRevenue = carried;
+        _periodPayers = FHE.asEuint32(0);
+        FHE.allowThis(_periodRevenue);
+        FHE.allowThis(_periodPayers);
+        FHE.allow(_periodPayers, agent);
+    }
+
+    function _recordInPeriod(address client, euint64 debit) private {
+        _periodRevenue = FHE.add(_periodRevenue, debit);
+        FHE.allowThis(_periodRevenue);
+
+        ebool before = _paidInPeriod[_reports.length][client];
+        ebool paid = FHE.ne(debit, 0);
+        ebool firstPayment = paid;
+        if (FHE.isInitialized(before)) {
+            paid = FHE.or(before, paid);
+            firstPayment = FHE.xor(before, paid);
+        }
+        _paidInPeriod[_reports.length][client] = paid;
+        FHE.allowThis(paid);
+
+        _periodPayers = FHE.add(_periodPayers, FHE.asEuint32(firstPayment));
+        FHE.allowThis(_periodPayers);
+        FHE.allow(_periodPayers, agent);
+    }
+
     function _creditOf(address client) private returns (euint64) {
         euint64 credit = _credit[client];
         return FHE.isInitialized(credit) ? credit : FHE.asEuint64(0);
@@ -186,9 +299,5 @@ contract VeilTab is ZamaMultiChainConfig, ReentrancyGuardTransient {
         FHE.allowThis(_lifetimeRevenue);
         FHE.allow(_revenue, agent);
         FHE.allow(_lifetimeRevenue, agent);
-        if (auditor != address(0)) {
-            FHE.allow(_revenue, auditor);
-            FHE.allow(_lifetimeRevenue, auditor);
-        }
     }
 }

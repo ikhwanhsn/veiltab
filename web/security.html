@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="no-js">
+<html lang="en">
   <head>
     <!--@head-->
     <title>VeilTab security and threat model</title>
@@ -11,83 +11,121 @@
   <body>
     <!--@nav-->
     <main id="main">
-
-      <section class="page-hero">
-        <div class="hero__bg" aria-hidden="true"><div class="gridlines"></div><div class="aurora aurora--a"></div><div class="aurora aurora--c"></div></div>
+      <header class="page-head">
         <div class="wrap">
-          <p class="eyebrow fade-up">Security</p>
-          <h1 class="display fade-up" style="--d: 100ms">Honest about <em>what we hide.</em></h1>
-          <p class="lede fade-up" style="--d: 220ms">Privacy claims are only useful when they are precise. Here is exactly what VeilTab protects, what it deliberately leaves public, and what you still have to trust.</p>
+          <h1>Security and threat model</h1>
+          <p class="lede">What VeilTab encrypts, what it leaves public on purpose, which rules the contract enforces, and what you still have to trust. It is a testnet build and has not been audited.</p>
         </div>
-      </section>
-      <section class="section section--tight">
-        <div class="wrap">
-          <div class="split">
-            <article class="card reveal"><span class="tag tag--done">Encrypted</span><h2 class="h3" style="margin-top: 16px; font-size: 1.4rem">What stays confidential</h2>
-              <ul class="checklist">
-                <li>Each client's tab credit (only the client can decrypt)</li>
-                <li>The price of every call, including per-client negotiated rates</li>
-                <li>Each client's total spend (client and agent)</li>
-                <li>Whether a given charge was covered (client and agent)</li>
-                <li>The agent's revenue, unwithdrawn and lifetime (agent and an optional auditor; try it on the <a href="./auditor.html" style="color: var(--gold)">auditor view</a>)</li>
-                <li>Deposit, payout and refund amounts (ERC-7984 transfers)</li>
-              </ul>
-            </article>
-            <article class="card reveal" style="--d: 100ms"><span class="tag">Public by design</span><h2 class="h3" style="margin-top: 16px; font-size: 1.4rem">What anyone can still see</h2>
-              <ul class="checklist checklist--public">
-                <li>Client and agent addresses, and that a tab was funded</li>
-                <li>How many calls each client has been charged</li>
-                <li>Request ids and transaction timing</li>
-                <li>Contract code and the access rules it enforces</li>
-              </ul>
-              <p style="margin-top: 18px">Confidential tokens hide amounts, not identities. That keeps KYT, AML and sanctions screening working. For unlinkability, fund a tab from a fresh address.</p>
-            </article>
+      </header>
+
+      <section class="sec" id="encrypted">
+        <div class="wrap sec__grid">
+          <h2>What is encrypted</h2>
+          <div class="scroll-x">
+            <table class="deflist">
+              <thead><tr><th scope="col">Value</th><th scope="col">Who can decrypt it</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Each client's tab credit</th><td>Only that client.</td></tr>
+                <tr><th scope="row">The price of every call, including per-client negotiated rates</th><td>Only the agent, which sets it. Prices never reach the chain in clear. A client can work out its own price from its spend.</td></tr>
+                <tr><th scope="row">Each client's total spend</th><td>The client and the agent.</td></tr>
+                <tr><th scope="row">Whether a given charge was covered</th><td>The client and the agent.</td></tr>
+                <tr><th scope="row">The agent's revenue, unwithdrawn and lifetime</th><td>Only the agent.</td></tr>
+                <tr><th scope="row">The revenue of a closed reporting period</th><td>The agent, and the auditor appointed when it was closed, if at least three clients paid in it. Try it on the <a href="./auditor.html">auditor view</a>.</td></tr>
+                <tr><th scope="row">Deposit, payout and refund amounts</th><td>Sender and receiver. These are ERC-7984 transfers. Shielding public USDC into cUSDC beforehand, and unshielding it afterwards, are in clear.</td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </section>
 
-      <section class="section section--tight">
-        <div class="wrap">
-          <div class="section__head reveal">
-            <p class="eyebrow">Guarantees</p>
-            <h2 class="h2">Enforced by the contract, <em>not by trust.</em></h2>
-          </div>
-          <div class="grid-3">
-            <article class="card spot reveal"><h3 class="h3">Only the agent charges</h3><p><code class="mono">charge</code> is restricted to the agent address set at deployment; everyone else reverts with <code class="mono">NotAgent</code>.</p></article>
-            <article class="card spot reveal" style="--d: 80ms"><h3 class="h3">One charge per request</h3><p>Each <code class="mono">requestId</code> is recorded on first use; a second attempt reverts with <code class="mono">RequestAlreadyCharged</code>.</p></article>
-            <article class="card spot reveal" style="--d: 160ms"><h3 class="h3">No overdraft</h3><p>The debit is <code class="mono">select(price ≤ credit, price, 0)</code>. Credit can never go negative and a refusal leaks nothing.</p></article>
-            <article class="card spot reveal"><h3 class="h3">Client consent</h3><p>The agent serves and charges only requests the client signed with its own key over the tab, request id and job.</p></article>
-            <article class="card spot reveal" style="--d: 80ms"><h3 class="h3">Real custody</h3><p>Funds sit in the contract as cUSDC. Credits use the amount actually transferred, never the amount requested.</p></article>
-            <article class="card spot reveal" style="--d: 160ms"><h3 class="h3">Least-privilege signer</h3><p>The Studio wallet policy is widened only for Zama's <code class="mono">UserDecryptRequestVerification</code> permit; token approvals stay blocked.</p></article>
+      <section class="sec" id="public">
+        <div class="wrap sec__grid">
+          <h2>What anyone can still see</h2>
+          <div class="prose">
+            <ul>
+              <li>Client and agent addresses, and that a tab was funded</li>
+              <li>How many calls each client has been charged</li>
+              <li>How much USDC a client shields into cUSDC. This is an upper limit on its deposits, so shield more than you deposit; if both are equal, the deposit is known</li>
+              <li>Who the auditor is, and when each reporting period was closed</li>
+              <li>Request ids and transaction timing</li>
+              <li>Contract code and the access rules it enforces</li>
+            </ul>
+            <p>Confidential tokens hide amounts, not identities. That keeps KYT, AML and sanctions screening working. For unlinkability, fund a tab from a fresh address.</p>
           </div>
         </div>
       </section>
 
-      <section class="section section--tight">
-        <div class="wrap split">
-          <article class="card reveal"><span class="tag tag--now">Trust assumptions</span><h2 class="h3" style="margin-top: 16px; font-size: 1.4rem">What you rely on</h2>
-            <ul class="checklist checklist--risk">
+      <section class="sec" id="guarantees">
+        <div class="wrap sec__grid">
+          <h2>What the contract enforces</h2>
+          <div class="scroll-x">
+            <table class="deflist">
+              <thead><tr><th scope="col">Rule</th><th scope="col">Mechanism</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Only the agent charges</th><td><code>charge</code> is restricted to the agent address set at deployment; everyone else reverts with <code>NotAgent</code>.</td></tr>
+                <tr><th scope="row">One charge per request</th><td>Each <code>requestId</code> is recorded on first use; a second attempt reverts with <code>RequestAlreadyCharged</code>.</td></tr>
+                <tr><th scope="row">No overdraft</th><td>The debit is <code>select(price ≤ credit, price, 0)</code>. Credit can never go negative, and nothing reverts, so an observer cannot tell a refusal from a paid call.</td></tr>
+                <tr><th scope="row">No running totals for the auditor</th><td><code>closePeriod</code> grants the auditor one total per period. If fewer than three different clients paid, it grants an encrypted zero and the revenue moves to the next period. Refused charges do not count as paying. <code>withdrawRevenue</code> cannot pay the auditor, because the receiver of a transfer can read its amount.</td></tr>
+                <tr><th scope="row">Client consent</th><td>The agent serves and charges only requests the client signed with its own key over the tab, request id and job. This is a rule of the agent's code: the contract does not check it, so a dishonest agent could charge up to the credit on the tab.</td></tr>
+                <tr><th scope="row">Real custody</th><td>Funds sit in the contract as cUSDC. Credits use the amount actually transferred, never the amount requested.</td></tr>
+                <tr><th scope="row">Least-privilege signer</th><td>The Studio wallet policy is widened only for Zama's <code>UserDecryptRequestVerification</code> permit; token approvals stay blocked.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec" id="auditor">
+        <div class="wrap sec__grid">
+          <h2>What an auditor can still infer</h2>
+          <div class="prose">
+            <p>An auditor never receives a client's price, spend or balance. Totals still say something about their parts, and charge counts are public:</p>
+            <ul>
+              <li><b>The average price.</b> The total divided by the number of charges is a close estimate. If every client pays the same price, it is that price.</li>
+              <li><b>Single prices, over many reports.</b> Each report is one equation over public call counts. If the same few clients keep the same prices, about as many reports as there are clients can be enough to solve for each price. A minimum period length (one day on this testnet contract) slows this down and does not prevent it. Longer periods and more clients help.</li>
+              <li><b>More, if it already knows some terms.</b> An auditor that is a client, or works with clients, can subtract what they paid. Addresses are free, so it could also reach the minimum of three with its own.</li>
+              <li><b>The live trial's share.</b> The demo clients on the home page count towards the three, and their prices and calls are public. An auditor can subtract them, so with demo clients on the same contract the minimum protects a real client less than it seems.</li>
+              <li><b>Whether three clients were covered.</b> A released report says at least three clients paid. A held-back one says fewer did.</li>
+            </ul>
+            <p>A former auditor keeps the reports it was given, because access to a ciphertext cannot be revoked. It gets no later ones. The agent knows every price and could always share them off-chain; these rules prevent disclosure by accident, not by choice.</p>
+            <p>On this testnet the demo auditor's key is public, so anyone can read the reports it receives.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec" id="trust">
+        <div class="wrap sec__grid">
+          <h2>What you rely on</h2>
+          <div class="prose">
+            <ul>
               <li>Zama's threshold KMS releases cleartexts only to addresses on a handle's ACL; no single operator can decrypt.</li>
               <li>The agent serves the job after a covered charge. Like any service, delivery is off-chain; the client sees every charge and can close the tab.</li>
               <li>The agent keeps its private price book secret. Prices never reach the chain in clear.</li>
             </ul>
-          </article>
-          <article class="card reveal" style="--d: 100ms"><span class="tag tag--now">Known limits</span><h2 class="h3" style="margin-top: 16px; font-size: 1.4rem">Where this MVP stops</h2>
-            <ul class="checklist checklist--risk">
-              <li>Testnet only. Not audited. Uses mock USDC from Zama's test registry.</li>
-              <li>Call counts and timing are public and could hint at usage patterns.</li>
-              <li>A paid call usually takes about 8 seconds (we measured 12 and 25 when no pre-encrypted price was ready), mostly because the outcome is decrypted per call; batching is on the roadmap.</li>
-              <li>The demo burner key lives in browser storage. Use it only for test funds.</li>
-            </ul>
-          </article>
+          </div>
         </div>
       </section>
 
-      <section class="section section--tight">
-        <div class="wrap">
-          <div class="card reveal">
-            <h2 class="h3" style="font-size: 1.4rem">Verification</h2>
-            <p>Six Hardhat tests run the contract on Zama's FHEVM mock: encrypted deposits, charging, refusal without deduction, replay and access control, payouts with refunds, and auditor access. Every flow was also run on BSC testnet; transaction links are on the <a href="./index.html#proof" style="color: var(--gold)">home page</a>. Found an issue? Open one on <a href="https://github.com/ikhwanhsn/veiltab/issues" target="_blank" rel="noopener" style="color: var(--gold)">GitHub</a>.</p>
+      <section class="sec" id="limits">
+        <div class="wrap sec__grid">
+          <h2>Known limits</h2>
+          <div class="prose">
+            <ul>
+              <li>Testnet only. Not audited. Uses mock USDC from Zama's test registry.</li>
+              <li>Call counts and timing are public and could hint at usage patterns.</li>
+              <li>A paid call usually takes 8 to 15 seconds (we measured 12 and 25 when no pre-encrypted price was ready), mostly because the outcome is decrypted per call; batching is on the <a href="./roadmap.html">roadmap</a>.</li>
+              <li>The demo burner key lives in browser storage. Use it only for test funds.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec" id="verification">
+        <div class="wrap sec__grid">
+          <h2>How it was checked</h2>
+          <div class="prose">
+            <p>32 Hardhat tests run the contracts on Zama's FHEVM mock, 20 for the tab and 12 for the directory registry: encrypted deposits, charging, refusal without deduction, replay and access control, payouts with refunds, many clients, reopened tabs, and what an auditor can and cannot decrypt before and after a period closes. They run on every pull request. The flows were also run on BSC testnet; the transaction links are on the <a href="./index.html#proof">home page</a>.</p>
+            <p>Found an issue? Open one on <a href="https://github.com/ikhwanhsn/veiltab/issues" target="_blank" rel="noopener">GitHub</a>.</p>
           </div>
         </div>
       </section>

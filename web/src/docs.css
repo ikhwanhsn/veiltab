@@ -1,0 +1,93 @@
+/* Docs pages: the side navigation and code samples, built from the tokens in base.css. */
+.docside {
+  display: grid;
+  gap: var(--s-6);
+  position: sticky;
+  top: 24px;
+}
+.docside .toc {
+  position: static;
+}
+.docnav {
+  display: grid;
+  gap: 2px;
+  font-size: var(--fs-sm);
+}
+.docnav strong {
+  font-size: var(--fs-xs);
+  font-stretch: 78%;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin-bottom: var(--s-2);
+}
+.docnav a {
+  text-decoration: none;
+  padding: 5px 0;
+  color: var(--ink-2);
+}
+.docnav a:hover {
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+}
+.docnav a[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.sample {
+  margin: 0;
+  max-width: 100%;
+}
+.sample figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-3);
+  border: 1px solid var(--rule);
+  border-bottom: 0;
+  background: var(--tint);
+  padding: 6px var(--s-4);
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+}
+.doc > .prose {
+  min-width: 0;
+  max-width: 76ch;
+}
+.deflist code,
+.api code {
+  overflow-wrap: anywhere;
+}
+.doc .api {
+  min-width: 34rem;
+}
+.doc .api td:first-child {
+  min-width: 11rem;
+}
+.doc .api td:nth-child(2) {
+  white-space: normal;
+}
+
+@media (max-width: 900px) {
+  .docside {
+    position: static;
+  }
+  .docnav {
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--s-4);
+  }
+  .docnav strong {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The menu's Docs entry on the pages below it. */
+@media (min-width: 901px) {
+  .nav__links a[aria-current="true"] {
+    border-bottom-color: var(--hl);
+    font-weight: 600;
+  }
+}
