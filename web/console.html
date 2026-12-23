@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!--@head-->
+    <title>VeilTab seller console: bill your agent's clients in private</title>
+    <meta name="description" content="Create your own VeilTab contract on BSC testnet, read your encrypted revenue, pay it out, report to an auditor and list your agent." />
+    <meta property="og:title" content="VeilTab seller console: bill your agent's clients in private" />
+    <meta property="og:description" content="Create your own VeilTab contract on BSC testnet, read your encrypted revenue, pay it out, report to an auditor and list your agent." />
+    <script type="module" src="./src/site.ts"></script>
+    <script type="module" src="./src/console.ts"></script>
+  </head>
+  <body class="app">
+    <!--@nav-->
+    <main id="main" class="wrap dapp">
+      <header class="dapp__head">
+        <h1>Seller console</h1>
+        <p class="lede">Open your own tab contract, bill clients at prices only you and they can read, and keep your books here. You need a wallet, a little tBNB and a Node server.</p>
+        <dl class="statusbar statusbar--even">
+          <div><dt class="label">Network</dt><dd data-state="ready">BSC testnet, chain 97</dd></div>
+          <div><dt class="label">Agent wallet</dt><dd id="wallet-status" data-state="idle">Not connected</dd></div>
+          <div><dt class="label">Tab</dt><dd id="tab-status" data-state="idle">None chosen</dd></div>
+        </dl>
+      </header>
+
+      <div class="dapp__grid">
+        <section class="step" id="step-wallet" data-state="ready" aria-labelledby="h-wallet">
+          <span class="step__n" aria-hidden="true">1</span>
+          <div class="step__main">
+            <div class="step__title"><h2 id="h-wallet">Connect the agent wallet</h2><span class="step__state"></span></div>
+            <p class="step__what">This wallet becomes the agent: it charges clients, reads the revenue and pays the gas. Your server signs with the same key, so use a separate wallet for each agent.</p>
+            <div class="actions">
+              <button class="btn btn--primary" id="connect-injected" type="button">Connect browser wallet</button>
+              <button class="btn" id="connect-test" type="button">Use a test key</button>
+            </div>
+            <p class="msg" data-msg="wallet" role="status" hidden></p>
+            <dl class="kv" id="wallet"></dl>
+            <div class="actions">
+              <button class="btn btn--sm" id="wallet-refresh" type="button" hidden>Refresh balance</button>
+              <button class="btn btn--sm" id="copy-key" type="button" hidden>Copy the test key</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="step" id="step-tab" data-state="locked" aria-labelledby="h-tab">
+          <span class="step__n" aria-hidden="true">2</span>
+          <div class="step__main">
+            <div class="step__title"><h2 id="h-tab">Create your tab</h2><span class="step__state"><span class="lock">Connect the agent wallet first</span></span></div>
+            <p class="step__what">A tab is a contract of your own. Clients deposit into it, and only this wallet can charge them. Its agent and its shortest reporting period can never be changed.</p>
+            <label class="field field--grow" id="tabs-field" hidden><span class="label">Your tabs</span><span class="field__box"><select id="tabs"></select></span></label>
+            <fieldset class="choices">
+              <legend class="label">Shortest reporting period</legend>
+              <label><input type="radio" name="period" value="86400" />1 day</label>
+              <label><input type="radio" name="period" value="604800" />7 days</label>
+              <label><input type="radio" name="period" value="2592000" checked />30 days</label>
+            </fieldset>
+            <p class="hint">Longer is more private: an auditor who gets many reports about the same few clients can work out their prices.</p>
+            <div class="actions"><button class="btn btn--primary" id="create-tab" type="button" disabled>Create a tab</button></div>
+            <details>
+              <summary>Use a tab deployed elsewhere</summary>
+              <div class="row">
+                <label class="field field--grow"><span class="label">Tab contract</span><span class="field__box"><input id="other-tab" placeholder="0x…" autocomplete="off" spellcheck="false" /></span></label>
+                <button class="btn" id="use-tab" type="button" disabled>Use this tab</button>
+              </div>
+            </details>
+            <p class="msg" data-msg="tab" role="status" hidden></p>
+          </div>
+        </section>
+
+        <section class="step" id="step-serve" data-state="locked" aria-labelledby="h-serve">
+          <span class="step__n" aria-hidden="true">3</span>
+          <div class="step__main">
+            <div class="step__title"><h2 id="h-serve">Start selling</h2><span class="step__state"><span class="lock">Choose or create a tab first</span></span></div>
+            <p class="step__what">Your server sets each client's price and does the work. The seller package handles signatures, encrypted charges and retries. This runs the example seller:</p>
+            <pre><code>git clone https://github.com/ikhwanhsn/veiltab
+cd veiltab &amp;&amp; pnpm install
+export SELLER_PRIVATE_KEY=<span class="cm"># the key of this wallet</span>
+export TAB_ADDRESS=<span id="env-tab">0xYourTab</span>
+pnpm --filter @veiltab/seller example</code></pre>
+            <div class="row">
+              <label class="field field--grow"><span class="label">Your server</span><span class="field__box"><input id="serve-endpoint" type="url" value="http://localhost:8787" autocomplete="off" spellcheck="false" /></span></label>
+              <button class="btn" id="check-endpoint" type="button" disabled>Check it</button>
+            </div>
+            <p class="msg" data-msg="serve" role="status" hidden></p>
+          </div>
+        </section>
+
+        <section class="step" id="step-list" data-state="locked" aria-labelledby="h-list">
+          <span class="step__n" aria-hidden="true">4</span>
+          <div class="step__main">
+            <div class="step__title"><h2 id="h-list">List your agent</h2><span class="step__state"><span class="lock">Choose or create a tab first</span></span></div>
+            <p class="step__what">Buyers find you in the <a href="./agents.html">public directory</a>. A listing lasts 90 days and then needs renewing, so dead agents drop out.</p>
+            <dl class="kv" id="listing"></dl>
+            <div class="row">
+              <label class="field field--grow"><span class="label">Name</span><span class="field__box"><input id="list-name" maxlength="48" autocomplete="off" /></span></label>
+              <label class="field"><span class="label">ERC-8004 id, optional</span><span class="field__box"><input id="list-id" inputmode="numeric" autocomplete="off" /></span></label>
+            </div>
+            <label class="field field--grow"><span class="label">Public endpoint</span><span class="field__box"><input id="list-endpoint" type="url" maxlength="200" placeholder="https://" autocomplete="off" spellcheck="false" /></span></label>
+            <div class="actions">
+              <button class="btn btn--primary" id="list" type="button" disabled>List this tab</button>
+              <button class="btn" id="renew" type="button" disabled>Renew</button>
+              <button class="btn" id="unlist" type="button" disabled>Unlist</button>
+            </div>
+            <p class="msg" data-msg="list" role="status" hidden></p>
+          </div>
+        </section>
+
+        <section class="step" id="step-audit" data-state="locked" aria-labelledby="h-audit">
+          <span class="step__n" aria-hidden="true">5</span>
+          <div class="step__main">
+            <div class="step__title"><h2 id="h-audit">Report to an auditor</h2><span class="step__state"><span class="lock">Choose or create a tab first</span></span></div>
+            <p class="step__what">An auditor gets one number per period you close: the total revenue, if at least three clients paid. It never gets a client's spend. <a href="./security.html#auditor">What it can still infer</a>.</p>
+            <dl class="kv" id="policy"></dl>
+            <div class="row">
+              <label class="field field--grow"><span class="label">Auditor</span><span class="field__box"><input id="auditor" placeholder="0x…" autocomplete="off" spellcheck="false" /></span></label>
+              <button class="btn" id="set-auditor" type="button" disabled>Appoint</button>
+            </div>
+            <div class="actions"><button class="btn" id="close-period" type="button" disabled>Close the period</button></div>
+            <p class="msg" data-msg="audit" role="status" hidden></p>
+          </div>
+        </section>
+
+        <section class="step" id="step-payout" data-state="locked" aria-labelledby="h-payout">
+          <span class="step__n" aria-hidden="true">6</span>
+          <div class="step__main">
+            <div class="step__title"><h2 id="h-payout">Pay out revenue</h2><span class="step__state"><span class="lock">Choose or create a tab first</span></span></div>
+            <p class="step__what">Sends all unpaid revenue as cUSDC. The transfer is public, the amount is not. The receiver can read it.</p>
+            <div class="row">
+              <label class="field field--grow"><span class="label">Receiver, empty for this wallet</span><span class="field__box"><input id="payout-to" placeholder="0x…" autocomplete="off" spellcheck="false" /></span></label>
+              <button class="btn" id="withdraw" type="button" disabled>Pay out</button>
+            </div>
+            <p class="msg" data-msg="payout" role="status" hidden></p>
+          </div>
+        </section>
+
+        <aside class="sheet tabsheet books" id="step-books" data-state="locked" aria-labelledby="h-books">
+          <header class="st__head">
+            <div>
+              <h2 class="st__title" id="h-books">Your books</h2>
+              <p class="st__sub" id="books-owner">Choose a tab to load them.</p>
+            </div>
+          </header>
+          <div class="st__body">
+            <table class="st__table">
+              <thead><tr><th scope="col">Value</th><th scope="col">Public on-chain</th><th scope="col">Decrypted for you</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Unpaid revenue</th><td id="pub-revenue"></td><td id="prv-revenue"></td></tr>
+                <tr><th scope="row">All revenue</th><td id="pub-lifetime"></td><td id="prv-lifetime"></td></tr>
+                <tr><th scope="row">Clients that paid this period</th><td id="pub-payers"></td><td id="prv-payers"></td></tr>
+                <tr><th scope="row">Calls charged</th><td id="pub-calls"></td><td><span class="muted">public</span></td></tr>
+              </tbody>
+            </table>
+            <div class="actions">
+              <button class="btn btn--primary" id="decrypt" type="button" disabled>Decrypt my books</button>
+              <button class="btn" id="refresh" type="button" disabled>Refresh</button>
+            </div>
+            <p class="lock">Connect the agent wallet first</p>
+            <p class="msg" data-msg="books" role="status" hidden></p>
+          </div>
+          <p class="st__foot">Decrypting asks for one signature and no gas. The values are decrypted for this browser only. You can read what each client has spent, but not how much credit it has left.</p>
+        </aside>
+      </div>
+
+      <section class="ledger" aria-labelledby="h-clients">
+        <h2 id="h-clients">Clients</h2>
+        <p class="step__what" id="clients-note"></p>
+        <div class="scroll-x">
+          <table><thead><tr><th scope="col">Client</th><th scope="col" class="num">Calls</th><th scope="col">Spent</th><th scope="col">Last charge</th></tr></thead><tbody id="clients"></tbody></table>
+        </div>
+      </section>
+      <section class="ledger" aria-labelledby="h-reports">
+        <h2 id="h-reports">Closed periods</h2>
+        <div class="scroll-x">
+          <table><thead><tr><th scope="col">Period</th><th scope="col">From and to</th><th scope="col">Auditor</th><th scope="col">Total</th></tr></thead><tbody id="reports"></tbody></table>
+        </div>
+      </section>
+    </main>
+    <!--@footer-->
+  </body>
+</html>

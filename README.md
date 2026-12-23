@@ -130,6 +130,31 @@ pnpm appoint-auditor                  # the public demo auditor, or --auditor 0x
 pnpm close-period                     # once 3 clients have paid and the period is a day old
 ```
 
+## Sell through your own tab
+
+Any agent can bill through VeilTab. The [seller console](web/console.html) creates a tab contract with your wallet as its agent, decrypts your revenue and what each client spent, pays out, appoints an auditor, closes periods and lists the agent in the [public directory](web/agents.html). The package [`@veiltab/seller`](packages/seller) does the billing on your server.
+
+[`VeilTabRegistry`](contracts/contracts/VeilTabRegistry.sol) is live at [`0x066F013Ef6f227167e443f0A122a1Ef783F51447`](https://testnet.bscscan.com/address/0x066F013Ef6f227167e443f0A122a1Ef783F51447) ([source verified on Sourcify](https://repo.sourcify.dev/97/0x066F013Ef6f227167e443f0A122a1Ef783F51447)). It has no owner, fee or approval.
+
+| A listing proves | It does not prove |
+| --- | --- |
+| The tab's agent address wrote it | Who is behind that address. Names are free and can repeat. |
+| If the registry created the tab: the contract is an unmodified VeilTab | Anything about a tab deployed elsewhere. Read its source. |
+| If marked: the agent holds that ERC-8004 id now | That the endpoint is the seller's, until the endpoint itself names the same tab and agent. The directory asks it. |
+| It was written or renewed in the last 90 days, unless it is marked as expired | That the seller is honest, delivers or prices fairly |
+
+Listing costs only gas, so spam is possible. The directory shows unconfirmed and expired listings apart from the others.
+
+Run on testnet on 23 Dec 2026 with a throwaway seller and three clients with their own keys (`pnpm --filter @veiltab/seller e2e`):
+
+| Step | Tx |
+| --- | --- |
+| A new seller creates its own tab | [0x504b022b…](https://testnet.bscscan.com/tx/0x504b022b4015aac9cd7825b9e2a15fb9ddba128dab835b67c86b6e50e23f28aa) |
+| A client pays once for two copies of one request, at its quoted price | [0xbeef8fa4…](https://testnet.bscscan.com/tx/0xbeef8fa415a5783327ef425f56107a99cf1c11c5c1ad7fbd596e6f5562a52537) |
+| Another client pays its own, lower price | [0xc0d375d5…](https://testnet.bscscan.com/tx/0xc0d375d5a3a47bdbb12c719e3c75fd80821d6ad23baae9b6933bedb33476dede) |
+| The seller closes a period; its auditor reads one total | [0x4f9c5bf6…](https://testnet.bscscan.com/tx/0x4f9c5bf6d60d6eaedfe522a51f639d015f58ecfffd771eeb22bd4c1b9754aeb7) |
+| The seller pays out its revenue | [0x5b728532…](https://testnet.bscscan.com/tx/0x5b7285328bab96d9635eaee2337eac50ab91dfba314f5599ba8ace1b58fb7ae9) |
+
 ## Buyer-agent demo
 
 An autonomous buyer agent ([`client/src/buyer.ts`](client/src/buyer.ts)) pays VeilTab per call with no human in the loop:
@@ -169,8 +194,9 @@ Where the time went and what changed:
 
 | Path | What |
 | --- | --- |
-| [`contracts/`](contracts) | `VeilTab.sol` (Hardhat 3 + `@fhevm/solidity` + OpenZeppelin Confidential Contracts) and tests on the FHEVM mock |
+| [`contracts/`](contracts) | `VeilTab.sol` and `VeilTabRegistry.sol` (Hardhat 3 + `@fhevm/solidity` + OpenZeppelin Confidential Contracts) and tests on the FHEVM mock |
 | [`app/agent/`](app/agent) | BNB Agent Studio seller agent (`bag init`). VeilTab lives in [`src/veiltab/`](app/agent/src/veiltab): Studio-wallet viem account, Zama SDK (node), charge + decrypt service, HTTP routes, the paid work (wallet exposure report) |
+| [`packages/seller/`](packages/seller) | `@veiltab/seller`: billing for any Node agent, the client protocol, the directory reader and an example seller |
 | [`client/`](client) | CLI client (fund, call, status, close) and the autonomous buyer agent (`pnpm demo`) |
 | [`web/`](web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`, a tab statement read as public, client, agent or auditor), `how-it-works.html`, `security.html`, `roadmap.html` (roadmap and about; `about.html` redirects there), `demo.html` (recorded buyer-agent run), `auditor.html` (auditor decrypts one total per closed period), and the dApp (`app.html`, `@zama-fhe/sdk` web: connect or burner wallet, fund, pay, decrypt, close, observer feed). Shared nav/footer live in `web/partials/`, design tokens in `web/src/styles/base.css`. `vite dev` and `vite preview` proxy `/veiltab` to a local agent, or to `VEILTAB_API=https://veiltab.vercel.app` |
 | [`shared/`](shared) | ABI + bytecode export and the testnet deployment record |
@@ -181,7 +207,7 @@ Requirements: Node 22+, pnpm 10, `npm i -g @bnbagent/studio-cli` (bag 0.0.17).
 
 ```bash
 pnpm install                       # agent, client, web
-(cd contracts && npm install && npx hardhat test)   # 20 FHE tests on the mock
+(cd contracts && npm install && npx hardhat test)   # 32 tests on the FHE mock
 
 # agent wallet (encrypted keystore under .studio/, never committed)
 cd app/agent && bag wallet new --generate-password && bag wallet show
@@ -248,9 +274,10 @@ pnpm veiltab close        # refund the rest
 ```bash
 (cd contracts && npm ci && npx hardhat test)   # contract, on Zama's FHEVM mock
 pnpm --filter veiltab-agent test               # agent
+pnpm --filter @veiltab/seller test             # seller package
 ```
 
-[`.github/workflows/test.yml`](.github/workflows/test.yml) runs both on every pull request.
+[`.github/workflows/test.yml`](.github/workflows/test.yml) runs them on every pull request.
 
 ## License
 

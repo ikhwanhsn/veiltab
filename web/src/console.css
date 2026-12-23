@@ -1,0 +1,139 @@
+/* Seller console and directory. Everything else comes from base.css and app.css. */
+
+@media (min-width: 981px) {
+  .dapp__grid > .tabsheet.books {
+    grid-row: 1 / span 6;
+  }
+}
+.dapp .field,
+.dapp .field__box {
+  min-width: 0;
+}
+.field select {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: none;
+  padding: 0 8px;
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  outline: none;
+}
+.field__box:has(select:disabled) {
+  border-color: var(--rule);
+  background: var(--tint);
+}
+.choices {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-5);
+}
+.choices legend {
+  padding: 0;
+  margin-bottom: var(--s-2);
+}
+.choices label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.choices input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.ledger {
+  margin-top: var(--s-6);
+  border-top: 1px solid var(--ink);
+  padding-top: var(--s-5);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-4);
+}
+.ledger h2 {
+  font-size: 1.375rem;
+}
+.ledger table {
+  min-width: 560px;
+}
+
+.agents {
+  list-style: none;
+  padding: 0;
+}
+.agent {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 4fr);
+  gap: var(--s-4) var(--s-6);
+  padding-block: var(--s-5);
+  border-top: 1px solid var(--ink);
+}
+.agent h3 {
+  font-size: 1.375rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.agent__head p {
+  margin-top: var(--s-2);
+  color: var(--ink-2);
+}
+.facts {
+  list-style: none;
+  padding: 0;
+  font-size: var(--fs-sm);
+  display: grid;
+  gap: var(--s-2);
+  align-content: start;
+}
+.facts li {
+  position: relative;
+  padding-left: 22px;
+}
+.facts li::before {
+  content: "–";
+  position: absolute;
+  left: 2px;
+  color: var(--ink-3);
+}
+.facts li[data-ok="true"]::before {
+  content: "✓";
+  color: var(--ok);
+  font-weight: 600;
+}
+.limits {
+  margin-top: var(--s-6);
+  border-top: 1px solid var(--ink);
+  padding-top: var(--s-5);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-5) var(--s-7);
+}
+.limits h2 {
+  font-size: 1.375rem;
+  margin-bottom: var(--s-3);
+}
+.limits .hint {
+  margin-top: var(--s-4);
+}
+.limits ul {
+  padding-left: 1.1em;
+  display: grid;
+  gap: var(--s-2);
+  font-size: 0.9375rem;
+  color: var(--ink-2);
+}
+
+@media (max-width: 900px) {
+  .agent,
+  .limits {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

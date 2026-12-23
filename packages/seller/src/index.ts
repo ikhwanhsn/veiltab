@@ -13,7 +13,7 @@ export type { Json, PaidBody, SellerInfo } from "./protocol.js";
 /** Zama's confidential mock USDC on BSC testnet. */
 export const CUSDC: Address = "0xbD875FBC6048461f703691793049Da082CeF9e78";
 /** The VeilTab directory on BSC testnet. */
-export const REGISTRY: Address = "0x0000000000000000000000000000000000000000";
+export const REGISTRY: Address = "0x066F013Ef6f227167e443f0A122a1Ef783F51447";
 const RPC_URL = "https://bsc-testnet-rpc.publicnode.com";
 
 export interface SellerOptions<Job> extends BillingOptions<Job> {
