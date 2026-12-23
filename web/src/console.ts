@@ -50,8 +50,12 @@ let clear = new Map<Hex, Clear>();
 /** Raised on every change of wallet or tab, so that answers for the previous one are dropped. */
 let generation = 0;
 
-const cusdc = (v: Clear) => `<span class="clear">${formatUnits(BigInt(v ?? 0n), 6)} cUSDC</span>`;
-const amount = (h: Hex) => (BigInt(h) === 0n ? `<span class="muted">0</span>` : clear.has(h) ? cusdc(clear.get(h)) : `<span class="muted">not decrypted</span>`);
+/** While true, each opened value lifts its black bar, one after the other. Later renders show the values without motion. */
+let lifting = false;
+let lifted = 0;
+const open = (text: string) => `<span class="clear${lifting ? " lift" : ""}"${lifting ? ` style="--lift-delay:${lifted++ * 160}ms"` : ""}>${text}</span>`;
+const cusdc = (v: Clear) => open(`${formatUnits(BigInt(v ?? 0n), 6)} cUSDC`);
+const amount = (h: Hex) => (BigInt(h) === 0n ? `<span class="muted">0</span>` : clear.has(h) ? cusdc(clear.get(h)) : `<span class="seal">sealed</span>`);
 
 /** One message per section, next to the action it is about. Takes HTML: escape anything not written here. */
 function say(scope: Scope, html: string, tone: Tone = "") {
@@ -408,7 +412,10 @@ $("decrypt").onclick = () =>
     const values = await decrypt(wallet().sdk, at, [s.revenue, s.lifetime, s.payers, ...clients.flatMap((c) => [c.spent, c.lastOk]), ...s.reports.flatMap(({ report }) => [report.total, report.released])]);
     if (run !== generation) return;
     clear = values;
+    lifting = true;
+    lifted = 0;
     render();
+    lifting = false;
     say("books", "Decrypted in this browser only.", "ok");
   });
 
@@ -434,7 +441,7 @@ function render() {
   put("pub-lifetime", sealed(s.lifetime));
   put("prv-lifetime", amount(s.lifetime));
   put("pub-payers", sealed(s.payers));
-  put("prv-payers", clear.has(s.payers) ? `<span class="clear">${clear.get(s.payers)} of ${s.minClients} needed</span>` : `<span class="muted">not decrypted</span>`);
+  put("prv-payers", clear.has(s.payers) ? open(`${clear.get(s.payers)} of ${s.minClients} needed`) : `<span class="seal">sealed</span>`);
   put("pub-calls", String(clients.reduce((n, c) => n + c.calls, 0n)));
   put(
     "clients",

@@ -62,8 +62,22 @@
   gap: var(--s-5) clamp(28px, 4vw, 56px);
   align-items: start;
 }
-.trial__call > [hidden] + .result {
+.trial__call > [hidden] + .trial__answer {
   grid-column: 1 / -1;
+}
+.trial__answer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-5);
+}
+.trial__answer > div:empty {
+  display: none;
+}
+.trial__report summary span {
+  margin-left: 6px;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .trial .trial__receipt {
   padding: 0;
@@ -216,6 +230,6 @@
   gap: var(--s-3) var(--s-5);
   margin-top: var(--s-5);
 }
-.trial__example .report {
+.trial__report .report {
   margin-top: var(--s-3);
 }

@@ -2,7 +2,7 @@ import "./app.css";
 import "./trial.css";
 import { paidCall, secs, type Stage, STAGES, stageTracker } from "./paidCall.js";
 import { PREFLIGHT_EXAMPLE, RUN } from "./recorded.js";
-import { esc, reportHtml } from "./report.js";
+import { esc, reportDetails, reportHtml } from "./report.js";
 
 type Hex = `0x${string}`;
 interface Receipt {
@@ -32,6 +32,8 @@ function mount(root: HTMLElement) {
   const refuse = part<HTMLButtonElement>("refuse");
   const target = part<HTMLInputElement>("target");
   const state = part("state");
+  const title = root.querySelector<HTMLElement>("#trial-title")!;
+  const link = document.querySelector<HTMLAnchorElement>("[data-trial-link]");
   let info: TrialInfo | null = null;
   let round = 0;
 
@@ -48,6 +50,12 @@ function mount(root: HTMLElement) {
     return (info = (await res.json()) as TrialInfo);
   }
 
+  /** The title, and the link that leads here, promise only what this box can do now. */
+  const offer = (heading: string, label: string) => {
+    title.textContent = heading;
+    if (link) link.textContent = label;
+  };
+
   /** A live call is not possible: say why, and open the last real one instead of an empty box, or else the recorded run. */
   async function fallBack(why: string) {
     const last = info?.last;
@@ -58,6 +66,8 @@ function mount(root: HTMLElement) {
     say(`${why} Here is the last real demo call instead, made ${when(last.at)}. Your browser reads its values from the chain now.`, "wait");
     part("out").hidden = false;
     part("receipt").hidden = true;
+    part("report").innerHTML = "";
+    offer("The last payment made here", "See the last payment");
     part("result").innerHTML = `<div class="result__verdict"><b>The last demo call, by ${last.name}</b>${last.chargeTx ? `Charge transaction: ${txLink(last.chargeTx)}.` : ""}</div>`;
     await showViews(info, last, ++round);
   }
@@ -69,6 +79,8 @@ function mount(root: HTMLElement) {
     const last = RUN.calls.at(-1)!;
     const total = Object.values(stages).reduce((a, b) => a + b, 0);
     setState("recorded", "Recorded call");
+    offer("A recorded payment, step by step", "Watch a recorded payment");
+    part("live").hidden = true;
     part("form").hidden = part("samples").hidden = true;
     say(`<span><b>${why}</b> Below is a real paid call from our buyer agent, recorded on 22 Dec 2026.</span><span class="actions"><button class="btn btn--sm" type="button" data-trial-replay>Replay it in real time</button><a class="btn btn--sm" href="./app.html">Pay from your own wallet</a></span>`, "wait");
     part("out").hidden = false;
@@ -83,15 +95,15 @@ function mount(root: HTMLElement) {
       receipt.querySelector(".receipt__total time")!.textContent = secs(total);
     };
     settle();
-    part("result").innerHTML = `<div class="result__verdict"><b>Paid and served in ${secs(total)}</b>Charge transaction: ${txLink(last.tx)}. Open it: there is no amount in it.</div>
-<details class="trial__example"${window.innerWidth > 900 ? " open" : ""}><summary>What the agent answers today</summary><p class="hint">That run bought an older report. This one is for GOATED, read from BNB Chain mainnet on 23 Dec 2026.</p>${reportHtml(PREFLIGHT_EXAMPLE)}</details>`;
+    part("result").innerHTML = `<div class="result__verdict"><b>Paid and served in ${secs(total)}</b>Charge transaction: ${txLink(last.tx)}. Open it: there is no amount in it.</div>`;
+    part("report").innerHTML = `<details class="trial__report"><summary>What the agent sells today <span>Read an example</span></summary><p class="hint">The recorded call bought an older report. This example is for GOATED, read from BNB Chain mainnet on 23 Dec 2026.</p>${reportHtml(PREFLIGHT_EXAMPLE)}</details>`;
     const shut = (v: { handle: string }) => sealed(v.handle as Hex);
     part("rows").innerHTML = [
       viewRow("who", "Who paid whom, and when", "public by design", [clear("visible"), clear("visible"), clear("visible"), clear("visible")]),
-      viewRow("price", "Price of this call", "never on-chain in clear", [shut(price), clear(price.clear), clear(price.clear), shut(price)]),
-      viewRow("outcome", "Was it covered?", "one encrypted yes or no", [shut(outcome), clear(outcome.clear), clear(outcome.clear), shut(outcome)]),
-      viewRow("credit", "Credit left in the tab", "", [shut(credit), clear(credit.clear), shut(credit), shut(credit)]),
-      viewRow("spent", "Client's total spend", "", [shut(spent), clear(spent.clear), clear(spent.clear), shut(spent)]),
+      viewRow("price", "Price of this call", "never on-chain in clear", [shut(price), clear(price.clear, 0), clear(price.clear), shut(price)]),
+      viewRow("outcome", "Was it covered?", "one encrypted yes or no", [shut(outcome), clear(outcome.clear, 1), clear(outcome.clear), shut(outcome)]),
+      viewRow("credit", "Credit left in the tab", "", [shut(credit), clear(credit.clear, 2), shut(credit), shut(credit)]),
+      viewRow("spent", "Client's total spend", "", [shut(spent), clear(spent.clear, 3), clear(spent.clear), shut(spent)]),
     ].join("");
     part("views").hidden = false;
     part("proof").hidden = true;
@@ -99,7 +111,7 @@ function mount(root: HTMLElement) {
     const replay = part<HTMLButtonElement>("replay");
     replay.onclick = async () => {
       replay.disabled = true;
-      part("result").hidden = part("views").hidden = true;
+      part("result").hidden = part("views").hidden = part("report").hidden = true;
       const tracker = stageTracker(receipt);
       for (const stage of STAGES) {
         tracker.enter(stage as Stage);
@@ -107,9 +119,10 @@ function mount(root: HTMLElement) {
       }
       tracker.finish("served");
       settle();
-      part("result").hidden = part("views").hidden = false;
+      part("result").hidden = part("views").hidden = part("report").hidden = false;
       replay.disabled = false;
     };
+    if (link) link.onclick = () => replay.click();
   }
 
   const REASONS: Record<string, string> = {
@@ -131,7 +144,7 @@ function mount(root: HTMLElement) {
     run.classList.add("is-busy");
     part("out").hidden = false;
     part("views").hidden = true;
-    part("result").innerHTML = "";
+    part("result").innerHTML = part("report").innerHTML = "";
     const stages = stageTracker(part("receipt"));
     stages.enter("signing");
     const started = performance.now();
@@ -150,8 +163,9 @@ function mount(root: HTMLElement) {
       const tx = txLink(body.chargeTx);
       part("result").innerHTML =
         status === 200
-          ? `<div class="result__verdict"><b>Paid and served in ${secs(took)}</b>Charge transaction: ${tx}. Open it: there is no amount in it.</div>${reportHtml(body.result)}`
+          ? `<div class="result__verdict"><b>Paid and served in ${secs(took)}</b>Charge transaction: ${tx}. Open it: there is no amount in it.</div>`
           : `<div class="result__verdict" data-tone="bad"><b>Refused in ${secs(took)}, nothing deducted</b>This demo client's tab is empty, so the agent did no work (HTTP 402). Charge transaction: ${tx}. On-chain it looks the same as a paid one.</div>`;
+      if (status === 200) part("report").innerHTML = reportDetails(body.result);
       stages.finish(outcome);
       const known = info ?? (await load());
       if (body.receipt) await showViews(known, body.receipt as Receipt, mine);
@@ -175,10 +189,10 @@ function mount(root: HTMLElement) {
     const cell = (row: string, who: string) => root.querySelector<HTMLElement>(`[data-cell="${row}-${who}"]`)!;
     part("rows").innerHTML = [
       viewRow("who", "Who paid whom, and when", "public by design", [clear("visible"), clear("visible"), clear("visible"), clear("visible")]),
-      viewRow("price", "Price of this call", "never on-chain in clear", [sealed(), wait, clear(price), sealed()]),
-      viewRow("outcome", "Was it covered?", "one encrypted yes or no", [sealed(h.outcome), wait, wait, wait]),
-      viewRow("credit", "Credit left in the tab", "", [sealed(h.creditAfter), wait, wait, wait]),
-      viewRow("spent", "Client's total spend", "", [sealed(h.spentAfter), wait, wait, wait]),
+      viewRow("price", "Price of this call", "never on-chain in clear", [sealed(), sealed(), clear(price), sealed()]),
+      viewRow("outcome", "Was it covered?", "one encrypted yes or no", [sealed(h.outcome), sealed(h.outcome), sealed(h.outcome), wait]),
+      viewRow("credit", "Credit left in the tab", "", [sealed(h.creditAfter), sealed(h.creditAfter), wait, wait]),
+      viewRow("spent", "Client's total spend", "", [sealed(h.spentAfter), sealed(h.spentAfter), sealed(h.spentAfter), wait]),
       viewRow("period", "Agent's revenue", "one total per closed period", [sealed(), sealed(), clear("can read"), wait]),
     ].join("");
     part("views").hidden = false;
@@ -207,12 +221,12 @@ function mount(root: HTMLElement) {
       const n = (x: Hex) => (BigInt(x) === 0n ? 0n : BigInt(v[x] as bigint));
       const covered = v[h.outcome] === true;
       const paid = n(h.spentAfter) - n(h.spentBefore);
-      cell("outcome", "client").innerHTML = clear(covered ? "yes" : "no");
-      cell("credit", "client").innerHTML = clear(`${units(n(h.creditAfter))} cUSDC`);
-      cell("spent", "client").innerHTML = clear(`${units(n(h.spentAfter))} cUSDC`);
-      cell("price", "client").innerHTML = !covered ? `<span class="muted">not told: nothing was deducted</span>` : r.alone ? clear(`${units(paid)} cUSDC`) : `<span class="muted">another visitor used this tab in the same block</span>`;
+      cell("outcome", "client").innerHTML = clear(covered ? "yes" : "no", 1);
+      cell("credit", "client").innerHTML = clear(`${units(n(h.creditAfter))} cUSDC`, 2);
+      cell("spent", "client").innerHTML = clear(`${units(n(h.spentAfter))} cUSDC`, 3);
+      cell("price", "client").innerHTML = !covered ? `<span class="muted">not told: nothing was deducted</span>` : r.alone ? clear(`${units(paid)} cUSDC`, 0) : `<span class="muted">another visitor used this tab in the same block</span>`;
       // The agent decrypts these two itself; the chain just confirmed that it may, and it is the same ciphertext.
-      for (const name of ["outcome", "spent"]) if (cell(name, "agent").querySelector(".clear")) cell(name, "agent").innerHTML = cell(name, "client").innerHTML;
+      for (const name of ["outcome", "spent"]) if (cell(name, "agent").querySelector(".clear")) cell(name, "agent").innerHTML = clear(cell(name, "client").textContent!);
     });
     const done = await Promise.allSettled([lists, own, audit]);
     if (stale()) return;
@@ -248,6 +262,8 @@ function mount(root: HTMLElement) {
         return;
       }
       run.disabled = refuse.disabled = false;
+      part("live").hidden = false;
+      offer("Now make your own payment", "Make your own payment, no wallet");
       setState((await warm.catch(() => false)) ? "ready" : "bad", (await warm.catch(() => false)) ? "Agent ready" : "Agent slow to wake; a call may take longer");
     },
     () => {
@@ -260,7 +276,8 @@ function mount(root: HTMLElement) {
 const viewRow = (id: string, title: string, note: string, cells: [string, string, string, string]) =>
   `<tr><th scope="row">${title}<small>${note}</small></th>${["public", "client", "agent", "auditor"].map((who, i) => `<td data-label="${who[0]!.toUpperCase()}${who.slice(1)}" data-cell="${id}-${who}">${cells[i]}</td>`).join("")}</tr>`;
 const sealed = (h?: Hex) => (h ? `<span class="seal" title="On-chain handle ${esc(h)}">${esc(h.slice(0, 10))}…</span>` : `<span class="seal">sealed</span>`);
-const clear = (text: string) => `<span class="clear">${esc(text)}</span>`;
+/** A readable value. With a place in the row order, its black bar lifts when it appears. */
+const clear = (text: string, order?: number) => `<span class="clear${order === undefined ? "" : " lift"}"${order ? ` style="--lift-delay:${order * 160}ms"` : ""}>${esc(text)}</span>`;
 const units = (v: bigint | string) => {
   const n = BigInt(v);
   return `${n / 1_000_000n}.${(n % 1_000_000n).toString().padStart(6, "0").replace(/0{1,4}$/, "")}`;

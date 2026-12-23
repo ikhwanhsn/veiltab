@@ -155,18 +155,18 @@ pnpm --filter @veiltab/seller example</code></pre>
             </div>
             <p class="lock">Connect the agent wallet first</p>
             <p class="msg" data-msg="books" role="status" hidden></p>
+            <section class="books__clients" aria-labelledby="h-clients">
+              <h3 id="h-clients">Clients</h3>
+              <p class="hint" id="clients-note"></p>
+              <div class="scroll-x">
+                <table><thead><tr><th scope="col">Client</th><th scope="col" class="num">Calls</th><th scope="col">Spent</th><th scope="col">Last charge</th></tr></thead><tbody id="clients"></tbody></table>
+              </div>
+            </section>
           </div>
           <p class="st__foot">Decrypting asks for one signature and no gas. The values are decrypted for this browser only. You can read what each client has spent, but not how much credit it has left.</p>
         </aside>
       </div>
 
-      <section class="ledger" aria-labelledby="h-clients">
-        <h2 id="h-clients">Clients</h2>
-        <p class="step__what" id="clients-note"></p>
-        <div class="scroll-x">
-          <table><thead><tr><th scope="col">Client</th><th scope="col" class="num">Calls</th><th scope="col">Spent</th><th scope="col">Last charge</th></tr></thead><tbody id="clients"></tbody></table>
-        </div>
-      </section>
       <section class="ledger" aria-labelledby="h-reports">
         <h2 id="h-reports">Closed periods</h2>
         <div class="scroll-x">

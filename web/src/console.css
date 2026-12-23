@@ -50,6 +50,28 @@
   margin: 0;
   accent-color: var(--ink);
 }
+.books__clients {
+  margin-top: var(--s-5);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--ink);
+}
+.books__clients .scroll-x {
+  max-height: 340px;
+  overflow-y: auto;
+}
+.books__clients table {
+  min-width: 0;
+}
+.books__clients td {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+.books__clients h3 {
+  margin-bottom: var(--s-2);
+}
+.books__clients :is(th, td):not(:last-child) {
+  padding-right: 10px;
+}
 .ledger {
   margin-top: var(--s-6);
   border-top: 1px solid var(--ink);
