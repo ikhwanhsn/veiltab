@@ -10,6 +10,10 @@ const link = (a: unknown) => `<a class="mono" href="https://bscscan.com/address/
 const pct = (v: unknown) => (typeof v === "number" ? `${v}%` : "not measured");
 const usd = (v: number) => `$${v.toLocaleString("en-US")}`;
 
+/** The report, closed: its verdict is the line that opens it. */
+export const reportDetails = (r: Record<string, any>) =>
+  `<details class="trial__report"><summary>The agent's answer: ${(DECISION[r.decision] ?? ["report"])[0]}. ${esc(r.summary ?? "")} <span>Read the report</span></summary>${reportHtml(r)}</details>`;
+
 /** A Preflight report, the paid job's result. Everything in it comes from the agent or the chain, so all of it is escaped. */
 export function reportHtml(r: Record<string, any>): string {
   const [verdict, tone] = DECISION[r.decision] ?? ["Report", "wait"];

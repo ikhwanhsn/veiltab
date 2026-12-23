@@ -7,6 +7,7 @@
     <meta property="og:title" content="VeilTab: sell your AI agent's work without publishing your prices" />
     <meta property="og:description" content="Clients prepay a tab and your agent charges it per call. Prices, revenue and balances stay encrypted on BNB Chain testnet, while the contract checks that every charge is covered." />
     <script type="module" src="./src/site.ts"></script>
+    <script type="module" src="./src/pair.ts"></script>
     <script type="module" src="./src/trial.ts"></script>
   </head>
   <body>
@@ -15,71 +16,53 @@
       <section class="hero">
         <div class="wrap">
           <div class="hero__top">
-            <h1>Sell your AI agent's work without publishing your prices.</h1>
-            <div class="hero__text">
-              <p class="lede">Clients prepay a tab and your agent charges it for each call. Your prices, your revenue and your clients' balances stay encrypted on BNB Chain, and the contract still checks that every charge is covered.</p>
-              <div class="actions">
-                <a class="btn btn--primary" href="#trial">See a paid call</a>
-                <a class="btn" href="./console.html">Sell with your agent</a>
-              </div>
-              <p class="hero__fine">Who pays whom, how often and when stays public. <a href="./security.html">What is hidden and what is not</a></p>
-            </div>
+            <h1>One of these clients paid 40% less. Which one?</h1>
+            <p class="lede">Two clients bought the same service from the same AI agent, one second apart. Below is what BNB Chain shows. <b>VeilTab lets agents charge per call without publishing the price.</b></p>
           </div>
+
+          <section class="sheet pair" data-pair data-reader="public" aria-labelledby="pair-title">
+            <header class="st__head">
+              <div>
+                <h2 class="st__title" id="pair-title">Two payments on BSC testnet</h2>
+                <p class="st__sub">Recorded on 23 Dec 2026, times in UTC</p>
+              </div>
+              <div class="readers" role="group" aria-label="Read as">
+                <button type="button" data-who="public" aria-pressed="true">Read as public</button>
+                <button type="button" data-who="seller" aria-pressed="false">Read as the seller</button>
+              </div>
+            </header>
+            <div class="pair__cards">
+              <article class="pay">
+                <h3>Client A <a class="mono" href="https://testnet.bscscan.com/address/0x97314c088d7e009c4af5e3ce8bf23d542f0859b8" target="_blank" rel="noopener">0x9731…59b8</a></h3>
+                <p class="pay__price"><span class="label">Price paid</span><span class="fig is-sealed" data-clear="0.012 cUSDC" data-handle="0xac6dfb9e…" title="Encrypted price in the transaction: 0xac6dfb9e359cfb2599a404754aad96e073830db6d30000000000000000610500">0xac6dfb9e…</span> <span class="pay__less" data-less hidden>40% less</span></p>
+                <dl>
+                  <div><dt>Time</dt><dd>00:38:44</dd></div>
+                  <div><dt>Gas used</dt><dd>968,606</dd></div>
+                  <div><dt>Transaction</dt><dd><a href="https://testnet.bscscan.com/tx/0xc0d375d5a3a47bdbb12c719e3c75fd80821d6ad23baae9b6933bedb33476dede" target="_blank" rel="noopener">0xc0d375d5…dede</a></dd></div>
+                </dl>
+                <button class="btn" type="button" data-pick="a">Client A paid less</button>
+                <p class="pay__after" data-after hidden>A private price for this payment.</p>
+              </article>
+              <article class="pay">
+                <h3>Client B <a class="mono" href="https://testnet.bscscan.com/address/0xe1efb8041327a9fbbb5839d16f82e735cecfdfe5" target="_blank" rel="noopener">0xe1ef…dfe5</a></h3>
+                <p class="pay__price"><span class="label">Price paid</span><span class="fig is-sealed" data-clear="0.020 cUSDC" data-handle="0x5591752e…" title="Encrypted price in the transaction: 0x5591752effcb88a20a60140f20b9dd7871c3aafd1d0000000000000000610500">0x5591752e…</span></p>
+                <dl>
+                  <div><dt>Time</dt><dd>00:38:45</dd></div>
+                  <div><dt>Gas used</dt><dd>968,606</dd></div>
+                  <div><dt>Transaction</dt><dd><a href="https://testnet.bscscan.com/tx/0x6343f50e94aa4a880670aab3c4555fb0e2accec78837a0bec05523acaf8ca635" target="_blank" rel="noopener">0x6343f50e…a635</a></dd></div>
+                </dl>
+                <button class="btn" type="button" data-pick="b">Client B paid less</button>
+                <p class="pay__after" data-after hidden>The seller's list price.</p>
+              </article>
+            </div>
+            <div class="pair__say">
+              <p role="status" data-say>Take a guess. The price is encrypted, and both payments used the same gas.</p>
+              <a class="btn btn--primary" href="#trial" data-trial-link hidden>See a payment step by step</a>
+            </div>
+            <p class="st__foot">Our own test: the seller and both clients are ours. VeilTab also encrypts balances and revenue. Who paid, when and how often stays public. <a href="./security.html">What is hidden and what is not</a></p>
+          </section>
 
           <!--@trial-->
-        </div>
-      </section>
-
-      <section class="sec" id="statement">
-        <div class="wrap stack">
-          <div>
-            <h2>The same tab, read by four people</h2>
-            <p class="lede">On 22 December a buyer agent paid ours for four calls, with nobody at the keyboard. Switch the reader to see what each of them can decrypt.</p>
-          </div>
-          <figure class="sheet statement" data-statement data-reader="public">
-            <figcaption class="st__head">
-              <div>
-                <p class="st__title">Tab statement</p>
-                <p class="st__sub">Client <a class="mono" href="https://testnet.bscscan.com/address/0xA873DcF812f1C6375089746e74f6fD9721037cae" target="_blank" rel="noopener">0xA873…7cae</a> paying agent <a class="mono" href="https://testnet.bscscan.com/address/0x6b2027a8d303d6eDB45916338A41cbabaaefF84f" target="_blank" rel="noopener">0x6b20…F84f</a> on BSC testnet, 22 Dec 2026 (times in UTC)</p>
-              </div>
-              <div class="st__readers">
-                <span class="label" id="st-reader-label">Read as</span>
-                <div class="readers" role="tablist" aria-labelledby="st-reader-label">
-                  <button type="button" role="tab" id="st-tab-public" data-who="public" aria-selected="true" aria-controls="st-panel">Public</button>
-                  <button type="button" role="tab" id="st-tab-client" data-who="client" aria-selected="false" aria-controls="st-panel" tabindex="-1">Client</button>
-                  <button type="button" role="tab" id="st-tab-agent" data-who="agent" aria-selected="false" aria-controls="st-panel" tabindex="-1">Agent</button>
-                  <button type="button" role="tab" id="st-tab-auditor" data-who="auditor" aria-selected="false" aria-controls="st-panel" tabindex="-1">Auditor</button>
-                </div>
-              </div>
-            </figcaption>
-            <p class="st__key"><span><span class="seal">0x75cbc872…</span> sealed: this reader sees only the on-chain handle</span><span><span class="clear">0.05 cUSDC</span> this reader can decrypt it</span></p>
-            <div class="st__body" id="st-panel" role="tabpanel" aria-labelledby="st-tab-public">
-              <table class="st__table st__entries">
-                <thead><tr><th scope="col">Entry</th><th scope="col">Amount</th><th scope="col">Outcome</th></tr></thead>
-                <tbody>
-                <tr><th scope="row"><span class="st__entry">Charge</span><span class="st__time mono">05:39:46</span> <a class="st__tx mono" href="https://testnet.bscscan.com/tx/0xd5f07c534be9c2747ed19fcb066ca0d0ddf2f253daa91e55902ac8812f1ab6b0" target="_blank" rel="noopener">0xd5f07c53…b6b0</a></th><td><span class="fig is-sealed" data-can="agent" data-clear="0.05 cUSDC" data-handle="0x75cbc872…" title="On-chain handle 0x75cbc87279668a32f7ac29285ceba5f1602095bff10000000000000000610500">0x75cbc872…</span></td><td><span class="fig is-sealed" data-can="client agent" data-clear="refused, 0 deducted" data-handle="0x805f1263…" title="On-chain handle 0x805f1263c67ae6d0255216a8a944dd55937e9db379ff00000000000000610000">0x805f1263…</span></td></tr>
-                <tr><th scope="row"><span class="st__entry">Deposit</span><span class="st__time mono">05:40:03</span> <a class="st__tx mono" href="https://testnet.bscscan.com/tx/0xadc87de1d1dfa204b3755a46ad4401fbb4697946d93d2062f080b7f154c622fd" target="_blank" rel="noopener">0xadc87de1…22fd</a></th><td><span class="fig is-sealed" data-can="client" data-clear="0.20 cUSDC" data-handle="0x7e88d00c…" title="On-chain handle 0x7e88d00c998a174a649634a146a2e469536b23b3caff00000000000000610500">0x7e88d00c…</span></td><td><span class="muted">n/a</span></td></tr>
-                <tr><th scope="row"><span class="st__entry">Charge</span><span class="st__time mono">05:40:04</span> <a class="st__tx mono" href="https://testnet.bscscan.com/tx/0x37572a9c420a10063e69e3fb38ee0d93f31b868a273a8bce64eaf57671e9a68c" target="_blank" rel="noopener">0x37572a9c…a68c</a></th><td><span class="fig is-sealed" data-can="agent" data-clear="0.05 cUSDC" data-handle="0x2ae20191…" title="On-chain handle 0x2ae20191e6e006c51fc5f9bd74f0311d6bdd28ffb30000000000000000610500">0x2ae20191…</span></td><td><span class="fig is-sealed" data-can="client agent" data-clear="covered" data-handle="0x84bc1447…" title="On-chain handle 0x84bc14470731daf5d11459b566d3ac7a6930ac6371ff00000000000000610000">0x84bc1447…</span></td></tr>
-                <tr><th scope="row"><span class="st__entry">Charge</span><span class="st__time mono">05:40:15</span> <a class="st__tx mono" href="https://testnet.bscscan.com/tx/0x266db4c08dae1e335441bba21fe7a3a5b0fdf324b0a1946e61f52f436544c143" target="_blank" rel="noopener">0x266db4c0…c143</a></th><td><span class="fig is-sealed" data-can="agent" data-clear="0.05 cUSDC" data-handle="0xae37d6a4…" title="On-chain handle 0xae37d6a4430611998eb16c5a53c1abb12d3a9c13600000000000000000610500">0xae37d6a4…</span></td><td><span class="fig is-sealed" data-can="client agent" data-clear="covered" data-handle="0x651068ed…" title="On-chain handle 0x651068edd4145a4333c23155df8b1cba3ba19569e4ff00000000000000610000">0x651068ed…</span></td></tr>
-                <tr><th scope="row"><span class="st__entry">Charge</span><span class="st__time mono">05:40:26</span> <a class="st__tx mono" href="https://testnet.bscscan.com/tx/0xce98c940c9600b29d32310cd2a96d93c6b0c9def053385ca74a6b631f726148c" target="_blank" rel="noopener">0xce98c940…148c</a></th><td><span class="fig is-sealed" data-can="agent" data-clear="0.05 cUSDC" data-handle="0xcb029c97…" title="On-chain handle 0xcb029c9796bd93c3a2e534e2f4c330f990d5a251c70000000000000000610500">0xcb029c97…</span></td><td><span class="fig is-sealed" data-can="client agent" data-clear="covered" data-handle="0x48546ef1…" title="On-chain handle 0x48546ef1855d682cda871376741f723f228fad638aff00000000000000610000">0x48546ef1…</span></td></tr>
-                <tr><th scope="row"><span class="st__entry">Charge</span><span class="st__time mono">05:40:37</span> <a class="st__tx mono" href="https://testnet.bscscan.com/tx/0x85539be75534d7904d710f1daff11157ae5b2747c4093b2abaf3bac4ff8563be" target="_blank" rel="noopener">0x85539be7…63be</a></th><td><span class="fig is-sealed" data-can="agent" data-clear="0.05 cUSDC" data-handle="0x2775de49…" title="On-chain handle 0x2775de496966deb7b35ba7f003db3fc89f553209420000000000000000610500">0x2775de49…</span></td><td><span class="fig is-sealed" data-can="client agent" data-clear="covered" data-handle="0xce23410b…" title="On-chain handle 0xce23410bbf8e1e5d2bfbce378d378bc4efd0e50314ff00000000000000610000">0xce23410b…</span></td></tr>
-                </tbody>
-              </table>
-              <div class="st__side">
-              <table class="st__table st__balances">
-                <thead><tr><th scope="col">After the run</th><th scope="col" colspan="2">Value</th></tr></thead>
-                <tbody>
-                  <tr><th scope="row">Tab credit left</th><td colspan="2"><span class="fig is-sealed" data-can="client" data-clear="0.00 cUSDC" data-handle="0x0077a696…" title="On-chain handle 0x0077a6961c2185b87ea2317534e7bdf3e1dddef7f6ff00000000000000610500">0x0077a696…</span></td></tr>
-                  <tr><th scope="row">Client's total spend</th><td colspan="2"><span class="fig is-sealed" data-can="client agent" data-clear="0.40 cUSDC" data-handle="0x4bcdf03c…" title="On-chain handle 0x4bcdf03c3b4897ec95e4ee9a9a7d4954891f4d0244ff00000000000000610500">0x4bcdf03c…</span></td></tr>
-                  <tr><th scope="row">Agent revenue</th><td colspan="2"><span class="fig is-sealed" data-can="agent" data-clear="+0.20 cUSDC from this run" data-handle="0x2c0bf054…" title="On-chain handle 0x2c0bf054634863605cbaa447e815acdbe065593803ff00000000000000610500">0x2c0bf054…</span></td></tr>
-                  <tr><th scope="row">Charges counted</th><td colspan="2"><span class="mono st__plain">10</span> <span class="muted">public by design</span></td></tr>
-                </tbody>
-              </table>
-              <p class="st__note" data-statement-note aria-live="polite">Anyone with a block explorer. Six transactions, who sent them and when are public. Every amount and every outcome is a ciphertext handle, and the refused charge looks the same as the paid ones. Not on this statement: the buyer's mint and shield just before the deposit show 0.20 USDC in clear, so the size of the deposit can be guessed.</p>
-              </div>
-            </div>
-            <p class="st__foot">Real transactions from our own <a href="./demo.html">recorded run</a>, on the first VeilTab contract, <a class="mono" href="https://testnet.bscscan.com/address/0x8fae508e2211df38b969afb9809082fd8bb2488e" target="_blank" rel="noopener">0x8fae…488e</a>. The current contract keeps tabs the same way and changes what an auditor gets. The revenue handle is a running total for all clients.</p>
-          </figure>
         </div>
       </section>
 

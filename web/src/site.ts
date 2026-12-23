@@ -68,23 +68,11 @@ function statement() {
       f.classList.toggle("is-sealed", !can);
       f.textContent = can ? f.dataset.clear! : f.dataset.handle!;
       if (was !== can) {
-        f.classList.remove("is-changing");
-        void f.offsetWidth;
-        f.classList.add("is-changing");
+        f.classList.toggle("lift", can);
       }
     }
     note.textContent = notes[who] ?? "";
   };
-  // Shown once, and only if the visitor has not touched the statement: one figure set unsealing explains the control.
-  let touched = false;
-  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    window.setTimeout(() => {
-      const r = box.getBoundingClientRect();
-      if (!touched && !box.contains(document.activeElement) && r.top < window.innerHeight * 0.7 && r.bottom > 0) set("client");
-    }, 2600);
-  }
-  box.addEventListener("pointerdown", () => (touched = true));
-  box.addEventListener("focusin", () => (touched = true));
   tabs.forEach((t, i) => {
     t.addEventListener("click", () => set(t.dataset.who!));
     t.addEventListener("keydown", (e) => {

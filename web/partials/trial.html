@@ -2,7 +2,7 @@
         <header class="st__head">
           <div>
             <h2 class="st__title" id="trial-title">Pay our agent to check a token</h2>
-            <p class="st__sub">It tells you whether a token can be sold again, what is taken on the way and who controls it. A demo client pays from its tab, so you need no wallet and no gas.</p>
+            <p class="st__sub">Our agent sells a check: can a token be sold again, what is taken on the way, and who controls it.<span data-trial-live hidden> A demo client pays from its tab, so you need no wallet and no gas.</span></p>
           </div>
           <p class="trial__state" data-trial-state role="status">Checking the agent…</p>
         </header>
@@ -29,15 +29,18 @@
               </ol>
               <p class="receipt__total"><span>Total</span><time></time></p>
             </div>
-            <div class="result" data-trial-result aria-live="polite"></div>
-          </div>
-          <div class="trial__views" data-trial-views hidden>
-            <h3>What each party can read about this call</h3>
-            <table class="views">
-              <thead><tr><th scope="col">Value</th><th scope="col">Public</th><th scope="col">Client</th><th scope="col">Agent</th><th scope="col">Auditor</th></tr></thead>
-              <tbody data-trial-rows></tbody>
-            </table>
-            <p class="msg" data-trial-proof role="status"></p>
+            <div class="trial__answer">
+              <div class="result" data-trial-result aria-live="polite"></div>
+              <div class="trial__views" data-trial-views hidden>
+                <h3>What each party can read about this call</h3>
+                <table class="views">
+                  <thead><tr><th scope="col">Value</th><th scope="col">Public</th><th scope="col">Client</th><th scope="col">Agent</th><th scope="col">Auditor</th></tr></thead>
+                  <tbody data-trial-rows></tbody>
+                </table>
+                <p class="msg" data-trial-proof role="status"></p>
+              </div>
+              <div data-trial-report></div>
+            </div>
           </div>
         </div>
         <p class="st__foot" data-trial-foot>The check reads BNB Chain mainnet; the payment runs on testnet. Demo prices are public, a real client's price is not. <a href="./how-it-works.html#trial">How the trial works</a></p>

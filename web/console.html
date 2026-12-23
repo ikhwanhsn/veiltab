@@ -14,7 +14,7 @@
     <main id="main" class="wrap dapp">
       <header class="dapp__head">
         <h1>Seller console</h1>
-        <p class="lede">Open your own tab contract, bill clients at prices only you and they can read, and keep your books here. You need a wallet, a little tBNB and a Node server.</p>
+        <p class="lede">Open your own tab contract, bill clients at prices only you and they can read, and keep your books here.</p>
         <dl class="statusbar statusbar--even">
           <div><dt class="label">Network</dt><dd data-state="ready">BSC testnet, chain 97</dd></div>
           <div><dt class="label">Agent wallet</dt><dd id="wallet-status" data-state="idle">Not connected</dd></div>
@@ -27,7 +27,7 @@
           <span class="step__n" aria-hidden="true">1</span>
           <div class="step__main">
             <div class="step__title"><h2 id="h-wallet">Connect the agent wallet</h2><span class="step__state"></span></div>
-            <p class="step__what">This wallet becomes the agent: it charges clients, reads the revenue and pays the gas. Your server signs with the same key, so use a separate wallet for each agent.</p>
+            <p class="step__what">You need a little tBNB and a Node server. This wallet becomes the agent: it charges clients, reads the revenue and pays the gas. Your server signs with the same key, so use a separate wallet for each agent.</p>
             <div class="actions">
               <button class="btn btn--primary" id="connect-injected" type="button">Connect browser wallet</button>
               <button class="btn" id="connect-test" type="button">Use a test key</button>
@@ -145,7 +145,7 @@ pnpm --filter @veiltab/seller example</code></pre>
               <tbody>
                 <tr><th scope="row">Unpaid revenue</th><td id="pub-revenue"></td><td id="prv-revenue"></td></tr>
                 <tr><th scope="row">All revenue</th><td id="pub-lifetime"></td><td id="prv-lifetime"></td></tr>
-                <tr><th scope="row">Clients that paid this period</th><td id="pub-payers"></td><td id="prv-payers"></td></tr>
+                <tr><th scope="row">Paying clients</th><td id="pub-payers"></td><td id="prv-payers"></td></tr>
                 <tr><th scope="row">Calls charged</th><td id="pub-calls"></td><td><span class="muted">public</span></td></tr>
               </tbody>
             </table>
@@ -153,6 +153,12 @@ pnpm --filter @veiltab/seller example</code></pre>
               <button class="btn btn--primary" id="decrypt" type="button" disabled>Decrypt my books</button>
               <button class="btn" id="refresh" type="button" disabled>Refresh</button>
             </div>
+            <section class="books__clients" aria-labelledby="h-clients">
+              <div class="books__head"><h3 id="h-clients">Clients</h3><p class="hint" id="clients-note"></p></div>
+              <div class="scroll-x">
+                <table><thead><tr><th scope="col">Client</th><th scope="col" class="num">Calls</th><th scope="col">Spent</th><th scope="col">Last charge</th></tr></thead><tbody id="clients"></tbody></table>
+              </div>
+            </section>
             <p class="lock">Connect the agent wallet first</p>
             <p class="msg" data-msg="books" role="status" hidden></p>
           </div>
@@ -160,13 +166,6 @@ pnpm --filter @veiltab/seller example</code></pre>
         </aside>
       </div>
 
-      <section class="ledger" aria-labelledby="h-clients">
-        <h2 id="h-clients">Clients</h2>
-        <p class="step__what" id="clients-note"></p>
-        <div class="scroll-x">
-          <table><thead><tr><th scope="col">Client</th><th scope="col" class="num">Calls</th><th scope="col">Spent</th><th scope="col">Last charge</th></tr></thead><tbody id="clients"></tbody></table>
-        </div>
-      </section>
       <section class="ledger" aria-labelledby="h-reports">
         <h2 id="h-reports">Closed periods</h2>
         <div class="scroll-x">

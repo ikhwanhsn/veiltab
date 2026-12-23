@@ -10,9 +10,8 @@
   align-items: end;
   margin-bottom: clamp(28px, 3.5vw, 44px);
 }
-.hero__text {
-  display: grid;
-  gap: var(--s-5);
+.hero__top b {
+  color: var(--ink);
 }
 
 /* Statement */
@@ -72,7 +71,7 @@
 .readers button:hover {
   background: var(--hl-soft);
 }
-.readers button[aria-selected="true"] {
+.readers button:is([aria-selected="true"], [aria-pressed="true"]) {
   background: var(--ink);
   color: var(--sheet);
   font-weight: 600;
@@ -167,34 +166,6 @@
   font-size: var(--fs-xs);
   line-height: 1.5;
   color: var(--ink-3);
-}
-
-/* Unsealing: the bar pulls back to show the marked value. */
-.fig.is-clear.is-changing {
-  background: linear-gradient(var(--ink), var(--ink)) right / 0% 100% no-repeat var(--hl);
-  animation: unseal 0.34s ease-out;
-}
-.fig.is-sealed.is-changing {
-  background: linear-gradient(var(--ink), var(--ink)) left / 100% 100% no-repeat var(--hl);
-  animation: seal 0.26s ease-in;
-}
-@keyframes unseal {
-  from {
-    background-size: 100% 100%;
-    color: transparent;
-  }
-  60% {
-    color: transparent;
-  }
-}
-@keyframes seal {
-  from {
-    background-size: 0% 100%;
-    color: transparent;
-  }
-  70% {
-    color: transparent;
-  }
 }
 
 /* Sections: a rule, a heading in the margin, content beside it. */
@@ -509,9 +480,110 @@
 .stack > div > h2 + .lede {
   margin-top: var(--s-3);
 }
-.hero__fine {
-  font-size: var(--fs-sm);
+
+.hero .trial {
+  margin-top: clamp(28px, 4vw, 52px);
+}
+
+/* Home: two real payments, their prices barred until the visitor reads them as the seller. */
+.pair .readers {
+  flex: 0 1 340px;
+}
+.pair .readers button {
+  min-height: 44px;
+}
+.pair__cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  scroll-margin-top: 12px;
+}
+.pay {
+  display: grid;
+  gap: var(--s-4);
+  align-content: start;
+  padding: var(--s-5);
+}
+.pay + .pay {
+  border-left: 1px solid var(--ink);
+}
+.pay h3 {
+  font-size: 1.25rem;
+}
+.pay h3 a {
+  margin-left: 6px;
+  font-size: 0.8125rem;
+  font-weight: 400;
   color: var(--ink-2);
+}
+.pay__price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+.pay__price .fig {
+  font-size: clamp(1.6rem, 1.1rem + 2vw, 2.4rem);
+  font-weight: 600;
+  line-height: 1.45;
+  padding: 0 0.3em;
+}
+.pay__price .label {
+  flex-basis: 100%;
+}
+.pay__less {
+  font-weight: 650;
+  animation: less 250ms 1s both;
+}
+@keyframes less {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+.pay dl {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+.pay dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding-block: 7px;
+  border-top: 1px solid var(--rule-soft);
+}
+.pay dt {
+  color: var(--ink-2);
+}
+.pay dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+}
+.pay .btn,
+.pay__after {
+  min-height: 48px;
+}
+.pay__after {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--rule-soft);
+  color: var(--ink-2);
+}
+.pair__say {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-6);
+  min-height: 84px;
+  padding: var(--s-4) var(--s-5);
+  border-top: 1px solid var(--ink);
+}
+.pair__say p {
+  flex: 1 1 340px;
+  max-width: 62ch;
+  font-size: var(--fs-lg);
+  line-height: 1.45;
 }
 
 /* Home: three steps side by side, and one dark band for sellers. */
@@ -644,6 +716,45 @@
   }
 }
 
+.prose .statement {
+  margin-block: var(--s-5);
+}
+.prose .st__body {
+  grid-template-columns: minmax(0, 1fr);
+}
+.prose .st__note {
+  min-height: 0;
+}
+
+@media (max-width: 700px) {
+  .pair__cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pay + .pay {
+    border-left: 0;
+    border-top: 1px solid var(--ink);
+  }
+  .pay {
+    gap: var(--s-3);
+    padding: var(--s-4);
+  }
+  .pay dl div {
+    padding-block: 4px;
+  }
+  .pay__price .fig {
+    font-size: 1.6rem;
+    padding: 0 0.3em;
+  }
+  .pair .readers {
+    flex: 1 1 100%;
+  }
+  .pair__say {
+    padding-inline: var(--s-4);
+  }
+  .pair__say .btn {
+    flex: 1 1 100%;
+  }
+}
 @media (max-width: 560px) {
   .st__head,
   .st__key,

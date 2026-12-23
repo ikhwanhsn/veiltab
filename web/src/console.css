@@ -50,6 +50,59 @@
   margin: 0;
   accent-color: var(--ink);
 }
+.books .st__body {
+  padding-block: var(--s-3) var(--s-4);
+}
+.books .st__table :is(th, td),
+.books__clients td {
+  padding-block: 6px;
+}
+.books__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.books__clients {
+  margin-top: var(--s-4);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--ink);
+}
+.books__clients .scroll-x {
+  max-height: 340px;
+  overflow-y: auto;
+}
+.books__clients table {
+  min-width: 0;
+  table-layout: fixed;
+}
+.books__clients th:nth-child(1) {
+  width: 31%;
+}
+.books__clients th:nth-child(2) {
+  width: 12%;
+}
+.books__clients th:nth-child(3) {
+  width: 33%;
+}
+.books__clients td {
+  overflow-wrap: normal;
+}
+.books__clients td > * {
+  white-space: nowrap;
+}
+.books__clients td > .seal {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+.books__clients h3 {
+  margin-bottom: var(--s-2);
+}
+.books__clients :is(th, td):not(:last-child) {
+  padding-right: 10px;
+}
 .ledger {
   margin-top: var(--s-6);
   border-top: 1px solid var(--ink);
