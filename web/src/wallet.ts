@@ -26,7 +26,7 @@ export async function switchToTestnet(eth: EIP1193Provider) {
   try {
     await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: TESTNET }] });
   } catch (e) {
-    if (isRejection(e)) throw e;
+    if (isRejection(e) || codes(e).includes(-32002)) throw e; // refused, or another request is still open
     await eth.request({
       method: "wallet_addEthereumChain",
       params: [{ chainId: TESTNET, chainName: "BNB Smart Chain Testnet", nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 }, rpcUrls: [RPC], blockExplorerUrls: [SCAN] }],
