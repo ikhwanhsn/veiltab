@@ -45,7 +45,7 @@ sequenceDiagram
 | Data | On-chain form | Who can decrypt |
 | --- | --- | --- |
 | Tab credit per client | `euint64` | the client |
-| Price of each call (can differ per client) | encrypted input, never stored in clear | the agent (it chose it) |
+| Price of each call (can differ per client) | encrypted input, never stored in clear | the agent (it chose it). A client can work out its own price from its spend |
 | Client's total spend | `euint64` | the client and the agent |
 | Outcome of each charge (covered or not) | `ebool` | the client and the agent |
 | Agent revenue (unwithdrawn and lifetime) | `euint64` | the agent |
@@ -102,7 +102,7 @@ Each charge is bound to the client, the request id, the target and the service. 
 **Safety properties**
 
 - Only the agent can charge; each `requestId` can be charged once (`RequestAlreadyCharged`).
-- A charge the tab cannot cover deducts an encrypted zero; nothing reverts on encrypted state, so failure leaks nothing.
+- A charge the tab cannot cover deducts an encrypted zero; nothing reverts on encrypted state, so an observer cannot tell a refusal from a paid call.
 - The agent only serves after decrypting `ok == true` for that exact charge; retries with the same signed request reuse the existing charge instead of charging again.
 - Requests are signed by the client (EIP-191), so no other client can spend from a tab. The contract does not check that signature: a dishonest agent could charge up to a tab's credit, and the client would see it in its own total.
 - Real custody: deposits, withdrawals and refunds move cUSDC with `confidentialTransferFrom` / `confidentialTransfer`, crediting the amount actually transferred.
@@ -304,7 +304,7 @@ An idle function is shut down, and the next caller waits about 22 s. A free outs
 2. **Fund tab**: shield 5 USDC in public, set the operator, deposit an encrypted 1 cUSDC of it.
 3. **Call agent**: the agent charges an encrypted price and returns the Preflight report.
 4. Compare **What everyone sees** (ciphertext handles) with **Decrypt my tab** (0.95 credit, 0.05 spent).
-5. Show the **Public observer feed**: no amounts anywhere.
+5. Show the **Public observer feed**: no amounts in any VeilTab event (the mint and shield in step 2 are the only amounts in clear).
 6. Agent side: `pnpm --filter veiltab-agent veiltab:books` decrypts revenue; `veiltab:books withdraw` pays it out; `veiltab:books auditor <addr>` appoints an accountant, and `veiltab:books close-period` gives it the period's total.
 
 CLI equivalent:

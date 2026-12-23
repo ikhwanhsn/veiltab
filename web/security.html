@@ -26,12 +26,12 @@
               <thead><tr><th scope="col">Value</th><th scope="col">Who can decrypt it</th></tr></thead>
               <tbody>
                 <tr><th scope="row">Each client's tab credit</th><td>Only that client.</td></tr>
-                <tr><th scope="row">The price of every call, including per-client negotiated rates</th><td>Only the agent, which sets it. Prices never reach the chain in clear.</td></tr>
+                <tr><th scope="row">The price of every call, including per-client negotiated rates</th><td>Only the agent, which sets it. Prices never reach the chain in clear. A client can work out its own price from its spend.</td></tr>
                 <tr><th scope="row">Each client's total spend</th><td>The client and the agent.</td></tr>
                 <tr><th scope="row">Whether a given charge was covered</th><td>The client and the agent.</td></tr>
                 <tr><th scope="row">The agent's revenue, unwithdrawn and lifetime</th><td>Only the agent.</td></tr>
                 <tr><th scope="row">The revenue of a closed reporting period</th><td>The agent, and the auditor appointed when it was closed, if at least three clients paid in it. Try it on the <a href="./auditor.html">auditor view</a>.</td></tr>
-                <tr><th scope="row">Deposit, payout and refund amounts</th><td>Sender and receiver. These are ERC-7984 transfers.</td></tr>
+                <tr><th scope="row">Deposit, payout and refund amounts</th><td>Sender and receiver. These are ERC-7984 transfers. Shielding public USDC into cUSDC beforehand, and unshielding it afterwards, are in clear.</td></tr>
               </tbody>
             </table>
           </div>
@@ -64,7 +64,7 @@
               <tbody>
                 <tr><th scope="row">Only the agent charges</th><td><code>charge</code> is restricted to the agent address set at deployment; everyone else reverts with <code>NotAgent</code>.</td></tr>
                 <tr><th scope="row">One charge per request</th><td>Each <code>requestId</code> is recorded on first use; a second attempt reverts with <code>RequestAlreadyCharged</code>.</td></tr>
-                <tr><th scope="row">No overdraft</th><td>The debit is <code>select(price ≤ credit, price, 0)</code>. Credit can never go negative and a refusal leaks nothing.</td></tr>
+                <tr><th scope="row">No overdraft</th><td>The debit is <code>select(price ≤ credit, price, 0)</code>. Credit can never go negative, and nothing reverts, so an observer cannot tell a refusal from a paid call.</td></tr>
                 <tr><th scope="row">No running totals for the auditor</th><td><code>closePeriod</code> grants the auditor one total per period. If fewer than three different clients paid, it grants an encrypted zero and the revenue moves to the next period. Refused charges do not count as paying. <code>withdrawRevenue</code> cannot pay the auditor, because the receiver of a transfer can read its amount.</td></tr>
                 <tr><th scope="row">Client consent</th><td>The agent serves and charges only requests the client signed with its own key over the tab, request id and job. This is a rule of the agent's code: the contract does not check it, so a dishonest agent could charge up to the credit on the tab.</td></tr>
                 <tr><th scope="row">Real custody</th><td>Funds sit in the contract as cUSDC. Credits use the amount actually transferred, never the amount requested.</td></tr>
