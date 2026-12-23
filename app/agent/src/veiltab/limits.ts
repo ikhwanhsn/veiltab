@@ -22,12 +22,15 @@ export const LIMITS = {
   directReserve: 40,
   /** Below this many, the demo stops too. */
   trialReserve: 5,
+  /**
+   * However much gas is left, one hour can spend at most one part in this many of it. A flood slows down instead of
+   * emptying the wallet.
+   */
+  hourlyShare: { direct: 5, trial: 3 },
   /** Below this many, status says the wallet needs a top-up. */
   warnBelow: 150,
 };
 const TRIAL_WINDOW_S = 600;
-/** However much gas is left, one hour can spend at most this fraction of it. A flood slows down instead of emptying the wallet. */
-const HOURLY_SHARE = 5;
 
 export type Lane = "direct" | "trial";
 export type GasLevel = "ok" | "low" | "empty";
@@ -51,7 +54,7 @@ export function admit(lane: Lane, use: Usage): Refusal | null {
   if (lane === "direct" && use.byClient >= LIMITS.clientPerHour) {
     return { status: 429, code: "client_limit", error: `This client has made ${use.byClient} calls in the past hour, which is the limit. Nothing was charged.`, retryAfter: 600 };
   }
-  const cap = Math.min(lane === "trial" ? LIMITS.trialPerHour : LIMITS.directPerHour, Math.ceil((use.chargesLeft - reserve) / HOURLY_SHARE) + 1);
+  const cap = Math.min(lane === "trial" ? LIMITS.trialPerHour : LIMITS.directPerHour, Math.ceil((use.chargesLeft - reserve) / LIMITS.hourlyShare[lane]) + 1);
   if ((lane === "trial" ? use.trial : use.direct) >= cap) {
     return { status: 429, code: "busy", error: "The agent has reached its hourly limit for this kind of call. Nothing was charged.", retryAfter: 600 };
   }

@@ -25,10 +25,10 @@ app.get("/.well-known/agent-card.json", (req, res) => {
     skills: [
       {
         id: "veiltab_call",
-        name: "Paid call: BSC wallet exposure report",
+        name: "Preflight: check a token, contract or wallet before you act",
         description:
-          "POST /veiltab/call with { client, target, requestId (bytes32), signature } after funding a VeilTab tab. The agent charges the tab with an encrypted price and serves the report only if the charge is covered.",
-        tags: ["bnb-chain", "fhe", "zama", "erc-7984", "payments"],
+          "Checks an address on BNB Chain mainnet and answers proceed, review or stop with evidence: simulated buy and sell, taxes, liquidity, and who controls the code. POST /veiltab/call with { client, target, requestId (bytes32), signature } after funding a VeilTab tab. The agent charges the tab an encrypted price and serves the report only if the charge is covered.",
+        tags: ["bnb-chain", "token-safety", "fhe", "zama", "erc-7984", "payments"],
         inputModes: ["application/json"],
         outputModes: ["application/json"],
       },

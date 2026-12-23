@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!--@head-->
+    <title>VeilTab status: is the agent ready, how fast are calls, how much gas is left</title>
+    <meta name="description" content="Live measurements of the VeilTab agent on BSC testnet: warm-ups, recent call times, gas left and the last closed reporting period." />
+    <script type="module" src="./src/site.ts"></script>
+    <script type="module" src="./src/status.ts"></script>
+  </head>
+  <body>
+    <!--@nav-->
+    <main id="main">
+      <header class="page-head">
+        <div class="wrap">
+          <h1 id="headline">Checking the agent…</h1>
+          <p class="lede" id="headline-note">These figures are read from the chain or measured by the agent when you open this page.</p>
+        </div>
+      </header>
+      <section class="sec">
+        <div class="wrap sec__grid">
+          <div>
+            <h2>Right now</h2>
+            <p class="sec__aside" id="checked"></p>
+            <p class="sec__aside"><button class="btn btn--sm" id="refresh" type="button">Check again</button></p>
+          </div>
+          <dl class="kv" id="now"><dt>Status</dt><dd>loading…</dd></dl>
+        </div>
+      </section>
+      <section class="sec">
+        <div class="wrap sec__grid">
+          <div>
+            <h2>Recent demo calls</h2>
+            <p class="sec__aside">Only demo calls are listed. How long a customer's call took could hint at whether it was covered, and that is private.</p>
+          </div>
+          <div class="scroll-x">
+            <table>
+              <thead><tr><th scope="col">When (UTC)</th><th scope="col" class="num">Total</th><th scope="col" class="num">On-chain</th><th scope="col" class="num">Decryption</th><th scope="col">Outcome</th><th scope="col">Charge</th></tr></thead>
+              <tbody id="calls"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section class="sec">
+        <div class="wrap sec__grid">
+          <div>
+            <h2>Warm-ups</h2>
+            <p class="sec__aside">The agent runs on demand. A cold start loads its wallet and encryption key; after that it answers at once.</p>
+          </div>
+          <div class="scroll-x">
+            <table>
+              <thead><tr><th scope="col">When (UTC)</th><th scope="col">Agent was</th><th scope="col" class="num">Ready after</th></tr></thead>
+              <tbody id="warmups"><tr><td colspan="3" class="muted">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+    <!--@footer-->
+  </body>
+</html>

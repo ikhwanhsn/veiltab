@@ -1,5 +1,5 @@
 import type { Address, Hex } from "viem";
-import { GAS_PER_CHARGE, gasLevel, type Guard, LIMITS } from "./limits.js";
+import { admit, GAS_PER_CHARGE, gasLevel, type Guard, LIMITS } from "./limits.js";
 import type { VeilTabAgent } from "./service.js";
 import { appendTo, recall } from "./store.js";
 import type { Trial } from "./trial.js";
@@ -40,6 +40,7 @@ export async function statusReport(agent: VeilTabAgent | null, guard: Guard, tri
   ]);
   const last = reports > 0n ? await tab.read<{ total: Hex; auditor: Address; openedAt: bigint; closedAt: bigint }>("reportOf", [reports - 1n]) : null;
   const demo = new Set(trialAddresses);
+  const use = await guard.usage(null, trialAddresses);
   const iso = (seconds: bigint) => new Date(Number(seconds) * 1000).toISOString();
   return {
     checkedAt: new Date().toISOString(),
@@ -51,6 +52,7 @@ export async function statusReport(agent: VeilTabAgent | null, guard: Guard, tri
     warmUps: (warmUps ?? []).slice(0, 30),
     gas: { tbnb: gas.wei.toString(), chargesLeft: gas.chargesLeft, gasPerCharge: GAS_PER_CHARGE.toString(), level: gasLevel(gas.chargesLeft), warnBelow: LIMITS.warnBelow },
     lastHour: { charges: usage.clients.length, demo: usage.clients.filter((c) => demo.has(c)).length, limits: { demo: LIMITS.trialPerHour, other: LIMITS.directPerHour, perClient: LIMITS.clientPerHour } },
+    taking: { demo: admit("trial", use) === null, other: admit("direct", use) === null },
     demoCalls: recent.map(({ at, chargeTx, covered, timings }) => ({ at, chargeTx, covered, timings })),
     period: {
       closed: Number(reports),

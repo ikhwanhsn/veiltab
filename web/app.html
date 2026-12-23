@@ -28,6 +28,9 @@
         </div>
       </header>
 
+      <!--@trial-->
+
+      <h2 class="dapp__own">Or use your own wallet</h2>
       <div class="dapp__grid">
         <section class="step" id="step-wallet" data-state="ready" aria-labelledby="h-wallet">
           <span class="step__n" aria-hidden="true">1</span>
@@ -69,9 +72,9 @@
           <span class="step__n" aria-hidden="true">3</span>
           <div class="step__main">
             <div class="step__title"><h2 id="h-call">Call the agent</h2><span class="step__state"><span class="lock">Connect a wallet first</span></span></div>
-            <p class="step__what">You sign a request. The agent charges your tab with an encrypted price, learns only whether the charge was covered, then runs the job: a privacy exposure report for a BSC address.</p>
+            <p class="step__what">You sign a request. The agent charges your tab with an encrypted price, learns only whether the charge was covered, then runs the job: Preflight, a check of any token, contract or wallet on BNB Chain mainnet.</p>
             <div class="row">
-              <label class="field field--grow"><span class="label">Address to scan</span><span class="field__box"><input id="target" placeholder="0x… (empty: your own address)" autocomplete="off" spellcheck="false" disabled /></span></label>
+              <label class="field field--grow"><span class="label">Token, contract or wallet to check</span><span class="field__box"><input id="target" value="0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82" placeholder="0x…" autocomplete="off" spellcheck="false" disabled /></span></label>
               <button class="btn btn--primary" id="call" type="button" disabled>Call agent</button>
             </div>
             <p class="hint">A call usually takes about 8 s, most of it waiting for the decryption. It took 12 to 25 s in the cases we measured where the agent had no pre-encrypted price ready.</p>

@@ -1,0 +1,208 @@
+/* The live trial: one sheet with a form, the call's receipt and the four readers. */
+.trial__state {
+  position: relative;
+  padding-left: 18px;
+  font-size: var(--fs-sm);
+}
+.trial__state::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.4em;
+  width: 10px;
+  height: 10px;
+  background: var(--hl);
+  outline: 1px solid var(--ink);
+}
+.trial__state[data-state="ready"]::before {
+  background: var(--ok);
+}
+.trial__state[data-state="bad"]::before,
+.trial__state[data-state="down"]::before {
+  background: var(--bad);
+}
+.trial__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s-3);
+  padding: var(--s-5) var(--s-5) var(--s-3);
+}
+.trial__form .field {
+  flex: 1 1 380px;
+  min-width: 0;
+}
+.trial__form input {
+  width: 100%;
+}
+.trial__samples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 0 var(--s-5) var(--s-5);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.trial__samples .copy {
+  min-height: 32px;
+}
+.trial > .msg {
+  margin: 0 var(--s-5) var(--s-5);
+}
+.trial__out {
+  display: grid;
+  gap: var(--s-5);
+  padding: var(--s-5);
+  border-top: 1px solid var(--rule);
+}
+.trial__call {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--s-5) clamp(28px, 4vw, 56px);
+  align-items: start;
+}
+.trial__call > [hidden] + .result {
+  grid-column: 1 / -1;
+}
+.trial .trial__receipt {
+  padding: 0;
+}
+.trial__views h3 {
+  margin-bottom: var(--s-3);
+}
+.trial__views .msg {
+  margin-top: var(--s-4);
+}
+.views {
+  table-layout: fixed;
+}
+.views thead th:first-child {
+  width: 26%;
+}
+.views tbody th {
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--rule-soft);
+  vertical-align: top;
+}
+.views tbody th small {
+  display: block;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.views .clear,
+.views .seal {
+  overflow-wrap: anywhere;
+}
+
+/* Preflight report */
+.report__verdict {
+  display: grid;
+  gap: 2px;
+  margin: var(--s-3) 0;
+  padding: 10px 14px;
+  border-left: 6px solid var(--hl);
+  background: var(--hl-soft);
+}
+.report__verdict b {
+  font-size: var(--fs-lg);
+}
+.report__verdict[data-tone="bad"] {
+  border-left-color: var(--bad);
+  background: var(--bad-soft);
+}
+.report__verdict[data-tone="ok"] {
+  border-left-color: var(--ok);
+  background: var(--ok-soft);
+}
+.report .findings {
+  list-style: none;
+  padding: 0;
+  margin-bottom: var(--s-4);
+}
+.findings li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--s-3);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.findings__level {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.findings [data-level="danger"] .findings__level {
+  color: var(--bad);
+}
+.findings [data-level="ok"] .findings__level {
+  color: var(--ok);
+}
+.findings p {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.report .hint {
+  margin-top: var(--s-3);
+}
+
+@media (max-width: 900px) {
+  .trial__call {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .trial__form,
+  .trial__out {
+    padding-inline: var(--s-4);
+  }
+  .trial__samples {
+    padding-inline: var(--s-4);
+  }
+  .trial > .msg {
+    margin-inline: var(--s-4);
+  }
+  .trial__form .btn {
+    flex: 1 1 100%;
+  }
+  .trial__samples .copy {
+    min-height: 40px;
+  }
+  .views thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .views tr {
+    display: grid;
+    padding-block: var(--s-3);
+    border-bottom: 1px solid var(--rule);
+  }
+  .views tbody th {
+    padding-bottom: 4px;
+    border-bottom: 0;
+  }
+  .views td {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    justify-items: start;
+    padding: 4px 0;
+    border-bottom: 0;
+  }
+  .views td::before {
+    content: attr(data-label);
+    font-size: var(--fs-sm);
+    color: var(--ink-2);
+  }
+}
+
+.dapp > .trial {
+  margin-bottom: var(--s-7);
+}
+.dapp__own {
+  margin-bottom: var(--s-5);
+}

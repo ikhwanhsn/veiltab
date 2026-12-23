@@ -45,10 +45,12 @@ export class TxSender {
     const name = isCall ? call.functionName : "transfer";
     const deadline = Date.now() + CONFIRM_TIMEOUT_MS;
     while (Date.now() < deadline) {
-      const [gasPrice, gas] = await Promise.all([
+      const [gasPrice, estimate] = await Promise.all([
         this.client.getGasPrice(),
         isCall ? this.client.estimateContractGas({ ...call, account: this.account }) : 21_000n,
       ]);
+      // Another charge for the same client can land first and make this one dearer than estimated. Unused gas is not paid for.
+      const gas = isCall ? (estimate * 120n) / 100n : estimate;
       const sent = this.queue.then(() => this.broadcast({ to: call.address, data, value, gas, gasPrice }));
       this.queue = sent.catch(() => {});
       const { hash, nonce } = await sent;

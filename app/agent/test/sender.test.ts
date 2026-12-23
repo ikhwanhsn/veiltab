@@ -73,3 +73,16 @@ test("a reverted transaction is reported, not repeated", async () => {
   await assert.rejects(new TxSender(account, chain.node()).send(call(1)), TransactionRevertedError);
   assert.equal(chain.mined.size, 1);
 });
+
+test("sends more gas than estimated, because a charge landing first can make this one dearer", async () => {
+  const chain = fakeChain();
+  const node = chain.node();
+  let limit = 0n;
+  const send = node.sendRawTransaction.bind(node);
+  node.sendRawTransaction = (async (args: { serializedTransaction: Hex }) => {
+    limit = parseTransaction(args.serializedTransaction).gas!;
+    return send(args);
+  }) as typeof node.sendRawTransaction;
+  await new TxSender(account, node).send(call(1));
+  assert.ok(limit >= 25_000n, `${limit}`);
+});

@@ -7,6 +7,7 @@
     <meta property="og:title" content="VeilTab: prepaid tabs for AI agents with encrypted amounts" />
     <meta property="og:description" content="A client prepays an AI agent, the agent charges each call at an encrypted price, and balances, prices and revenue stay sealed on-chain with Zama FHE. Running on BSC testnet." />
     <script type="module" src="./src/site.ts"></script>
+    <script type="module" src="./src/trial.ts"></script>
   </head>
   <body>
     <!--@nav-->
@@ -18,12 +19,22 @@
             <div class="hero__text">
               <p class="lede">A client deposits confidential USDC into a tab. The agent charges the tab for each call, at a price only the agent knows. The contract checks that the tab covers the price and moves the money without decrypting either number.</p>
               <div class="actions">
-                <a class="btn btn--primary" href="./app.html">Open the dApp</a>
+                <a class="btn" href="./app.html">Use your own wallet</a>
                 <a class="btn" href="./demo.html">Watch a recorded run</a>
               </div>
             </div>
           </div>
 
+          <!--@trial-->
+        </div>
+      </section>
+
+      <section class="sec" id="statement">
+        <div class="wrap stack">
+          <div>
+            <h2>One tab, read by four parties</h2>
+            <p class="lede">A buyer agent ran on its own on 22 December: one refused charge, one deposit, four paid calls. Switch the reader to see what each party could decrypt.</p>
+          </div>
           <figure class="sheet statement" data-statement data-reader="public">
             <figcaption class="st__head">
               <div>
@@ -111,11 +122,39 @@
                   <tr><td><i class="key" data-k="encrypt"></i>Encrypt price</td><td class="num mono">0.04 s</td><td>The agent takes a price it encrypted in advance. Each ciphertext is used once.</td></tr>
                   <tr><td><i class="key" data-k="charge"></i>Charge on-chain</td><td class="num mono">0.68 s</td><td>One transaction on BSC testnet.</td></tr>
                   <tr><td><i class="key" data-k="decrypt"></i>Decrypt outcome</td><td class="num mono">7.14 s</td><td>The Zama KMS tells the agent whether the charge was covered. This is the floor.</td></tr>
-                  <tr><td><i class="key" data-k="serve"></i>Serve</td><td class="num mono">0.08 s</td><td>The paid job: a privacy exposure report for a BSC address.</td></tr>
+                  <tr><td><i class="key" data-k="serve"></i>Serve</td><td class="num mono">0.08 s</td><td>The paid job. In that run it was a short report on a BSC address.</td></tr>
                 </tbody>
               </table>
               <p class="timing__note">The four paid calls in that run took 8.1 to 8.3 s. It is slower when no pre-encrypted price is ready: we measured 12.4 s and 24.6 s. Waking a cold agent takes about 22 s, so every page on this site wakes it in the background. <a href="./demo.html#latency">All measurements</a>.</p>
             </figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec" id="service">
+        <div class="wrap sec__grid">
+          <div>
+            <h2>What the agent sells</h2>
+            <p class="sec__aside">Payment runs on BSC testnet. The check reads BNB Chain mainnet, so the answer is about real tokens.</p>
+          </div>
+          <div class="stack">
+            <div class="prose">
+              <p><b>Preflight</b> is a check that an agent buys before it trades a token, approves a contract or pays an address. It answers <code>proceed</code>, <code>review</code> or <code>stop</code>, with the evidence for each reason. Fixed rules decide, not an AI model, so the same facts always give the same answer.</p>
+              <p>The address being checked never goes on-chain. Anyone can see that a client paid for a check, and nobody can see what it is about to buy.</p>
+            </div>
+            <div class="scroll-x">
+              <table class="deflist">
+                <thead><tr><th scope="col">Question</th><th scope="col">How it is answered</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Can it be sold again?</th><td>A small buy and sell are simulated against the live PancakeSwap pool. Nothing is sent.</td></tr>
+                  <tr><th scope="row">What is taken on the way?</th><td>The pool's quote is compared with what actually arrives, on the buy and on the sell.</td></tr>
+                  <tr><th scope="row">Can the money leave the pool?</th><td>Pool size, the share of a V2 pool that is burned or in a known locker, and how far $1,000 moves the price.</td></tr>
+                  <tr><th scope="row">Who controls the code?</th><td>Proxy and upgrade admin, owner, and functions that mint, pause, block addresses or change taxes.</td></tr>
+                  <tr><th scope="row">Can the code be read?</th><td>Whether the source is published on Sourcify.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="note">It does not check who holds a token, scam or sanctions lists, or pools outside PancakeSwap V2 and V3. "Proceed" means that no red flag was found. It is not a guarantee.</p>
           </div>
         </div>
       </section>
@@ -192,11 +231,12 @@
 
       <section class="sec" id="try">
         <div class="wrap sec__grid">
-          <h2>Try it with a burner key</h2>
+          <h2>Use your own wallet</h2>
           <div class="prose">
-            <p>It takes about two minutes. Create a burner key in the browser, send it a little tBNB for gas, mint test USDC and pay the live agent for one call. Then compare what you can decrypt with what the public feed shows everyone else.</p>
+            <p>In the dApp you are the client: connect a wallet or create a burner key, get a little tBNB for gas, fund a tab with test USDC and pay for a call. Then decrypt your own balance and compare it with the public feed.</p>
             <div class="actions">
               <a class="btn btn--primary" href="./app.html">Open the dApp</a>
+              <a class="btn" href="./status.html">Agent status</a>
               <a class="btn" href="https://github.com/ikhwanhsn/veiltab" target="_blank" rel="noopener">Read the code</a>
             </div>
           </div>

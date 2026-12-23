@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import express, { type Request, type Response, type Router } from "express";
 import { waitUntil } from "@vercel/functions";
-import { type Address, getAddress, type Hex, isAddress, isHex, numberToHex, verifyMessage } from "viem";
+import { type Address, getAddress, type Hex, isAddress, isHex, toHex, verifyMessage } from "viem";
 import { CUSDC, USDC } from "./chain.js";
 import { admit, Guard, type Refusal } from "./limits.js";
 import { chargeId, RequestAlreadyChargedError, requestMessage, VeilTabAgent } from "./service.js";
@@ -161,11 +161,12 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
         turnAway(res, refusal);
         return;
       }
-      const demo = await t.pick(refuse !== true);
-      const requestId = numberToHex(crypto.getRandomValues(new Uint8Array(32)).reduce((n, b) => (n << 8n) | BigInt(b), 0n), { size: 32 });
-      const job: Job = { client: demo.account.address, target: getAddress(target!), requestId, service: "preflight", demo };
-      const signature = await demo.account.signMessage({ message: requestMessage(a.tab, requestId, job.target, job.service) });
-      await t.use(demo, () => serve(req, res, { ...job, signature }));
+      await t.use(refuse !== true, async (demo) => {
+        const requestId = toHex(crypto.getRandomValues(new Uint8Array(32)));
+        const job: Job = { client: demo.account.address, target: getAddress(target!), requestId, service: "preflight", demo };
+        const signature = await demo.account.signMessage({ message: requestMessage(a.tab, requestId, job.target, job.service) });
+        await serve(req, res, { ...job, signature });
+      });
     } catch (e) {
       if (res.headersSent) throw e;
       fail(res, 503, "the demo call could not start; nothing was charged", e);

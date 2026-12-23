@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { admit, gasLevel, LIMITS, visitorNetwork } from "../src/veiltab/limits.js";
+import { admit, gasLevel, Guard, LIMITS, visitorNetwork } from "../src/veiltab/limits.js";
 
 const quiet = { chargesLeft: 1000, byClient: 0, direct: 0, trial: 0 };
 
@@ -43,4 +43,14 @@ test("visitors are told apart by address, and IPv6 by /64", () => {
   assert.equal(from("203.0.113.7, 10.0.0.1"), "203.0.113.7");
   assert.equal(from("2001:db8:1:2:aaaa::1"), from("2001:db8:1:2:bbbb::9"));
   assert.notEqual(from("2001:db8:1:2::1"), from("2001:db8:1:3::1"));
+});
+
+test("one visitor gets a fixed number of demo calls, and another visitor is not affected", async () => {
+  const guard = new Guard({ tab: "0x01" } as never);
+  const from = (ip: string) => guard.visitor({ headers: { "x-forwarded-for": ip }, socket: {} } as never);
+  for (let i = 0; i < LIMITS.trialPerVisitor; i++) assert.equal(await from("198.51.100.1"), null);
+  const refusal = await from("198.51.100.1");
+  assert.equal(refusal?.code, "visitor_limit");
+  assert.ok(refusal!.retryAfter > 500 && refusal!.retryAfter <= 600);
+  assert.equal(await from("198.51.100.2"), null);
 });

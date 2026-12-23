@@ -68,24 +68,25 @@ export class Trial {
     return (await this.all()).map((c) => c.account.address);
   }
 
-  /** The demo client for the next visitor: one nobody is using, then one whose price is ready, then the longest unused. */
-  async pick(funded: boolean): Promise<TrialClient> {
-    const rank = (c: TrialClient) => [this.active.get(c.account.address) ?? 0, this.agent.priceReady(c.price) ? 0 : 1, this.lastUsed.get(c.account.address) ?? 0];
-    const [best] = (await this.all())
+  /**
+   * Runs one visitor's call on a demo client: one nobody is using, then one whose price is ready, then the longest unused.
+   * Choosing and reserving happen in one step, so visitors who arrive together spread out; ties are broken at random
+   * because another server instance is choosing too.
+   */
+  async use<T>(funded: boolean, fn: (client: TrialClient) => Promise<T>): Promise<T> {
+    const [client] = (await this.all())
       .filter((c) => c.funded === funded)
-      .sort((a, b) => {
-        const [x, y] = [rank(a), rank(b)];
-        return x[0]! - y[0]! || x[1]! - y[1]! || x[2]! - y[2]!;
-      });
-    return best!;
-  }
-
-  async use<T>(client: TrialClient, fn: () => Promise<T>): Promise<T> {
-    const a = client.account.address;
+      .map((c) => {
+        const a = c.account.address;
+        return { c, rank: [this.active.get(a) ?? 0, this.agent.priceReady(c.price) ? 0 : 1, this.lastUsed.get(a) ?? 0, Math.random()] };
+      })
+      .sort((x, y) => x.rank.map((v, i) => v - y.rank[i]!).find((d) => d !== 0) ?? 0)
+      .map(({ c }) => c);
+    const a = client!.account.address;
     this.active.set(a, (this.active.get(a) ?? 0) + 1);
     this.lastUsed.set(a, Date.now());
     try {
-      return await fn();
+      return await fn(client!);
     } finally {
       this.active.set(a, this.active.get(a)! - 1);
     }
@@ -125,9 +126,11 @@ export class Trial {
 
   /** The last real demo call, for when a new one cannot be made: remembered, or rebuilt from the chain. */
   async last(): Promise<TrialReceipt | null> {
-    const [known] = await this.recent();
+    const recent = await this.recent();
+    const known = recent.find((r) => r.covered) ?? recent[0];
     if (known) return known;
     const clients = await this.all();
+    const funded = new Set(clients.filter((c) => c.funded).map((c) => c.account.address));
     const latest = await this.agent.publicClient.getBlockNumber();
     const event = this.agent.abi.find((x) => x.type === "event" && x.name === "Charged");
     for (let to = latest, i = 0; i < 6 && to > 9_000n; i++, to -= 9_000n) {
@@ -138,7 +141,7 @@ export class Trial {
         fromBlock: to - 8_999n,
         toBlock: to,
       })) as unknown as { blockNumber: bigint; transactionHash: Hex; args: { client: Address; requestId: Hex; ok: Hex } }[];
-      const hit = logs.at(-1);
+      const hit = logs.filter((l) => funded.has(l.args.client)).at(-1) ?? logs.at(-1);
       if (!hit) continue;
       const block = await this.agent.publicClient.getBlock({ blockNumber: hit.blockNumber });
       return this.receipt(clients.find((c) => c.account.address === hit.args.client)!, {

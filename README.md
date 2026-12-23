@@ -52,6 +52,51 @@ sequenceDiagram
 | Revenue of a closed reporting period | `euint64` | the agent, plus the auditor appointed when it was closed, if at least 3 clients paid |
 | Deposits, payouts, refunds | ERC-7984 cUSDC transfers | sender and receiver |
 
+## Live trial, without a wallet
+
+The home page and the dApp make a real paid call for a visitor who has no wallet. `POST /veiltab/trial` picks one of five demo clients, signs the request as that client and runs the same code as `/veiltab/call`. The page then shows what the public, the client, the agent and the auditor can each read about that charge.
+
+- **The demo clients' keys never leave the server.** They are derived from a signature of the agent's wallet. If they were public, anyone could close a demo tab and take its credit.
+- **The client view is decrypted in the visitor's browser.** Each demo client has delegated its decryption rights on the tab to a public viewer key, through Zama's on-chain access list. That key can read, and cannot sign calls or move money.
+- **Four demo clients have credit and pay different prices; the fifth has an empty tab** and shows a refused call. Demo prices are public.
+- **When a live call is not possible**, the page says why and opens the last real demo call from the chain instead.
+- **Setup and top-up are one command**, `pnpm trial-setup`. It opens missing demo tabs, refills any below 100 cUSDC and changes nothing else. The first run costs the agent about 0.0025 tBNB.
+
+**A limit to know:** demo clients count towards the auditor's minimum of three paying clients, and their prices and call counts are public. An auditor can subtract them. While demo clients share a contract with real ones, the minimum protects a real client less than it seems. A seller with real customers should run a trial on its own contract.
+
+## Preflight, the paid service
+
+An agent buys a check before it trades a token, approves a contract or pays an address. The answer is `proceed`, `review` or `stop`, with the evidence for each reason. It reads BNB Chain **mainnet** through public RPC nodes; payment stays on testnet. Fixed rules decide, not an AI model. The address being checked never goes on-chain.
+
+| Check | How |
+| --- | --- |
+| Can it be sold again, and what is taken | A small buy and sell in the deepest PancakeSwap V2 or V3 pool, simulated with `eth_call` and [`TradeProbe.sol`](app/agent/src/veiltab/preflight/TradeProbe.sol). Nothing is deployed or sent. |
+| Liquidity | Pool size, share of V2 pool tokens that is burned or in a known locker, price impact of a 1,000 USD buy |
+| Control | Proxy and upgrade admin, owner, functions to mint, pause, block addresses, change taxes or limits |
+| Source | Whether it is published on Sourcify |
+| Wallets | Activity on mainnet and EIP-7702 delegation |
+
+Not covered: holder concentration, scam and sanctions lists, launchpad bonding curves and other exchanges. `proceed` means no red flag was found, which is not a guarantee.
+
+A request without a `service` field still works as before and also returns the fields of the older exposure report. To name a service, send `service` (`preflight` or `exposure`) and end the signed message with a line `service: <name>`.
+
+## Limits that protect the agent's gas
+
+The agent pays for every charge, including refused ones. It counts recent charges from the contract's own `Charged` events, so all server instances agree without a database.
+
+| Case | What happens |
+| --- | --- |
+| The client never had a tab | HTTP 402 with code `no_tab`, no transaction |
+| The tab has not changed since its last refusal | HTTP 402 with code `unchanged_since_refusal`, no transaction; a deposit lifts it at once |
+| More than 40 calls an hour by one client | HTTP 429 |
+| More than 150 calls or 60 demo calls an hour in total | HTTP 429; both limits shrink as gas runs low |
+| More than 8 demo calls in ten minutes from one visitor | HTTP 429 |
+| Gas for fewer than 40 charges left | Other calls stop with HTTP 503, the demo continues until 5 are left |
+
+Each charge is bound to the client, the request id, the target and the service. A retry of the same request within ten minutes is served again and charged once; the same request id with another target is a new charge.
+
+[`/status.html`](https://veiltab.vercel.app/status.html) shows warm-ups, demo call times, gas left and the last closed period. Below 150 affordable charges it reports low gas, and the keep-warm workflow fails so that GitHub e-mails the owner.
+
 **What stays public (threat model):** client and agent addresses, the fact that a tab was funded, the number of charged calls per client, request ids, timing, and how much USDC a client shields into cUSDC. The shielded amount is an upper limit on its deposits, so the dApp and the buyer agent shield more than they deposit. Confidential tokens hide amounts, not identities; that is what keeps KYT/AML screening working. A client who wants unlinkability should fund the tab from a fresh address.
 
 **Safety properties**
@@ -140,7 +185,7 @@ git clone https://github.com/ikhwanhsn/veiltab && cd veiltab && pnpm install && 
 
 1. **Discovers the seller** from its ERC-8004 identity (agent #3319 in the registry `0x8004A818…BD9e`): registration → agent card → `/veiltab`, then checks that the tab's on-chain `agent()` matches the API.
 2. **Opens or refills its tab** when its own decrypted credit is below a floor: an encrypted deposit from the cUSDC it holds, after shielding a larger round amount if it holds too little.
-3. **Pays per job** (a privacy exposure report per address), streaming the agent's stages. On HTTP 402 (charge refused, an encrypted zero was deducted) it tops up and retries; on 500 it retries the same signed request, which is never charged twice.
+3. **Pays per job** (one report per address), streaming the agent's stages. On HTTP 402 (charge refused, an encrypted zero was deducted) it tops up and retries; on 500 it retries the same signed request, which is never charged twice.
 4. **Reconciles privately**: decrypts its spend and derives its own per-call price, which no observer can see.
 
 The first run creates a throwaway key in `client/.buyer.env` (gitignored) and prints its address to fund with ~0.002 tBNB. Flags: `pnpm demo --jobs 3 --budget 0.5 --top-up 0.3 --shield 2 --targets 0xA,0xB`; env `BUYER_PRIVATE_KEY`, `VEILTAB_AGENT_URL` (skip discovery). `pnpm --filter veiltab-client buyer:record` rewrites the run log replayed on [`/demo.html`](https://veiltab.vercel.app/demo.html).
@@ -162,7 +207,7 @@ Where the time went and what changed:
 - **Encrypting the price** (~4 s on a laptop, 14–15 s on the one-vCPU production function: local ZK proof + relayer input proof). The agent now keeps two pre-encrypted, single-use ciphertexts per price and refills them in a worker thread, starting while the KMS decrypts the charge and finishing after the response. Vercel's `waitUntil` keeps the instance up for that, because a suspended instance makes no progress. If the refill still falls behind, the call takes the next ciphertext as soon as it is made. Ciphertexts are keyed by price, never by client, and used once, so two charges can't be linked by a repeated handle.
 - **Waiting for the receipt** (up to 4 s): viem's default polling interval; BSC testnet blocks land in under a second, so the agent polls every 250 ms. The separate `simulateContract` round-trip is gone (gas estimation still surfaces `RequestAlreadyCharged` before broadcast).
 - **KMS user-decryption of `covered`** (~7 s) is the floor and stays: the agent must learn the outcome before it serves.
-- **Cold start**: `GET /veiltab/warm` loads the wallet, the FHE public key and the agent's decryption permit, and encrypts one price; the rest of the pool fills after the response. It is public, so it reports only that the agent is ready, nothing about prices. Every site page calls it in the background, and the dApp shows its status. Vercel Hobby crons run once a day, so [`.github/workflows/keep-warm.yml`](.github/workflows/keep-warm.yml) pings it every 5 minutes instead (best-effort GitHub schedule, no gas).
+- **Cold start**: `GET /veiltab/warm` loads the wallet, the FHE public key and the agent's decryption permit, and encrypts one price; the rest of the pool fills after the response. It is public, so it reports only that the agent is ready, nothing about prices. Every site page calls it in the background, and the dApp shows its status. See [Keeping the agent warm](#keeping-the-agent-warm).
 - **Progress**: `POST /veiltab/call` with `Accept: application/x-ndjson` streams one line per real stage (`encrypting`, `charging`, `decrypting`, `serving`, then `done` with the usual status and body). The dApp turns it into a five-step tracker with per-step timings; plain JSON clients are unchanged and now also get a `timings` object.
 
 ## Repository
@@ -170,9 +215,9 @@ Where the time went and what changed:
 | Path | What |
 | --- | --- |
 | [`contracts/`](contracts) | `VeilTab.sol` (Hardhat 3 + `@fhevm/solidity` + OpenZeppelin Confidential Contracts) and tests on the FHEVM mock |
-| [`app/agent/`](app/agent) | BNB Agent Studio seller agent (`bag init`). VeilTab lives in [`src/veiltab/`](app/agent/src/veiltab): Studio-wallet viem account, Zama SDK (node), charge + decrypt service, HTTP routes, the paid work (wallet exposure report) |
+| [`app/agent/`](app/agent) | BNB Agent Studio seller agent (`bag init`). VeilTab lives in [`src/veiltab/`](app/agent/src/veiltab): Studio-wallet viem account, Zama SDK (node), charge + decrypt service, HTTP routes, the live trial, call limits, and the paid work ([`preflight/`](app/agent/src/veiltab/preflight)) |
 | [`client/`](client) | CLI client (fund, call, status, close) and the autonomous buyer agent (`pnpm demo`) |
-| [`web/`](web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`, a tab statement read as public, client, agent or auditor), `how-it-works.html`, `security.html`, `roadmap.html` (roadmap and about; `about.html` redirects there), `demo.html` (recorded buyer-agent run), `auditor.html` (auditor decrypts one total per closed period), and the dApp (`app.html`, `@zama-fhe/sdk` web: connect or burner wallet, fund, pay, decrypt, close, observer feed). Shared nav/footer live in `web/partials/`, design tokens in `web/src/styles/base.css`. `vite dev` and `vite preview` proxy `/veiltab` to a local agent, or to `VEILTAB_API=https://veiltab.vercel.app` |
+| [`web/`](web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`, a tab statement read as public, client, agent or auditor), `how-it-works.html`, `security.html`, `roadmap.html` (roadmap and about; `about.html` redirects there), `demo.html` (recorded buyer-agent run), `status.html` (live measurements), `auditor.html` (auditor decrypts one total per closed period), and the dApp (`app.html`, `@zama-fhe/sdk` web: connect or burner wallet, fund, pay, decrypt, close, observer feed). Shared nav/footer live in `web/partials/`, design tokens in `web/src/styles/base.css`. `vite dev` and `vite preview` proxy `/veiltab` to a local agent, or to `VEILTAB_API=https://veiltab.vercel.app` |
 | [`shared/`](shared) | ABI + bytecode export and the testnet deployment record |
 
 ## Run it
@@ -217,11 +262,15 @@ Prices are cUSDC base units (6 decimals): 50000 = 0.05 cUSDC per call.
 
 The A2A / ERC-8183 faces of the Studio agent run only under `bag dev` / `bag deploy`; the hosted function serves the VeilTab HTTP API.
 
+### Keeping the agent warm
+
+An idle function is shut down, and the next caller waits about 22 s. A free outside scheduler such as [cron-job.org](https://cron-job.org) prevents that: one job, `GET https://veiltab.vercel.app/veiltab/warm`, every 5 minutes. It needs no key, sends no transaction and spends no gas. [`keep-warm.yml`](.github/workflows/keep-warm.yml) is only a backup, because GitHub runs its schedule hours apart. Vercel Hobby includes 4 CPU hours a month and a cold start uses many CPU seconds, so check Vercel's usage page after a few days.
+
 ## Demo script (3 minutes)
 
 1. Open https://veiltab.vercel.app/app.html (or `http://localhost:9000/veiltab/app/app.html` locally), click **Use burner key**, send the burner ~0.005 tBNB.
 2. **Fund tab**: shield 5 USDC in public, set the operator, deposit an encrypted 1 cUSDC of it.
-3. **Call agent**: the agent charges an encrypted price and returns the exposure report.
+3. **Call agent**: the agent charges an encrypted price and returns the Preflight report.
 4. Compare **What everyone sees** (ciphertext handles) with **Decrypt my tab** (0.95 credit, 0.05 spent).
 5. Show the **Public observer feed**: no amounts anywhere.
 6. Agent side: `pnpm --filter veiltab-agent veiltab:books` decrypts revenue; `veiltab:books withdraw` pays it out; `veiltab:books auditor <addr>` appoints an accountant, and `veiltab:books close-period` gives it the period's total.

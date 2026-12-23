@@ -1,4 +1,5 @@
 import "./app.css";
+import "./trial.js";
 import { ZamaSDK, indexedDBStorage } from "@zama-fhe/sdk";
 import { bscTestnet as fheBscTestnet, type FheChain } from "@zama-fhe/sdk/chains";
 import { createConfig } from "@zama-fhe/sdk/viem";
@@ -23,6 +24,8 @@ import {
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
+import { paidCall, secs, stageTracker } from "./paidCall.js";
+import { esc, reportHtml } from "./report.js";
 
 const RPC = "https://bsc-testnet-rpc.publicnode.com";
 const SCAN = "https://testnet.bscscan.com";
@@ -42,7 +45,6 @@ const usdcAbi = parseAbi(["function mint(address to, uint256 amount)", "function
 const cTokenAbi = parseAbi(["function setOperator(address operator, uint48 until)", "function isOperator(address holder, address spender) view returns (bool)", "function confidentialBalanceOf(address) view returns (bytes32)"]);
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const publicClient = createPublicClient({ chain: bscTestnet, transport: http(RPC) });
 
 let info: { tab: Address; agent: Address } | null = null;
@@ -77,7 +79,6 @@ function setStep(scope: Scope, state: StepState) {
 const addr = () => (typeof account === "string" ? account : account!.address) as Address;
 const shortHex = (h: string) => `${h.slice(0, 10)}…${h.slice(-4)}`;
 const tx = (h: Hex) => `<a class="mono" href="${SCAN}/tx/${h}" target="_blank" rel="noopener">${shortHex(h)}</a>`;
-const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 /** Turn a wallet, RPC or network error into one sentence a person can act on. */
 function explain(e: unknown): string {
@@ -405,148 +406,46 @@ $("fund").onclick = () =>
     }
   });
 
-type Stage = "signing" | "encrypting" | "charging" | "decrypting" | "serving";
-const STAGES: Stage[] = ["signing", "encrypting", "charging", "decrypting", "serving"];
-
-/** Drives the five-step tracker from the agent's streamed stage lines; each step shows its own duration. */
-function stageTracker() {
-  const list = $("stages");
-  const total = $("call-total");
-  $("call-receipt").hidden = false;
-  const items = new Map(STAGES.map((s) => [s, list.querySelector<HTMLElement>(`[data-stage="${s}"]`)!]));
-  for (const li of items.values()) {
-    li.classList.remove("is-active", "is-done", "is-failed", "is-skipped");
-    li.removeAttribute("aria-current");
-    li.querySelector("time")!.textContent = "";
-  }
-  let current: Stage | null = null;
-  const started = performance.now();
-  let since = started;
-  const tick = window.setInterval(() => {
-    const now = performance.now();
-    total.textContent = secs(now - started);
-    if (current) items.get(current)!.querySelector("time")!.textContent = secs(now - since);
-  }, 100);
-  const close = (cls: "is-done" | "is-failed") => {
-    if (!current) return;
-    const li = items.get(current)!;
-    li.classList.remove("is-active");
-    li.removeAttribute("aria-current");
-    li.classList.add(cls);
-    li.querySelector("time")!.textContent = secs(performance.now() - since);
-  };
-  return {
-    enter(stage: Stage, note?: string) {
-      if (stage === current || !items.has(stage)) return;
-      close("is-done");
-      current = stage;
-      since = performance.now();
-      const li = items.get(stage)!;
-      li.classList.add("is-active");
-      li.setAttribute("aria-current", "step");
-      if (note) li.title = note;
-    },
-    /** A refused charge is a completed decryption with the answer "no": the job is skipped, nothing failed. */
-    finish(outcome: "served" | "refused" | "failed") {
-      close(outcome === "failed" ? "is-failed" : "is-done");
-      if (outcome === "refused") {
-        const serve = items.get("serving")!;
-        serve.classList.add("is-skipped");
-        serve.querySelector("time")!.textContent = "not run";
-      }
-      current = null;
-      clearInterval(tick);
-      total.textContent = secs(performance.now() - started);
-    },
-  };
-}
-
-/** POST /veiltab/call asking for NDJSON stage lines; falls back to a plain JSON body (errors, older agents). */
-async function paidCall(payload: object, onStage: (stage: Stage, line: Record<string, unknown>) => void) {
-  const res = await fetch("/veiltab/call", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/x-ndjson" },
-    body: JSON.stringify(payload),
-  });
-  if (!res.headers.get("content-type")?.includes("ndjson") || !res.body) {
-    return { status: res.status, body: (await res.json()) as Record<string, any> };
-  }
-  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buf = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (value) buf += value;
-    let nl;
-    while ((nl = buf.indexOf("\n")) >= 0) {
-      const line = JSON.parse(buf.slice(0, nl)) as Record<string, any>;
-      buf = buf.slice(nl + 1);
-      if (line.stage === "done") return { status: line.status as number, body: line.body as Record<string, any> };
-      onStage(line.stage as Stage, line);
-    }
-    if (done) throw new Error("The agent closed the stream before the call finished. Call again: a request is never charged twice.");
-  }
-}
-
 /** The paid job's output, laid out for reading; the raw response stays one click away. */
 function renderResult(status: number, ms: number, body: Record<string, any>) {
   const raw = `<details><summary>Raw response</summary><pre>${esc(`HTTP ${status} · ${Math.round(ms)} ms\n\n${JSON.stringify(body, null, 2)}`)}</pre></details>`;
   const charge = typeof body.chargeTx === "string" && /^0x[0-9a-f]{64}$/i.test(body.chargeTx) ? ` Charge transaction: ${tx(body.chargeTx as Hex)}.` : "";
   if (status !== 200) {
-    const verdict =
-      status === 402
-        ? `<b>Refused: your tab cannot cover this call</b>Nothing was deducted (HTTP 402). Fund the tab in step 2, then call again.${charge} On-chain, this charge looks the same as a paid one.`
-        : `<b>The call failed (HTTP ${status})</b>${esc(body.error ?? "The agent returned an error.")}`;
-    $("result").innerHTML = `<div class="result__verdict" data-tone="bad">${verdict}</div>${raw}`;
+    $("result").innerHTML = `<div class="result__verdict" data-tone="bad">${refusalText(status, body, charge)}</div>${raw}`;
     return;
   }
-  const r = (body.result ?? {}) as Record<string, any>;
-  const seen = (r.visibleToEveryone ?? {}) as Record<string, unknown>;
-  const hidden = (r.hiddenByConfidentialTokens ?? {}) as Record<string, unknown>;
-  const score = Math.max(0, Math.min(100, Number(r.exposureScore) || 0));
-  const advice = Array.isArray(r.advice) ? (r.advice as unknown[]) : [];
   $("result").innerHTML = `<div class="result__verdict"><b>Paid and served in ${secs(ms)}</b>The charge was covered and deducted from your tab.${charge}${body.resumed ? " This request had already been charged, so it was not charged again." : ""}</div>
-<div class="sheet report">
-  <h3>Privacy exposure report for <span class="mono">${esc(r.address ?? "")}</span></h3>
-  <p class="report__score"><b>${score}</b><span>of 100 exposed, at block ${esc(r.blockNumber ?? "?")} on ${esc(r.network ?? "bsc-testnet")}</span></p>
-  <div class="meter" role="img" aria-label="Exposure score ${score} of 100"><span style="width: ${score}%"></span></div>
-  <h4 class="label">Visible to everyone</h4>
-  <dl class="kv">
-    <dt>Native balance</dt><dd>${esc(seen.nativeBalanceTBNB ?? "?")} tBNB</dd>
-    <dt>Transactions sent</dt><dd>${esc(seen.transactionsSent ?? "?")}</dd>
-    <dt>Is a contract</dt><dd>${seen.isContract ? "yes" : "no"}</dd>
-    <dt>Public USDCMock</dt><dd>${esc(seen.publicUSDCMock ?? "?")}</dd>
-  </dl>
-  <h4 class="label">Hidden by the confidential token</h4>
-  <dl class="kv">
-    <dt>cUSDCMock balance</dt><dd><span class="seal">${esc(shortHex(String(hidden.cUSDCMockBalanceHandle ?? "0x")))}</span></dd>
-  </dl>
-  <p class="hint">${esc(hidden.note ?? "")}</p>
-  ${advice.length ? `<h4 class="label">Advice</h4><ul>${advice.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
-</div>
+${reportHtml(body.result ?? {})}
 ${raw}`;
+}
+
+function refusalText(status: number, body: Record<string, any>, charge: string): string {
+  if (body.code === "no_tab") return "<b>You have no tab yet</b>Nothing was charged (HTTP 402). Fund the tab in step 2, then call again.";
+  if (body.code === "unchanged_since_refusal") return `<b>Refused: your tab cannot cover this call</b>Your tab has not changed since it was last refused, so the agent sent no new charge. Fund it in step 2, then call again.${charge.replace("Charge transaction", "Last charge")}`;
+  if (status === 402) return `<b>Refused: your tab cannot cover this call</b>Nothing was deducted (HTTP 402). Fund the tab in step 2, then call again.${charge} On-chain, this charge looks the same as a paid one.`;
+  if (status === 429 || status === 503) return `<b>The agent is not taking this call right now</b>${esc(body.error ?? "")}${body.retryAfterSeconds ? ` Try again in about ${Math.ceil(body.retryAfterSeconds / 60)} min.` : ""}`;
+  return `<b>The call failed (HTTP ${status})</b>${esc(body.error ?? "The agent returned an error.")}`;
 }
 
 $("call").onclick = () =>
   busy("call", "call", async () => {
     needWallet();
     const raw = $<HTMLInputElement>("target").value.trim();
-    const target = raw && isAddress(raw) ? getAddress(raw) : addr();
+    if (!isAddress(raw)) throw new Error("Enter the address of a token, contract or wallet on BNB Chain.");
+    const target = getAddress(raw);
     const bytes = crypto.getRandomValues(new Uint8Array(32));
     const requestId = `0x${[...bytes].map((b) => b.toString(16).padStart(2, "0")).join("")}` as Hex;
-    const message = `VeilTab call\ntab: ${getAddress(info!.tab)}\nrequest: ${requestId}\ntarget: ${target}`;
-    const stages = stageTracker();
+    const message = `VeilTab call\ntab: ${getAddress(info!.tab)}\nrequest: ${requestId}\ntarget: ${target}\nservice: preflight`;
+    const stages = stageTracker($("call-receipt"));
     $("result").innerHTML = "";
-    const fallback = raw && !isAddress(raw) ? "That is not a valid address, so the report is for your own address. " : "";
-    say("call", `${fallback}${injected ? "Confirm the signature in your wallet." : "Signing the request…"}`, "wait");
+    say("call", injected ? "Confirm the signature in your wallet." : "Signing the request…", "wait");
     stages.enter("signing");
     const started = performance.now();
     let outcome: "served" | "refused" | "failed" = "failed";
     try {
       const signature = await walletClient!.signMessage({ account: account as never, message });
-      say("call", `${fallback}Request sent. Waiting for the agent: usually about 8 s.`, "wait");
-      const { status, body } = await paidCall({ client: addr(), target, requestId, signature }, (stage, line) =>
-        stages.enter(stage, stage === "encrypting" && line.pooled ? "pre-encrypted ciphertext, used once" : undefined),
-      );
+      say("call", "Request sent. Waiting for the agent: usually about 8 s.", "wait");
+      const { status, body } = await paidCall("/veiltab/call", { client: addr(), target, requestId, signature, service: "preflight" }, (stage) => stages.enter(stage));
       outcome = status === 200 ? "served" : status === 402 ? "refused" : "failed";
       renderResult(status, performance.now() - started, body);
       say("call", "");

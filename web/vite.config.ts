@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 
-const pages = ["index", "how-it-works", "security", "roadmap", "about", "demo", "auditor", "app"];
+const pages = ["index", "how-it-works", "security", "roadmap", "about", "demo", "auditor", "app", "status"];
 
 /** Where /veiltab requests go in `vite dev` and `vite preview`: a local agent by default, or VEILTAB_API=https://veiltab.vercel.app. */
 const api = process.env.VEILTAB_API ?? "http://127.0.0.1:9000";
-const proxy = Object.fromEntries(["^/veiltab$", "/veiltab/call", "/veiltab/observer", "/veiltab/warm"].map((path) => [path, { target: api, changeOrigin: true }]));
+const proxy = Object.fromEntries(["^/veiltab$", "/veiltab/call", "/veiltab/observer", "/veiltab/warm", "/veiltab/trial", "/veiltab/status"].map((path) => [path, { target: api, changeOrigin: true }]));
 
 const { veilTab } = JSON.parse(readFileSync(resolve(__dirname, "../shared/deployments/bsc-testnet.json"), "utf8")) as { veilTab: string };
 
@@ -23,6 +23,7 @@ function partials(): Plugin {
           .replace("<!--@head-->", read("head"))
           .replace("<!--@nav-->", read("nav"))
           .replace("<!--@footer-->", read("footer"))
+          .replace("<!--@trial-->", read("trial"))
           .replaceAll("%VEILTAB%", veilTab)
           .replace(new RegExp(`data-page="${page}"`, "g"), `data-page="${page}" aria-current="page"`);
       },
