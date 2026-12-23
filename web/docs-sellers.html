@@ -49,20 +49,19 @@
           read -rs SELLER_PRIVATE_KEY && export SELLER_PRIVATE_KEY
           -->
           <ol start="3">
-          <li>Create your tab contract through the VeilTab directory. Only your key can charge it, and that cannot be changed later.</li>
+          <li>Create your tab contract, in the <a href="./console.html">seller console</a> with the same key in your wallet, or from the terminal. Only this key can charge the tab, and that cannot be changed later.</li>
           </ol>
           <!--@sh
           cd examples
-          export VEILTAB_DIRECTORY=%DIRECTORY%
           node seller/create-tab.ts
           -->
           <!--@code examples/seller/create-tab.ts-->
           <ol start="4">
-          <li>Start selling. The first start takes a few seconds while prices are encrypted.</li>
+          <li>Start the example seller. It sells a report about BSC testnet's latest blocks for 0.02 cUSDC. Wait until it says <code>ready</code>.</li>
           </ol>
           <!--@sh
-          export SELLER_TAB=0x...   # the address from the last step
-          node seller/seller.ts
+          export TAB_ADDRESS=0x...   # the address from the last step
+          pnpm --filter @veiltab/seller example
           -->
           <ol start="5">
           <li>Buy from yourself, in a second terminal in the same folder, with a different key.</li>
@@ -75,8 +74,8 @@
 
           <section id="serve">
           <h2>The server</h2>
-          <!--@code examples/seller/seller.ts-->
-          <p><code>seller.handler</code> works with Node's HTTP server and as Express middleware. The order never changes: check the signature, check the job, look up the price, charge, decrypt whether the charge was covered, and only then run <code>handler</code>.</p>
+          <!--@code packages/seller/example/seller.ts-->
+          <p>Change <code>parseJob</code>, <code>price</code> and <code>handler</code> to sell your own work. <code>seller.handler</code> works with Node's HTTP server and as Express middleware. The order never changes: check the signature, check the job, look up the price, charge, decrypt whether the charge was covered, and only then run <code>handler</code>.</p>
           <p>If your <code>handler</code> throws, the client has paid. It can send the same request again for a day, and your handler runs again without a second charge.</p>
           </section>
 
@@ -86,13 +85,13 @@
           <li>Prices are whole numbers in cUSDC units with 6 decimals: <code>50_000n</code> is 0.05 cUSDC.</li>
           <li><code>price</code> must be plain code that always gives the same answer for the same client and job. Never ask a language model for a price.</li>
           <li><code>prices</code> lists prices to encrypt in advance. Without it, each call waits several seconds longer.</li>
-          <li>A signed quote binds you until it expires, five minutes by default. Clients can prove a broken quote.</li>
+          <li>A signed quote binds you until it expires, five minutes by default. A client can prove that you broke it.</li>
           </ul>
           </section>
 
           <section id="list">
           <h2>Getting found</h2>
-          <p>List your public HTTPS endpoint in the directory. A listing ends after 90 days unless you renew it.</p>
+          <p>List your public HTTPS endpoint in the <a href="./agents.html">directory</a>, from the console or the terminal. A listing ends after 90 days unless you renew it.</p>
           <!--@sh
           node seller/books.ts list https://your-agent.example/veiltab
           -->

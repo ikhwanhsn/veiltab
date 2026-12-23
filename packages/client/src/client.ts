@@ -16,7 +16,7 @@ import {
 import { bscTestnet } from "viem/chains";
 import { type Amount, defaultShield, formatAmount, toUnits } from "./amount.js";
 import { type CallResult, firstJob, type Job, type ProtocolEvent, sendCall, type SendOptions, signCall } from "./call.js";
-import { CHAIN_ID, CUSDC, cusdcAbi, DEFAULT_RPC_URL, tabAbi, USDC, usdcAbi } from "./chain.js";
+import { CHAIN_ID, CUSDC, cusdcAbi, DEFAULT_RPC_URL, DIRECTORY, tabAbi, USDC, usdcAbi } from "./chain.js";
 import { type PendingCall, VeilTabError } from "./errors.js";
 import { type PermitStorage, readBalance, readTab, type TabState, zama } from "./fhe.js";
 import { getQuote, type Quote } from "./quote.js";
@@ -40,7 +40,7 @@ export interface VeilTabOptions {
    */
   budget?: Amount;
   rpcUrl?: string;
-  /** The VeilTab directory contract, for `listSellers` and `findSeller({ tab })`. */
+  /** Another VeilTab directory contract than the public one. */
   directory?: Address;
   /** Where the read permit is kept. Default: memory in Node, IndexedDB in a browser. */
   storage?: PermitStorage;
@@ -90,7 +90,7 @@ export class VeilTab {
   /** @internal */ readonly sdk: ZamaSDK;
   /** @internal */ readonly fetch: Fetch;
   /** @internal */ readonly emit: (event: VeilTabEvent) => void;
-  readonly #directory?: Address;
+  readonly #directory: Address;
   readonly #wallet: WalletClient;
   readonly #account: Account | Address;
   readonly #ledgers = new Map<Address, Promise<Ledger>>();
@@ -106,7 +106,7 @@ export class VeilTab {
     this.#wallet = options.walletClient ?? createWalletClient({ account, chain: bscTestnet, transport });
     this.publicClient = createPublicClient({ chain: bscTestnet, transport, pollingInterval: 250 }) as PublicClient;
     this.budget = options.budget === undefined ? null : toUnits(options.budget);
-    this.#directory = options.directory;
+    this.#directory = options.directory ?? DIRECTORY;
     this.fetch = options.fetch ?? ((url, init) => fetch(url, init));
     this.emit = options.onEvent ?? (() => {});
     this.sdk = zama(this.publicClient, this.#wallet, rpcUrl, options.storage);

@@ -1,6 +1,6 @@
 export { type Amount, formatAmount, toUnits } from "./amount.js";
 export { type CallResult, type CallStage, firstCallMessage, firstJob, type Job, type SendOptions } from "./call.js";
-export { CUSDC, DEFAULT_AGENT_ID, DEFAULT_RPC_URL, tabAbi, USDC } from "./chain.js";
+export { CUSDC, DEFAULT_AGENT_ID, DEFAULT_RPC_URL, DIRECTORY, tabAbi, USDC } from "./chain.js";
 export {
   type CallOptions,
   createVeilTab,

@@ -42,10 +42,10 @@ async function connect({ authorized = true, tab = state, ...over }: Partial<Serv
   return { client, call };
 }
 
-test("offers exactly four tools without a directory, all marked read-only", async () => {
+test("offers exactly five tools, all marked read-only", async () => {
   const { client } = await connect();
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((t) => t.name).sort(), ["veiltab_estimate", "veiltab_find_seller", "veiltab_my_tab", "veiltab_public_view"]);
+  assert.deepEqual(tools.map((t) => t.name).sort(), ["veiltab_estimate", "veiltab_find_seller", "veiltab_list_sellers", "veiltab_my_tab", "veiltab_public_view"]);
   for (const t of tools) assert.deepEqual([t.annotations?.readOnlyHint, t.annotations?.destructiveHint], [true, false]);
 });
 

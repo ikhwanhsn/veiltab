@@ -42,7 +42,7 @@
               <tbody>
                 <tr><th scope="row"><code>account</code></th><td>A viem local account. Or pass <code>walletClient</code> for a browser wallet.</td></tr>
                 <tr><th scope="row"><code>budget</code></th><td>The most this client may put within sellers' reach. Default: no limit.</td></tr>
-                <tr><th scope="row"><code>directory</code></th><td>The VeilTab directory contract, for <code>listSellers</code> and <code>findSeller({ tab })</code>.</td></tr>
+                <tr><th scope="row"><code>directory</code></th><td>Another directory contract than the public one.</td></tr>
                 <tr><th scope="row"><code>rpcUrl</code></th><td>A BSC testnet RPC. Default: a public one.</td></tr>
                 <tr><th scope="row"><code>storage</code></th><td>Where the read permit is kept. Default: memory in Node, IndexedDB in a browser.</td></tr>
                 <tr><th scope="row"><code>onEvent</code></th><td>Called for stages, retries, refusals and transactions.</td></tr>
@@ -176,6 +176,7 @@
               <thead><tr><th scope="col">On BSC testnet</th><th scope="col">Address</th></tr></thead>
               <tbody>
                 <tr><th scope="row">VeilTab agent's tab contract</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/%VEILTAB%" target="_blank" rel="noopener">%VEILTAB%</a></td></tr>
+                <tr><th scope="row">VeilTab directory</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/%DIRECTORY%" target="_blank" rel="noopener">%DIRECTORY%</a></td></tr>
                 <tr><th scope="row">cUSDC, Zama's test token</th><td><span class="mono addr">0xbD875FBC6048461f703691793049Da082CeF9e78</span></td></tr>
                 <tr><th scope="row">USDC it wraps, free to mint</th><td><span class="mono addr">0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC</span></td></tr>
                 <tr><th scope="row">ERC-8004 identity registry</th><td><span class="mono addr">0x8004A818BFB912233c491871b3d84c89A494BD9e</span></td></tr>

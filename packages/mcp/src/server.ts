@@ -8,8 +8,6 @@ export interface ServerOptions {
   /** False until the owner has run `veiltab-mcp authorize`. */
   authorized: boolean;
   seller: SellerRef;
-  /** Offer the list of sellers from the VeilTab directory. */
-  directory?: boolean;
   /** Only changes what the model is told; the paying tool lives in pay.ts. */
   canPay?: boolean;
 }
@@ -51,7 +49,7 @@ export async function answer(fn: () => Promise<Record<string, unknown>>) {
 }
 
 /** Every tool here reads. Nothing in this file can sign, send a transaction or call a seller's paid endpoint. */
-export function createServer({ reader, authorized, seller: configured, directory = false, canPay = false }: ServerOptions): McpServer {
+export function createServer({ reader, authorized, seller: configured, canPay = false }: ServerOptions): McpServer {
   const server = new McpServer(
     { name: "veiltab", version: "0.1.0" },
     {
@@ -84,26 +82,25 @@ export function createServer({ reader, authorized, seller: configured, directory
     }
   };
 
-  if (directory) {
-    server.registerTool(
-      "veiltab_list_sellers",
-      {
-        title: "List sellers",
-        description: "List the agents in the VeilTab directory. Anyone can list, so check one with veiltab_find_seller before relying on it.",
-        inputSchema: {},
-        annotations,
-      },
-      () =>
-        answer(async () => ({
-          sellers: (await reader.listSellers()).slice(0, 100).map((l) => ({
-            tabContract: l.tab,
-            agentId: l.identityHeld ? (l.agentId?.toString() ?? null) : null,
-            unmodifiedContract: l.createdHere,
-            sellerSays: { name: quote(l.name), endpoint: quote(l.endpoint) },
-          })),
+  server.registerTool(
+    "veiltab_list_sellers",
+    {
+      title: "List sellers",
+      description: "List the agents in the VeilTab directory. Anyone can list, so check one with veiltab_find_seller before relying on it.",
+      inputSchema: {},
+      annotations,
+    },
+    () =>
+      answer(async () => ({
+        sellers: (await reader.listSellers()).slice(0, 100).map((l) => ({
+          tabContract: l.tab,
+          agentId: l.identityHeld ? (l.agentId?.toString() ?? null) : null,
+          unmodifiedContract: l.createdHere,
+          sellerSays: { name: quote(l.name), endpoint: quote(l.endpoint) },
         })),
-    );
-  }
+      })),
+  );
+
 
   server.registerTool(
     "veiltab_find_seller",

@@ -94,8 +94,7 @@ async function apiFromRegistry(publicClient: PublicClient, fetch: Fetch, agentId
 }
 
 /** Every seller in the VeilTab directory whose listing has not expired. */
-export async function listSellers(publicClient: PublicClient, directory: Address | undefined): Promise<Listing[]> {
-  if (!directory) throw new VeilTabError("INVALID_ARGUMENT", "no VeilTab directory address is set; pass `directory`");
+export async function listSellers(publicClient: PublicClient, directory: Address): Promise<Listing[]> {
   return (await readListings(publicClient, directory)).filter((l) => !l.expired);
 }
 
@@ -116,7 +115,7 @@ async function sellerInfo(fetch: Fetch, urls: URL[]): Promise<{ api: string; inf
   throw first;
 }
 
-export async function findSeller(publicClient: PublicClient, fetch: Fetch, directory: Address | undefined, ref: SellerRef = {}): Promise<Seller> {
+export async function findSeller(publicClient: PublicClient, fetch: Fetch, directory: Address, ref: SellerRef = {}): Promise<Seller> {
   let listing: Listing | undefined;
   let agentId: bigint | undefined;
   let urls: URL[];
@@ -155,7 +154,6 @@ export async function findSeller(publicClient: PublicClient, fetch: Fetch, direc
   };
 }
 
-async function createdByDirectory(publicClient: PublicClient, directory: Address | undefined, tab: Address): Promise<boolean> {
-  if (!directory) return false;
+async function createdByDirectory(publicClient: PublicClient, directory: Address, tab: Address): Promise<boolean> {
   return publicClient.readContract({ address: directory, abi: registryAbi, functionName: "createdHere", args: [tab] }).catch(() => false);
 }

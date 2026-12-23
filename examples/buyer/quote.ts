@@ -5,7 +5,7 @@ const veiltab = createVeilTab({
   budget: "0.5",
 });
 const tab = veiltab.tab(await veiltab.findSeller({ url: process.env.SELLER_URL! }));
-const job = { token: "0xbD875FBC6048461f703691793049Da082CeF9e78" };
+const job = { blocks: 5 };
 
 // Your own price. Only you can open the answer, and the seller's agent has signed it.
 const quote = await tab.quote(job);

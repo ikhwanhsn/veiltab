@@ -1,7 +1,7 @@
 import { type Address, createPublicClient, createWalletClient, getAddress, http, type LocalAccount, type PublicClient } from "viem";
 import { toAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
-import { CUSDC, DEFAULT_RPC_URL } from "./chain.js";
+import { CUSDC, DEFAULT_RPC_URL, DIRECTORY } from "./chain.js";
 import { VeilTabError } from "./errors.js";
 import { type PermitStorage, type PublicTab, readBalance, readPublicTab, readTab, type TabState, zama } from "./fhe.js";
 import type { Listing } from "@veiltab/seller/registry";
@@ -62,8 +62,8 @@ export function createReader(options: { address: Address; storage: PermitStorage
   return {
     address,
     publicView: (tab, client = address) => readPublicTab(publicClient, getAddress(tab), getAddress(client)),
-    findSeller: (ref) => findSeller(publicClient, options.fetch ?? ((url, init) => fetch(url, init)), options.directory, ref),
-    listSellers: () => listSellers(publicClient, options.directory),
+    findSeller: (ref) => findSeller(publicClient, options.fetch ?? ((url, init) => fetch(url, init)), options.directory ?? DIRECTORY, ref),
+    listSellers: () => listSellers(publicClient, options.directory ?? DIRECTORY),
     async state(tab) {
       await permitted(getAddress(tab));
       return readTab(publicClient, sdk, getAddress(tab), address);

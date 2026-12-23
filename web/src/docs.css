@@ -74,3 +74,11 @@
     grid-column: 1 / -1;
   }
 }
+
+/* The menu's Docs entry on the pages below it. */
+@media (min-width: 901px) {
+  .nav__links a[aria-current="true"] {
+    border-bottom-color: var(--hl);
+    font-weight: 600;
+  }
+}

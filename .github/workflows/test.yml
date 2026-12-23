@@ -44,5 +44,10 @@ jobs:
       - run: pnpm --filter @veiltab/seller typecheck
       - run: pnpm --filter @veiltab/seller test
       - run: pnpm --filter @veiltab/seller build
+      - run: pnpm --filter @veiltab/client typecheck
+      - run: pnpm --filter @veiltab/client test
+      - run: pnpm --filter @veiltab/mcp typecheck
+      - run: pnpm --filter @veiltab/mcp test
+      - run: pnpm --filter veiltab-examples typecheck
       - run: pnpm --filter veiltab-client typecheck
       - run: pnpm --filter veiltab-web build

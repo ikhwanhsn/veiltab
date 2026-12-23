@@ -1,3 +1,4 @@
+import { REGISTRY } from "@veiltab/seller";
 import { registryAbi } from "@veiltab/seller/registry";
 import { createPublicClient, createWalletClient, http, parseEventLogs } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -10,7 +11,7 @@ const walletClient = createWalletClient({ account, chain: bscTestnet, transport 
 
 // Deploys a VeilTab contract that only this key can charge. A reporting period lasts at least a day.
 const hash = await walletClient.writeContract({
-  address: process.env.VEILTAB_DIRECTORY as `0x${string}`,
+  address: REGISTRY,
   abi: registryAbi,
   functionName: "createTab",
   args: [86_400n],

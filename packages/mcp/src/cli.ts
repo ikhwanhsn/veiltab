@@ -170,7 +170,7 @@ async function serve() {
   const config = home.config();
   const reader = createReader({ address: config?.address ?? "0x0000000000000000000000000000000000000000", storage: home.permits, rpcUrl, directory });
   const policy = loadPolicy(home);
-  const server = createServer({ reader, authorized: config !== null, seller: config ? ref(config.seller) : {}, directory: directory !== undefined, canPay: policy !== null });
+  const server = createServer({ reader, authorized: config !== null, seller: config ? ref(config.seller) : {}, canPay: policy !== null });
   if (policy) registerPay(server, { home, reader, rpcUrl }, policy);
   await server.connect(new StdioServerTransport());
 }
