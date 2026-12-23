@@ -61,6 +61,15 @@
 .api code {
   overflow-wrap: anywhere;
 }
+.doc .api {
+  min-width: 34rem;
+}
+.doc .api td:first-child {
+  min-width: 9.5rem;
+}
+.doc .api td:nth-child(2) {
+  white-space: normal;
+}
 
 @media (max-width: 900px) {
   .docside {
