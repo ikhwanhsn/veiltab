@@ -62,7 +62,7 @@ export type EndpointCheck =
 export async function checkEndpoint(listing: Pick<Listing, "endpoint" | "tab" | "agent">, timeoutMs = 10_000): Promise<EndpointCheck> {
   let info: Partial<SellerInfo>;
   try {
-    const res = await fetch(listing.endpoint, { signal: AbortSignal.timeout(timeoutMs), headers: { accept: "application/json" } });
+    const res = await fetch(listing.endpoint, { signal: AbortSignal.timeout(timeoutMs), headers: { accept: "application/json" }, credentials: "omit", referrerPolicy: "no-referrer" });
     if (!res.ok) return { state: "unreachable", reason: `it answered HTTP ${res.status}` };
     info = (await res.json()) as Partial<SellerInfo>;
   } catch (e) {

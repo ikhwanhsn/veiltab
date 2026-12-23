@@ -45,7 +45,9 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts",
     "example": "tsx example/seller.ts",
-    "abi": "node scripts/abi.mjs"
+    "e2e": "tsx test/testnet.e2e.ts",
+    "abi": "node scripts/abi.mjs",
+    "deploy-registry": "tsx scripts/deploy-registry.ts"
   },
   "dependencies": {
     "@zama-fhe/sdk": "3.9.2",

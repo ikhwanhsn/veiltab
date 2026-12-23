@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 
-const pages = ["index", "how-it-works", "security", "roadmap", "about", "demo", "auditor", "app"];
+const pages = ["index", "how-it-works", "security", "roadmap", "about", "demo", "auditor", "app", "agents", "console"];
 
 /** Where /veiltab requests go in `vite dev` and `vite preview`: a local agent by default, or VEILTAB_API=https://veiltab.vercel.app. */
 const api = process.env.VEILTAB_API ?? "http://127.0.0.1:9000";

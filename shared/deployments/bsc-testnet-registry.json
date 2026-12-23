@@ -1,0 +1,10 @@
+{
+  "network": "bsc-testnet",
+  "chainId": 97,
+  "registry": "0x066F013Ef6f227167e443f0A122a1Ef783F51447",
+  "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+  "identities": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+  "deployTx": "0x28e8bdb78813c949d690b37c357ff234fa34e082ccfee75f4fd551e2c425c879",
+  "deployBlock": 150056752,
+  "deployedAt": "2026-12-23T00:34:07.461Z"
+}
