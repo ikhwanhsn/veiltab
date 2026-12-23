@@ -145,7 +145,7 @@ pnpm --filter @veiltab/seller example</code></pre>
               <tbody>
                 <tr><th scope="row">Unpaid revenue</th><td id="pub-revenue"></td><td id="prv-revenue"></td></tr>
                 <tr><th scope="row">All revenue</th><td id="pub-lifetime"></td><td id="prv-lifetime"></td></tr>
-                <tr><th scope="row">Clients that paid this period</th><td id="pub-payers"></td><td id="prv-payers"></td></tr>
+                <tr><th scope="row">Paid this period</th><td id="pub-payers"></td><td id="prv-payers"></td></tr>
                 <tr><th scope="row">Calls charged</th><td id="pub-calls"></td><td><span class="muted">public</span></td></tr>
               </tbody>
             </table>
@@ -153,8 +153,6 @@ pnpm --filter @veiltab/seller example</code></pre>
               <button class="btn btn--primary" id="decrypt" type="button" disabled>Decrypt my books</button>
               <button class="btn" id="refresh" type="button" disabled>Refresh</button>
             </div>
-            <p class="lock">Connect the agent wallet first</p>
-            <p class="msg" data-msg="books" role="status" hidden></p>
             <section class="books__clients" aria-labelledby="h-clients">
               <h3 id="h-clients">Clients</h3>
               <p class="hint" id="clients-note"></p>
@@ -162,6 +160,8 @@ pnpm --filter @veiltab/seller example</code></pre>
                 <table><thead><tr><th scope="col">Client</th><th scope="col" class="num">Calls</th><th scope="col">Spent</th><th scope="col">Last charge</th></tr></thead><tbody id="clients"></tbody></table>
               </div>
             </section>
+            <p class="lock">Connect the agent wallet first</p>
+            <p class="msg" data-msg="books" role="status" hidden></p>
           </div>
           <p class="st__foot">Decrypting asks for one signature and no gas. The values are decrypted for this browser only. You can read what each client has spent, but not how much credit it has left.</p>
         </aside>

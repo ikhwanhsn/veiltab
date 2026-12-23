@@ -50,9 +50,19 @@
   margin: 0;
   accent-color: var(--ink);
 }
+.books .st__body {
+  padding-block: var(--s-3) var(--s-4);
+}
+.books .st__table :is(th, td),
+.books__clients td {
+  padding-block: 6px;
+}
+.books__clients .hint:empty {
+  display: none;
+}
 .books__clients {
-  margin-top: var(--s-5);
-  padding-top: var(--s-4);
+  margin-top: var(--s-4);
+  padding-top: var(--s-3);
   border-top: 1px solid var(--ink);
 }
 .books__clients .scroll-x {

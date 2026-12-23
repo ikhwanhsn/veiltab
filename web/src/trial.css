@@ -73,8 +73,15 @@
 .trial__answer > div:empty {
   display: none;
 }
+.trial .st__head > div {
+  flex: 1 1 420px;
+}
+.trial__report summary {
+  font-size: var(--fs-md);
+}
 .trial__report summary span {
-  margin-left: 6px;
+  margin-left: 4px;
+  white-space: nowrap;
   font-weight: 400;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -92,7 +99,7 @@
   table-layout: fixed;
 }
 .views thead th:first-child {
-  width: 26%;
+  width: 23%;
 }
 .views tbody th {
   font: inherit;
@@ -112,6 +119,8 @@
 }
 .views .clear,
 .views .seal {
+  padding-inline: 4px;
+  font-size: 0.75rem;
   overflow-wrap: anywhere;
 }
 

@@ -441,7 +441,7 @@ function render() {
   put("pub-lifetime", sealed(s.lifetime));
   put("prv-lifetime", amount(s.lifetime));
   put("pub-payers", sealed(s.payers));
-  put("prv-payers", clear.has(s.payers) ? open(`${clear.get(s.payers)} of ${s.minClients} needed`) : `<span class="seal">sealed</span>`);
+  put("prv-payers", clear.has(s.payers) ? open(`${clear.get(s.payers)} of ${s.minClients} clients`) : `<span class="seal">sealed</span>`);
   put("pub-calls", String(clients.reduce((n, c) => n + c.calls, 0n)));
   put(
     "clients",
