@@ -296,7 +296,7 @@ The A2A / ERC-8183 faces of the Studio agent run only under `bag dev` / `bag dep
 
 ### Keeping the agent warm
 
-An idle function is shut down, and the next caller waits about 22 s. A free outside scheduler such as [cron-job.org](https://cron-job.org) keeps an instance ready: one job, `GET https://veiltab.vercel.app/veiltab/warm`, every 5 minutes. It needs no key, sends no transaction and spends no gas. [`keep-warm.yml`](.github/workflows/keep-warm.yml) is only a backup, because GitHub runs its schedule hours apart. Vercel Hobby includes 4 CPU hours a month and a cold start uses many CPU seconds, so check Vercel's usage page after a few days.
+An idle function is shut down, and the next caller waits about 22 s. A free outside scheduler such as [cron-job.org](https://cron-job.org) keeps an instance ready: one job, `GET https://veiltab.vercel.app/veiltab/warm`, every 5 minutes. It needs no key, sends no transaction and spends no gas. Measured on production on 23 Dec 2026: after 5 minutes without a call the agent answered at once (6 of 6), after 10 minutes in 0 to 3 s (2 of 2), and after 15 minutes it had been shut down and took 22 s (2 of 2). [`keep-warm.yml`](.github/workflows/keep-warm.yml) is only a backup, because GitHub runs its schedule hours apart. Vercel Hobby includes 4 CPU hours a month and a cold start uses many CPU seconds, so check Vercel's usage page after a few days.
 
 ## Demo script (3 minutes)
 
