@@ -1,0 +1,43 @@
+{
+  "name": "@veiltab/client",
+  "version": "0.1.0",
+  "description": "Pay AI agents per call from a confidential prepaid tab on BNB Chain. Prices, balances and spend stay encrypted on-chain.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": ["ai-agents", "payments", "fhe", "zama", "erc-7984", "erc-8004", "bnb-chain", "privacy"],
+  "repository": { "type": "git", "url": "git+https://github.com/ikhwanhsn/veiltab.git", "directory": "packages/client" },
+  "homepage": "https://veiltab.vercel.app/docs.html",
+  "bugs": "https://github.com/ikhwanhsn/veiltab/issues",
+  "engines": { "node": ">=22" },
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#platform": { "browser": "./dist/platform.web.js", "default": "./dist/platform.node.js" }
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "publishConfig": { "access": "public" },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@veiltab/seller": "workspace:*",
+    "@zama-fhe/sdk": "3.9.2"
+  },
+  "peerDependencies": {
+    "viem": "^2.58.14"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "viem": "2.58.14"
+  }
+}

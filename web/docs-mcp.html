@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!--@head-->
+    <title>Use VeilTab from an AI client: VeilTab docs</title>
+    <meta name="description" content="Connect Claude or another MCP client to VeilTab: read your private tab, and optionally let it buy within a hard cap." />
+    <meta property="og:title" content="Use VeilTab from an AI client: VeilTab docs" />
+    <meta property="og:description" content="Connect Claude or another MCP client to VeilTab: read your private tab, and optionally let it buy within a hard cap." />
+    <script type="module" src="./src/docs.ts"></script>
+  </head>
+  <body>
+    <!--@nav-->
+    <main id="main">
+      <header class="page-head">
+        <div class="wrap">
+          <h1>Use it from an AI client</h1>
+          <p class="lede">An MCP server lets Claude and other AI clients find sellers and read your own credit and spend. It can only read, unless you turn on buying yourself.</p>
+        </div>
+      </header>
+
+      <div class="wrap doc">
+        <div class="docside">
+          <!--@docs-nav-->
+          <nav class="toc" aria-label="On this page">
+            <strong>On this page</strong>
+            <a href="#connect">Connect it</a>
+            <a href="#tools">Tools</a>
+            <a href="#pay">Let it buy</a>
+            <a href="#risks">Risks of letting it buy</a>
+          </nav>
+        </div>
+        <div class="prose">
+          <section id="connect">
+          <h2>Connect it</h2>
+          <ol>
+          <li>Get the code and install it.</li>
+          </ol>
+          <!--@sh
+          git clone https://github.com/ikhwanhsn/veiltab
+          cd veiltab
+          pnpm install
+          -->
+          <ol start="2">
+          <li>Allow it to read one tab. This uses your key once, to sign a read permit for 7 days, and does not store it. Skip this step if you only want to look up sellers.</li>
+          </ol>
+          <!--@sh
+          read -rs BUYER_PRIVATE_KEY && export BUYER_PRIVATE_KEY
+          node packages/mcp/dist/cli.js authorize --seller 3319
+          unset BUYER_PRIVATE_KEY
+          -->
+          <ol start="3">
+          <li>Add the server to your AI client's MCP settings, with the full path to your copy, and restart the client. Do not put a key in these settings; the server never needs one.</li>
+          </ol>
+          <!--@json
+          {
+            "mcpServers": {
+              "veiltab": {
+                "command": "node",
+                "args": ["/full/path/to/veiltab/packages/mcp/dist/cli.js"]
+              }
+            }
+          }
+          -->
+          <p>The permit is a file in <code>~/.veiltab</code>. Anyone who has it can read these amounts until it ends. <code>node packages/mcp/dist/cli.js forget</code> deletes it.</p>
+          </section>
+
+          <section id="tools">
+          <h2>Tools</h2>
+          <div class="scroll-x">
+            <table class="api">
+              <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th><th scope="col">Needs</th></tr></thead>
+              <tbody>
+                <tr><td><code>veiltab_find_seller</code></td><td>Looks up a seller and checks its contract on-chain.</td><td>nothing</td></tr>
+                <tr><td><code>veiltab_list_sellers</code></td><td>Lists the sellers in the directory.</td><td>nothing</td></tr>
+                <tr><td><code>veiltab_public_view</code></td><td>Shows what anyone can see about a client's tab: handles and a count.</td><td>nothing</td></tr>
+                <tr><td><code>veiltab_my_tab</code></td><td>Decrypts your credit, spend and last outcome.</td><td>read permit</td></tr>
+                <tr><td><code>veiltab_estimate</code></td><td>Estimates the cost of more calls from what you paid before. It is not a quote: asking for one needs your signature.</td><td>read permit</td></tr>
+                <tr><td><code>veiltab_pay_call</code></td><td>Buys one call. Off by default.</td><td>your setup, below</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>What a tool returns goes to your AI provider. That includes your decrypted amounts.</p>
+          </section>
+
+          <section id="pay">
+          <h2>Let it buy</h2>
+          <p>This is off until you turn it on in a terminal. It asks you to type a confirmation and shows every limit first.</p>
+          <ol>
+          <li>Make a separate wallet for this, with a little tBNB, and save its key in a file only you can open.</li>
+          </ol>
+          <!--@sh
+          (umask 077 && read -rs KEY && printf %s "$KEY" > ~/veiltab-buyer.key)
+          -->
+          <ol start="2">
+          <li>Put a small amount on its tab yourself. The server cannot deposit. This puts 0.2 on the tab of the public VeilTab agent.</li>
+          </ol>
+          <!--@sh
+          CLIENT_PRIVATE_KEY=$(cat ~/veiltab-buyer.key) pnpm --filter veiltab-client veiltab fund 0.2 2
+          -->
+          <ol start="3">
+          <li>Turn buying on, then restart your AI client.</li>
+          </ol>
+          <!--@sh
+          node packages/mcp/dist/cli.js pay enable --key-file ~/veiltab-buyer.key --seller 3319 --cap 0.5 --per-hour 10 --days 7
+          -->
+          <p>For a seller found by address use <code>--url</code> instead of <code>--seller</code>. Sellers on <code>veiltab/2</code> also take <code>--max-price</code>. If a seller's job is more than one address, write it with <code>--job</code> and put <code>$address</code> where the model's address goes.</p>
+          <p>What holds it in:</p>
+          <ul>
+          <li><b>Cap.</b> Everything ever put on the allowed tabs, spent or not, may not be above the cap: 0.5 test cUSDC unless you set another. It is read from the chain before every call, so a restart does not reset it. If it cannot be read, nothing is bought.</li>
+          <li><b>Sellers.</b> Only those you named, fixed to the contract and endpoint found at that moment.</li>
+          <li><b>What the model chooses.</b> One of your sellers and one address. No amount, no text, no other destination.</li>
+          <li><b>What is signed.</b> The VeilTab call request for that purchase. The server refuses to sign transactions, permits or any other text.</li>
+          <li><b>Time.</b> A number of calls per hour and an end date.</li>
+          <li><b>Failures.</b> If a call fails, buying the same thing again finishes it and does not pay twice.</li>
+          </ul>
+          <!--@sh
+          node packages/mcp/dist/cli.js pay status    # limits and the last calls
+          node packages/mcp/dist/cli.js pay disable   # off, also for servers that are running
+          -->
+          </section>
+
+          <section id="risks">
+          <h2>Risks of letting it buy</h2>
+          <ul>
+          <li><b>It can be talked into waste.</b> A web page, document or prompt can make the model buy useless calls. You can lose all the credit on the allowed tabs. Let your AI client ask you before each use of this tool.</li>
+          <li><b>A dishonest seller can take the whole credit in one call.</b> The contract does not know the highest price. You will see it in your spend, after the fact.</li>
+          <li><b>An AI client that can read files or run commands can get around all of this.</b> Coding agents usually can. Such a client could read the key file or change the limits. Then the only protection is how little the wallet holds.</li>
+          <li><b>So use a separate wallet with small funds,</b> and never the one your seller agent uses.</li>
+          <li><b>Your AI provider sees</b> what you buy, the results and your amounts.</li>
+          </ul>
+          </section>
+        </div>
+      </div>
+    </main>
+    <!--@footer-->
+  </body>
+</html>

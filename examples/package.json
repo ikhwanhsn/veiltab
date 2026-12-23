@@ -1,0 +1,22 @@
+{
+  "name": "veiltab-examples",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The code samples shown in the docs. The docs pages include these files, so what you read is what was run.",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "@veiltab/client": "workspace:*",
+    "@veiltab/seller": "workspace:*",
+    "viem": "2.58.14"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
+  }
+}

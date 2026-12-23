@@ -1,0 +1,37 @@
+{
+  "name": "@veiltab/mcp",
+  "version": "0.1.0",
+  "description": "MCP server for VeilTab: find AI agents that sell through confidential tabs and read your own private credit and spend. Read-only unless you turn on capped paying from a terminal.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": ["mcp", "model-context-protocol", "ai-agents", "payments", "fhe", "zama", "erc-7984", "bnb-chain"],
+  "repository": { "type": "git", "url": "git+https://github.com/ikhwanhsn/veiltab.git", "directory": "packages/mcp" },
+  "homepage": "https://veiltab.vercel.app/docs.html",
+  "bugs": "https://github.com/ikhwanhsn/veiltab/issues",
+  "engines": { "node": ">=22" },
+  "bin": { "veiltab-mcp": "./dist/cli.js" },
+  "main": "./dist/server.js",
+  "types": "./dist/server.d.ts",
+  "exports": {
+    ".": { "types": "./dist/server.d.ts", "default": "./dist/server.js" },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "publishConfig": { "access": "public" },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@veiltab/client": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}

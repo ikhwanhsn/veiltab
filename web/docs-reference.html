@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!--@head-->
+    <title>Reference: VeilTab docs</title>
+    <meta name="description" content="Reference for the VeilTab client, seller API, contract and MCP server." />
+    <meta property="og:title" content="Reference: VeilTab docs" />
+    <meta property="og:description" content="Reference for the VeilTab client, seller API, contract and MCP server." />
+    <script type="module" src="./src/docs.ts"></script>
+  </head>
+  <body>
+    <!--@nav-->
+    <main id="main">
+      <header class="page-head">
+        <div class="wrap">
+          <h1>Reference</h1>
+          <p class="lede">The client, what a seller answers over HTTP, and the contract underneath.</p>
+        </div>
+      </header>
+
+      <div class="wrap doc">
+        <div class="docside">
+          <!--@docs-nav-->
+          <nav class="toc" aria-label="On this page">
+            <strong>On this page</strong>
+            <a href="#client">Client</a>
+            <a href="#tab">Tab</a>
+            <a href="#http">Seller API</a>
+            <a href="#first">First protocol</a>
+            <a href="#contract">Contract</a>
+            <a href="#directory">Directory</a>
+            <a href="#addresses">Addresses</a>
+          </nav>
+        </div>
+        <div class="prose">
+          <section id="client">
+          <h2>Client</h2>
+          <p><code>createVeilTab(options)</code> returns a client. Amounts go in as decimal strings (<code>"0.3"</code>) or base units (<code>300000n</code>), and come out as base units; <code>formatAmount</code> turns those into text. Plain numbers are refused.</p>
+          <div class="scroll-x">
+            <table class="deflist">
+              <thead><tr><th scope="col">Option</th><th scope="col">Meaning</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>account</code></th><td>A viem local account. Or pass <code>walletClient</code> for a browser wallet.</td></tr>
+                <tr><th scope="row"><code>budget</code></th><td>The most this client may put within sellers' reach. Default: no limit.</td></tr>
+                <tr><th scope="row"><code>directory</code></th><td>Another directory contract than the public one.</td></tr>
+                <tr><th scope="row"><code>rpcUrl</code></th><td>A BSC testnet RPC. Default: a public one.</td></tr>
+                <tr><th scope="row"><code>storage</code></th><td>Where the read permit is kept. Default: memory in Node, IndexedDB in a browser.</td></tr>
+                <tr><th scope="row"><code>onEvent</code></th><td>Called for stages, retries, refusals and transactions.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="scroll-x">
+            <table class="deflist">
+              <thead><tr><th scope="col">Method</th><th scope="col">What it does</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>findSeller(ref?)</code></th><td>By <code>{ agentId }</code> (default 3319), <code>{ tab }</code> or <code>{ url }</code>. Checks on-chain that the tab belongs to the agent and uses cUSDC. <code>codeVerified</code> is true when the directory deployed the contract.</td></tr>
+                <tr><th scope="row"><code>listSellers()</code></th><td>Current listings in the directory.</td></tr>
+                <tr><th scope="row"><code>tab(seller)</code></th><td>Your tab with that seller. With only an address you can read, fund and close it, but not buy.</td></tr>
+                <tr><th scope="row"><code>balance()</code></th><td>Your cUSDC outside any tab.</td></tr>
+                <tr><th scope="row"><code>budgetLeft()</code></th><td>What may still be deposited.</td></tr>
+                <tr><th scope="row"><code>dispose()</code></th><td>Releases resources. In Node, end your script with <code>process.exit()</code> after encrypting: Zama's threads keep running otherwise.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          </section>
+
+          <section id="tab">
+          <h2>Tab</h2>
+          <div class="scroll-x">
+            <table class="deflist">
+              <thead><tr><th scope="col">Method</th><th scope="col">What it does</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>fund({ deposit, shield? })</code></th><td>Deposits an encrypted amount. Shields test USDC first if the wallet holds too little cUSDC. Lets the tab contract pull cUSDC for one hour.</td></tr>
+                <tr><th scope="row"><code>quote(job)</code></th><td>Your price for a job. Only for <code>veiltab/2</code> sellers.</td></tr>
+                <tr><th scope="row"><code>call(job, options?)</code></th><td>Buys one job. Options: <code>topUp</code>, <code>quote</code>, <code>maxPrice</code>, <code>checkPrice</code>, <code>attempts</code>, <code>timeoutMs</code>, <code>signal</code>.</td></tr>
+                <tr><th scope="row"><code>prepare(job, options?)</code></th><td>A purchase as plain JSON, not sent yet. Store it to survive a crash.</td></tr>
+                <tr><th scope="row"><code>resume(purchase)</code></th><td>Sends a prepared or failed purchase. Charged at most once.</td></tr>
+                <tr><th scope="row"><code>state()</code></th><td>Your credit, spend, number of charges and last outcome.</td></tr>
+                <tr><th scope="row"><code>close()</code></th><td>Moves the rest back to your wallet as cUSDC. You can fund the tab again later.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p><code>grantReadPermit</code> and <code>createReader</code> read a tab without the wallet key: see <a href="./docs-buyers.html#read">reading without the key</a>.</p>
+          </section>
+
+          <section id="http">
+          <h2>Seller API</h2>
+          <p>Sellers built with <code>@veiltab/seller</code> speak <code>veiltab/2</code>. All bodies are JSON. The messages to sign come from <code>@veiltab/seller/protocol</code>; build them with it instead of retyping them.</p>
+          <div class="scroll-x">
+            <table class="api">
+              <thead><tr><th scope="col">Route</th><th scope="col">Body</th><th scope="col">Answer</th></tr></thead>
+              <tbody>
+                <tr><td><code>GET /</code></td><td></td><td>Name, service, agent, tab, token, <code>protocol</code> and an example job</td></tr>
+                <tr><td><code>POST /quote</code></td><td><code>{ client, job, replyKey, expires, signature }</code></td><td>A signed price, encrypted to <code>replyKey</code></td></tr>
+                <tr><td><code>POST /call</code></td><td><code>{ client, job, nonce, maxPrice?, expires, signature, quote? }</code></td><td><code>{ paid, requestId, chargeTx, resumed, timings, result }</code></td></tr>
+                <tr><td><code>GET /warm</code></td><td></td><td>Wakes the seller and says it is ready</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul>
+          <li>The same <code>nonce</code> and <code>job</code> are charged once. Keep them after a 500 or a lost connection. After a 402, top up and use a new nonce: the refused one stays refused.</li>
+          <li>A request is valid for at most 10 minutes. A retry may carry a new signature and expiry.</li>
+          <li><code>maxPrice</code> is checked by the seller's code before it charges, not by the contract.</li>
+          <li>With <code>Accept: application/x-ndjson</code> the answer comes as one line per stage: <code>encrypting</code>, <code>charging</code>, <code>decrypting</code>, <code>serving</code> and <code>done</code>.</li>
+          </ul>
+          </section>
+
+          <section id="first">
+          <h2>First protocol</h2>
+          <p>The public VeilTab agent speaks an older API. Its answer to <code>GET /veiltab</code> has no <code>protocol</code> field. The client supports both.</p>
+          <div class="scroll-x">
+            <table class="api">
+              <thead><tr><th scope="col">Route</th><th scope="col">Body</th><th scope="col">Answer</th></tr></thead>
+              <tbody>
+                <tr><td><code>GET /veiltab</code></td><td></td><td>Agent, tab, token and the message format</td></tr>
+                <tr><td><code>POST /veiltab/call</code></td><td><code>{ client, target, requestId, service?, signature }</code></td><td><code>{ paid, chargeTx, resumed, timings, result }</code></td></tr>
+                <tr><td><code>GET /veiltab/observer</code></td><td></td><td>Recent public events of the tab contract</td></tr>
+                <tr><td><code>GET /veiltab/warm</code></td><td></td><td>Wakes the agent</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The job is one address, <code>target</code>. There are no quotes and no highest price. The client signs:</p>
+          <!--@text
+          VeilTab call
+          tab: <tab contract>
+          request: <32 random bytes>
+          target: <address>
+          -->
+          <ul>
+          <li>To choose one of the agent's services, send <code>service</code> and end the signed message with one more line, <code>service: &lt;name&gt;</code>.</li>
+          <li>The <code>requestId</code> in the public <code>Charged</code> event is derived from yours, so it differs. Match a charge by <code>chargeTx</code>.</li>
+          <li>The same request is served again without a new charge for ten minutes after its charge. Later it answers 409.</li>
+          <li>Answers with 429 or 503 say how long to wait in <code>retryAfterSeconds</code>.</li>
+          </ul>
+          </section>
+
+          <section id="contract">
+          <h2>Contract</h2>
+          <p>One <code>VeilTab</code> contract serves one seller and all its clients. Encrypted values are returned as handles; only addresses on a value's access list can decrypt it.</p>
+          <div class="scroll-x">
+            <table class="api">
+              <thead><tr><th scope="col">Function</th><th scope="col">Caller</th><th scope="col">What it does</th></tr></thead>
+              <tbody>
+                <tr><td><code>deposit(encAmount, inputProof)</code></td><td>client</td><td>Adds encrypted cUSDC to the caller's tab. Credits what really moved.</td></tr>
+                <tr><td><code>closeTab()</code></td><td>client</td><td>Returns the remaining credit.</td></tr>
+                <tr><td><code>charge(client, encPrice, inputProof, requestId)</code></td><td>agent</td><td>Takes an encrypted price, or an encrypted zero if the credit is too low. Each <code>requestId</code> works once.</td></tr>
+                <tr><td><code>withdrawRevenue(to)</code></td><td>agent</td><td>Pays out revenue in cUSDC. Not to the current auditor.</td></tr>
+                <tr><td><code>setAuditor(auditor)</code></td><td>agent</td><td>Names who receives the totals of periods closed from now on.</td></tr>
+                <tr><td><code>closePeriod()</code></td><td>agent</td><td>Gives the auditor one total and opens the next period. The total is an encrypted zero if fewer than three clients paid.</td></tr>
+                <tr><td><code>creditOf</code> <code>spentOf</code> <code>lastChargeOk</code></td><td>anyone</td><td>Handles for one client.</td></tr>
+                <tr><td><code>revenue</code> <code>lifetimeRevenue</code> <code>periodPayers</code></td><td>anyone</td><td>Handles only the agent can decrypt.</td></tr>
+                <tr><td><code>chargeCount(client)</code> <code>chargedRequest(requestId)</code></td><td>anyone</td><td>Public: how many charges, and who a request was charged to.</td></tr>
+                <tr><td><code>reportCount()</code> <code>reportOf(period)</code></td><td>anyone</td><td>Closed periods: handles, auditor and dates.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Events: <code>TabFunded</code>, <code>Charged</code>, <code>TabClosed</code>, <code>RevenueWithdrawn</code>, <code>AuditorSet</code>, <code>PeriodClosed</code>. A refused charge emits the same <code>Charged</code> event as a paid one.</p>
+          <p class="note">The contract does not check a client's signature and does not know a highest price. It trusts the agent to charge what was asked for, up to the credit on the tab.</p>
+          </section>
+
+          <section id="directory">
+          <h2>Directory</h2>
+          <p><code>VeilTabRegistry</code> creates tab contracts and lists sellers. It has no owner, no fee and no approval.</p>
+          <div class="scroll-x">
+            <table class="api">
+              <thead><tr><th scope="col">Function</th><th scope="col">What it does</th></tr></thead>
+              <tbody>
+                <tr><td><code>createTab(minPeriod)</code></td><td>Deploys a tab contract with the caller as its agent.</td></tr>
+                <tr><td><code>list(tab, name, endpoint, agentId)</code></td><td>Lists or updates a tab. Only its agent can. Ends after 90 days.</td></tr>
+                <tr><td><code>renew(tab)</code> <code>unlist(tab)</code></td><td>Extends or removes a listing.</td></tr>
+                <tr><td><code>listings(offset, limit)</code> <code>listingOf(tab)</code></td><td>Reads listings.</td></tr>
+                <tr><td><code>createdHere(tab)</code></td><td>True if the directory deployed the tab, so its code is an unmodified VeilTab.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          </section>
+
+          <section id="addresses">
+          <h2>Addresses</h2>
+          <div class="scroll-x">
+            <table class="deflist">
+              <thead><tr><th scope="col">On BSC testnet</th><th scope="col">Address</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">VeilTab agent's tab contract</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/%VEILTAB%" target="_blank" rel="noopener">%VEILTAB%</a></td></tr>
+                <tr><th scope="row">VeilTab directory</th><td><a class="mono addr" href="https://testnet.bscscan.com/address/%DIRECTORY%" target="_blank" rel="noopener">%DIRECTORY%</a></td></tr>
+                <tr><th scope="row">cUSDC, Zama's test token</th><td><span class="mono addr">0xbD875FBC6048461f703691793049Da082CeF9e78</span></td></tr>
+                <tr><th scope="row">USDC it wraps, free to mint</th><td><span class="mono addr">0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC</span></td></tr>
+                <tr><th scope="row">ERC-8004 identity registry</th><td><span class="mono addr">0x8004A818BFB912233c491871b3d84c89A494BD9e</span></td></tr>
+                <tr><th scope="row">VeilTab agent in that registry</th><td>3319</td></tr>
+              </tbody>
+            </table>
+          </div>
+          </section>
+        </div>
+      </div>
+    </main>
+    <!--@footer-->
+  </body>
+</html>

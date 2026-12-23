@@ -26,7 +26,7 @@ jobs:
       - run: npx hardhat test
       - run: npx tsc --project tsconfig.json --noEmit
       - name: The exported ABI and bytecode match the source
-        run: npm run export && git diff --exit-code ../shared/veiltab-artifact.json
+        run: npm run export && git diff --exit-code ../shared
 
   agent:
     runs-on: ubuntu-latest
@@ -41,5 +41,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter veiltab-agent typecheck
       - run: pnpm --filter veiltab-agent test
+      - run: pnpm --filter @veiltab/seller typecheck
+      - run: pnpm --filter @veiltab/seller test
+      - run: pnpm --filter @veiltab/seller build
+      - run: pnpm --filter @veiltab/client typecheck
+      - run: pnpm --filter @veiltab/client test
+      - run: pnpm --filter @veiltab/mcp typecheck
+      - run: pnpm --filter @veiltab/mcp test
+      - run: pnpm --filter veiltab-examples typecheck
       - run: pnpm --filter veiltab-client typecheck
       - run: pnpm --filter veiltab-web build

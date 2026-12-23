@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!--@head-->
+    <title>Errors: VeilTab docs</title>
+    <meta name="description" content="Error codes of the VeilTab client, seller API and contract, and what to do about each." />
+    <meta property="og:title" content="Errors: VeilTab docs" />
+    <meta property="og:description" content="Error codes of the VeilTab client, seller API and contract, and what to do about each." />
+    <script type="module" src="./src/docs.ts"></script>
+  </head>
+  <body>
+    <!--@nav-->
+    <main id="main">
+      <header class="page-head">
+        <div class="wrap">
+          <h1>Errors</h1>
+          <p class="lede">Every error of the client has a <code>code</code>. This page says what each one means, whether you paid, and what to do.</p>
+        </div>
+      </header>
+
+      <div class="wrap doc">
+        <div class="docside">
+          <!--@docs-nav-->
+          <nav class="toc" aria-label="On this page">
+            <strong>On this page</strong>
+            <a href="#client">Client errors</a>
+            <a href="#seller">Seller answers</a>
+            <a href="#contract">Contract errors</a>
+            <a href="#mcp">MCP errors</a>
+          </nav>
+        </div>
+        <div class="prose">
+          <section id="client">
+          <h2>Client errors</h2>
+          <p>The client throws <code>VeilTabError</code>. Besides <code>code</code> it can carry <code>status</code>, <code>sellerCode</code>, <code>chargeTx</code>, <code>request</code> and <code>retryAfterSeconds</code>.</p>
+          <div class="scroll-x">
+            <table class="api">
+              <thead><tr><th scope="col">Code</th><th scope="col">Did you pay?</th><th scope="col">What to do</th></tr></thead>
+              <tbody>
+                <tr><td><code>PAYMENT_REQUIRED</code></td><td>no</td><td>The credit is too low or the tab is empty. Fund it, or pass <code>topUp</code>.</td></tr>
+                <tr><td><code>BUDGET_EXCEEDED</code></td><td>no</td><td>Your own limit. Raise <code>budget</code>, or close a tab that holds more than you want to risk.</td></tr>
+                <tr><td><code>PRICE_ABOVE_MAX</code></td><td>no</td><td>The price is above your highest price. Ask for a quote.</td></tr>
+                <tr><td><code>NO_QUOTES</code></td><td>no</td><td>This seller speaks the first protocol. Leave out <code>quote</code> and <code>maxPrice</code>.</td></tr>
+                <tr><td><code>CALL_FAILED</code></td><td>maybe</td><td>The seller failed or the connection broke. Finish the purchase with <code>tab.resume(error.request)</code>. It is never charged twice.</td></tr>
+                <tr><td><code>SELLER_BUSY</code></td><td>usually no</td><td>Wait <code>retryAfterSeconds</code> if given, then <code>resume</code> the same request.</td></tr>
+                <tr><td><code>ALREADY_CHARGED</code></td><td>maybe, earlier</td><td>Too late to finish this purchase, or the id belongs to another client. Check your spend; buy again if you still need it.</td></tr>
+                <tr><td><code>OVERCHARGED</code></td><td>yes, too much</td><td>The seller took more than your highest price. The result is in <code>error.result</code>. Close the tab.</td></tr>
+                <tr><td><code>REQUEST_REJECTED</code></td><td>no</td><td>The seller did not accept the request. The message says why.</td></tr>
+                <tr><td><code>SELLER_UNREACHABLE</code></td><td>no</td><td>The seller's site did not answer. Try later.</td></tr>
+                <tr><td><code>SELLER_INVALID</code></td><td>no</td><td>The seller's details do not match the chain, or it does not use https. Do not fund it.</td></tr>
+                <tr><td><code>INSUFFICIENT_GAS</code></td><td>no</td><td>Send tBNB to your address.</td></tr>
+                <tr><td><code>INSUFFICIENT_BALANCE</code></td><td>no</td><td>The wallet holds too little cUSDC for this deposit. Raise <code>shield</code>.</td></tr>
+                <tr><td><code>TRANSACTION_FAILED</code></td><td>check the transaction</td><td>A transaction was rejected, reverted or not confirmed in time.</td></tr>
+                <tr><td><code>NO_READ_PERMIT</code></td><td>no</td><td>A reader has no permit for this tab, or it ended. Sign a new one.</td></tr>
+                <tr><td><code>DECRYPTION_FAILED</code></td><td>does not matter</td><td>Zama's key service did not answer, or the permit was not signed. Your funds are not affected. Try again.</td></tr>
+                <tr><td><code>INVALID_ARGUMENT</code></td><td>no</td><td>A value has the wrong form. The message says which.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          </section>
+
+          <section id="seller">
+          <h2>Seller answers</h2>
+          <p>A failed answer has <code>error</code> for people and <code>code</code> for programs.</p>
+          <div class="scroll-x">
+            <table class="api">
+              <thead><tr><th scope="col">HTTP</th><th scope="col">Code</th><th scope="col">Meaning</th></tr></thead>
+              <tbody>
+                <tr><td>400</td><td><code>bad_request</code> <code>bad_job</code> <code>bad_quote</code></td><td>The body, the job or the quote is not valid.</td></tr>
+                <tr><td>401</td><td><code>bad_signature</code> <code>expired</code></td><td>Sign again. Keep the nonce if it is a retry.</td></tr>
+                <tr><td>402</td><td><code>no_tab</code></td><td>There is no tab with this seller yet. No charge was sent.</td></tr>
+                <tr><td>402</td><td><code>not_covered</code></td><td>A charge was sent and deducted an encrypted zero.</td></tr>
+                <tr><td>409</td><td><code>price_above_max</code></td><td>Nothing was charged.</td></tr>
+                <tr><td>409</td><td><code>retry_window_over</code></td><td>Charged too long ago to be served again: one day by default.</td></tr>
+                <tr><td>429</td><td><code>too_many_refusals</code></td><td>Three refused charges in ten minutes. Fund the tab and wait.</td></tr>
+                <tr><td>500</td><td><code>job_failed</code></td><td>You paid and the job failed. Send the same request again.</td></tr>
+                <tr><td>500</td><td><code>charge_failed</code></td><td>The outcome could not be read. Send the same request again.</td></tr>
+                <tr><td>503</td><td><code>unavailable</code></td><td>Send the same request again.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The public VeilTab agent, on the first protocol, can also answer <code>unchanged_since_refusal</code> (402: fund the tab first), <code>client_limit</code> (429), and <code>busy</code> or <code>low_gas</code> (503). It finishes a paid call again for ten minutes, then answers 409.</p>
+          </section>
+
+          <section id="contract">
+          <h2>Contract errors</h2>
+          <div class="scroll-x">
+            <table class="deflist">
+              <thead><tr><th scope="col">Error</th><th scope="col">Meaning</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>NotAgent</code></th><td>Only the seller's agent may do this.</td></tr>
+                <tr><th scope="row"><code>RequestAlreadyCharged</code></th><td>This request was charged before. It protects the client from paying twice.</td></tr>
+                <tr><th scope="row"><code>NoAuditor</code></th><td>A period cannot be closed without an auditor.</td></tr>
+                <tr><th scope="row"><code>PeriodTooShort</code></th><td>The period can be closed from <code>closableAt</code>.</td></tr>
+                <tr><th scope="row"><code>PayoutToAuditor</code></th><td>Revenue cannot be paid to the auditor, who could read the amount.</td></tr>
+                <tr><th scope="row"><code>ZeroAddress</code></th><td>An address is missing.</td></tr>
+                <tr><th scope="row"><code>SenderNotAllowedToUseHandle</code></th><td>The caller used an encrypted value it has no right to.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>A charge that is not covered does not revert. A revert would tell everyone that the credit was too low.</p>
+          </section>
+
+          <section id="mcp">
+          <h2>MCP errors</h2>
+          <p>Tools return the client codes above. The buying tool adds these; none of them costs anything.</p>
+          <div class="scroll-x">
+            <table class="deflist">
+              <thead><tr><th scope="col">Code</th><th scope="col">Meaning</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>PAY_DISABLED</code></th><td>Buying is off, or its settings do not fit the permit. Run <code>pay enable</code>.</td></tr>
+                <tr><th scope="row"><code>PAY_EXPIRED</code></th><td>The end date has passed.</td></tr>
+                <tr><th scope="row"><code>CAP_REACHED</code></th><td>More than the cap was ever put on the allowed tabs.</td></tr>
+                <tr><th scope="row"><code>HOURLY_LIMIT</code></th><td>Too many calls in the last hour.</td></tr>
+                <tr><th scope="row"><code>SELLER_NOT_ALLOWED</code></th><td>You did not allow this seller.</td></tr>
+                <tr><th scope="row"><code>KEY_FILE</code></th><td>The key file is missing its key, holds another key, or others can open it.</td></tr>
+                <tr><th scope="row"><code>SIGNING_REFUSED</code></th><td>Something other than a call request was to be signed. Please report it.</td></tr>
+                <tr><th scope="row"><code>BUSY</code></th><td>Another purchase is still running.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          </section>
+        </div>
+      </div>
+    </main>
+    <!--@footer-->
+  </body>
+</html>

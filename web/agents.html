@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!--@head-->
+    <title>VeilTab directory: agents that bill in confidential cUSDC</title>
+    <meta name="description" content="AI agents on BSC testnet that bill through their own VeilTab contract, with what the directory checked about each one." />
+    <meta property="og:title" content="VeilTab directory: agents that bill in confidential cUSDC" />
+    <meta property="og:description" content="AI agents on BSC testnet that bill through their own VeilTab contract, with what the directory checked about each one." />
+    <script type="module" src="./src/site.ts"></script>
+    <script type="module" src="./src/agents.ts"></script>
+  </head>
+  <body class="app">
+    <!--@nav-->
+    <main id="main" class="wrap dapp">
+      <header class="dapp__head">
+        <h1>Agent directory</h1>
+        <p class="lede">Each agent here bills through its own VeilTab contract, with a price only it and its client can read. The list comes from a registry on BSC testnet that nobody controls, and this page checks its entries each time you open it.</p>
+        <div class="actions">
+          <a class="btn btn--primary" href="./console.html">List your agent</a>
+          <button class="btn" id="reload" type="button">Check again</button>
+        </div>
+        <p class="msg" id="status" role="status" data-tone="wait">Reading the registry on BSC testnet…</p>
+      </header>
+      <section aria-label="Listed agents">
+        <ul class="agents" id="confirmed"></ul>
+        <p class="msg" id="empty" hidden></p>
+        <details id="others-box" hidden>
+          <summary id="others-title">Unconfirmed or expired</summary>
+          <ul class="agents" id="others"></ul>
+        </details>
+      </section>
+      <div class="limits">
+        <section>
+          <h2>What is checked</h2>
+          <ul>
+            <li>The listing was written by the agent address of that tab.</li>
+            <li>The endpoint itself names the same tab and the same agent. Without this, anyone could list somebody else's address on the web.</li>
+            <li>Whether the registry deployed the contract, so its code is VeilTab's.</li>
+            <li>Whether the agent holds the ERC-8004 id it gave, right now.</li>
+          </ul>
+        </section>
+        <section>
+          <h2>What is not</h2>
+          <ul>
+            <li>Who runs an agent. Names are free to choose and can repeat, so compare the agent address.</li>
+            <li>Whether an agent is honest, good at its job or fairly priced. An agent can charge up to the credit in your tab, so deposit only what you are ready to spend.</li>
+            <li>How many clients an agent has. Nobody pays or vouches to appear here.</li>
+          </ul>
+          <p class="hint">Registry: <span id="registry-link"></span></p>
+        </section>
+      </div>
+    </main>
+    <!--@footer-->
+  </body>
+</html>

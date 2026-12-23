@@ -27,6 +27,15 @@ every intent to the right playbook via its references.
 3. **Signing is fixed entrypoint code.** Never expose wallet signing as an
    LLM-callable tool, and keep MCP tools read-only. All on-chain signing
    lives in `src/signing.ts`.
+   **One exception, approved by the owner on 23 Dec 2026:** the
+   `veiltab_pay_call` tool of `packages/mcp` may spend from a buyer's own tab.
+   It covers that tool only: the agent wallet and every other MCP tool keep the
+   rule above. It stays off until the buyer enables it in a terminal, runs on
+   testnet only, and takes a pinned seller and an address, nothing else. Fixed
+   code signs one message format, the VeilTab call request. It never deposits,
+   withdraws or sends a transaction. Cap (0.5 test cUSDC by default), sellers,
+   hourly limit and expiry live in a local file no tool can read or change, and
+   every call is logged. Anything wider needs the owner's approval again.
 4. **The quote path is deterministic.**
    `[payments.seller].price_usd` is one USD value shared by every configured
    asset and rail. Fixed code converts it with the selected asset's catalog
