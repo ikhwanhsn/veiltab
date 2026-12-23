@@ -65,7 +65,7 @@
   min-width: 34rem;
 }
 .doc .api td:first-child {
-  min-width: 9.5rem;
+  min-width: 11rem;
 }
 .doc .api td:nth-child(2) {
   white-space: normal;
