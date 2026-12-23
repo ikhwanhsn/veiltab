@@ -47,7 +47,7 @@ The auditor's total is released only if at least three clients paid in that peri
 
 ## Why it needs Zama and BNB Chain
 
-| Technology | Without it |
+| Technology | Why it matters |
 | --- | --- |
 | **Zama FHE** | The contract could not compare a price with a balance it can't read. Every private price would be public. |
 | **ERC-7984 cUSDC** | Deposits, payouts and refunds would show their amounts. |
