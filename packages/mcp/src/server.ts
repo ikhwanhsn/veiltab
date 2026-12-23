@@ -101,7 +101,6 @@ export function createServer({ reader, authorized, seller: configured, canPay = 
       })),
   );
 
-
   server.registerTool(
     "veiltab_find_seller",
     {

@@ -103,6 +103,7 @@
           <!--@sh
           node packages/mcp/dist/cli.js pay enable --key-file ~/veiltab-buyer.key --seller 3319 --cap 0.5 --per-hour 10 --days 7
           -->
+          <p>For a seller found by address use <code>--url</code> instead of <code>--seller</code>. Sellers on <code>veiltab/2</code> also take <code>--max-price</code>. If a seller's job is more than one address, write it with <code>--job</code> and put <code>$address</code> where the model's address goes.</p>
           <p>What holds it in:</p>
           <ul>
           <li><b>Cap.</b> Everything ever put on the allowed tabs, spent or not, may not be above the cap: 0.5 test cUSDC unless you set another. It is read from the chain before every call, so a restart does not reset it. If it cannot be read, nothing is bought.</li>

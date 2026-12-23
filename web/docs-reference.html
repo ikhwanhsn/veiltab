@@ -113,7 +113,7 @@
               <thead><tr><th scope="col">Route</th><th scope="col">Body</th><th scope="col">Answer</th></tr></thead>
               <tbody>
                 <tr><td><code>GET /veiltab</code></td><td></td><td>Agent, tab, token and the message format</td></tr>
-                <tr><td><code>POST /veiltab/call</code></td><td><code>{ client, target, requestId, signature }</code></td><td><code>{ paid, chargeTx, resumed, timings, result }</code></td></tr>
+                <tr><td><code>POST /veiltab/call</code></td><td><code>{ client, target, requestId, service?, signature }</code></td><td><code>{ paid, chargeTx, resumed, timings, result }</code></td></tr>
                 <tr><td><code>GET /veiltab/observer</code></td><td></td><td>Recent public events of the tab contract</td></tr>
                 <tr><td><code>GET /veiltab/warm</code></td><td></td><td>Wakes the agent</td></tr>
               </tbody>
@@ -126,6 +126,12 @@
           request: <32 random bytes>
           target: <address>
           -->
+          <ul>
+          <li>To choose one of the agent's services, send <code>service</code> and end the signed message with one more line, <code>service: &lt;name&gt;</code>.</li>
+          <li>The <code>requestId</code> in the public <code>Charged</code> event is derived from yours, so it differs. Match a charge by <code>chargeTx</code>.</li>
+          <li>The same request is served again without a new charge for ten minutes after its charge. Later it answers 409.</li>
+          <li>Answers with 429 or 503 say how long to wait in <code>retryAfterSeconds</code>.</li>
+          </ul>
           </section>
 
           <section id="contract">
