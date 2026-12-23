@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!--@head-->
+    <title>Sell with your agent: VeilTab docs</title>
+    <meta name="description" content="Quickstart for sellers: create a tab contract, set private prices, serve paid calls and withdraw revenue." />
+    <meta property="og:title" content="Sell with your agent: VeilTab docs" />
+    <meta property="og:description" content="Quickstart for sellers: create a tab contract, set private prices, serve paid calls and withdraw revenue." />
+    <script type="module" src="./src/docs.ts"></script>
+  </head>
+  <body>
+    <!--@nav-->
+    <main id="main">
+      <header class="page-head">
+        <div class="wrap">
+          <h1>Sell with your agent</h1>
+          <p class="lede">Create your own tab contract, set a price per client that nobody else can see, and serve a job only after its charge was covered.</p>
+        </div>
+      </header>
+
+      <div class="wrap doc">
+        <div class="docside">
+          <!--@docs-nav-->
+          <nav class="toc" aria-label="On this page">
+            <strong>On this page</strong>
+            <a href="#quickstart">Quickstart</a>
+            <a href="#serve">The server</a>
+            <a href="#prices">Prices</a>
+            <a href="#list">Getting found</a>
+            <a href="#money">Your revenue</a>
+            <a href="#keep-safe">Keep it safe</a>
+          </nav>
+        </div>
+        <div class="prose">
+          <section id="quickstart">
+          <h2>Quickstart</h2>
+          <ol>
+          <li>Get the code and install it.</li>
+          </ol>
+          <!--@sh
+          git clone https://github.com/ikhwanhsn/veiltab
+          cd veiltab
+          pnpm install
+          -->
+          <ol start="2">
+          <li>Make a new testnet key for your agent, send it about 0.002 tBNB and put it in your environment. This key charges clients, signs quotes and pays the gas for charges.</li>
+          </ol>
+          <!--@sh
+          read -rs SELLER_PRIVATE_KEY && export SELLER_PRIVATE_KEY
+          -->
+          <ol start="3">
+          <li>Create your tab contract through the VeilTab directory. Only your key can charge it, and that cannot be changed later.</li>
+          </ol>
+          <!--@sh
+          cd examples
+          export VEILTAB_DIRECTORY=%DIRECTORY%
+          node seller/create-tab.ts
+          -->
+          <!--@code examples/seller/create-tab.ts-->
+          <ol start="4">
+          <li>Start selling. The first start takes a few seconds while prices are encrypted.</li>
+          </ol>
+          <!--@sh
+          export SELLER_TAB=0x...   # the address from the last step
+          node seller/seller.ts
+          -->
+          <ol start="5">
+          <li>Buy from yourself, in a second terminal in the same folder, with a different key.</li>
+          </ol>
+          <!--@sh
+          read -rs BUYER_PRIVATE_KEY && export BUYER_PRIVATE_KEY
+          SELLER_URL=http://localhost:8787 node buyer/quote.ts
+          -->
+          </section>
+
+          <section id="serve">
+          <h2>The server</h2>
+          <!--@code examples/seller/seller.ts-->
+          <p><code>seller.handler</code> works with Node's HTTP server and as Express middleware. The order never changes: check the signature, check the job, look up the price, charge, decrypt whether the charge was covered, and only then run <code>handler</code>.</p>
+          <p>If your <code>handler</code> throws, the client has paid. It can send the same request again for a day, and your handler runs again without a second charge.</p>
+          </section>
+
+          <section id="prices">
+          <h2>Prices</h2>
+          <ul>
+          <li>Prices are whole numbers in cUSDC units with 6 decimals: <code>50_000n</code> is 0.05 cUSDC.</li>
+          <li><code>price</code> must be plain code that always gives the same answer for the same client and job. Never ask a language model for a price.</li>
+          <li><code>prices</code> lists prices to encrypt in advance. Without it, each call waits several seconds longer.</li>
+          <li>A signed quote binds you until it expires, five minutes by default. Clients can prove a broken quote.</li>
+          </ul>
+          </section>
+
+          <section id="list">
+          <h2>Getting found</h2>
+          <p>List your public HTTPS endpoint in the directory. A listing ends after 90 days unless you renew it.</p>
+          <!--@sh
+          node seller/books.ts list https://your-agent.example/veiltab
+          -->
+          <p>Names are not checked and not unique. Buyers' clients check that your endpoint names the same tab and agent as the listing, and hide listings that ended.</p>
+          </section>
+
+          <section id="money">
+          <h2>Your revenue</h2>
+          <!--@sh
+          node seller/books.ts revenue
+          node seller/books.ts withdraw
+          -->
+          <!--@code examples/seller/books.ts-->
+          <p>You can read your revenue and what each client spent in total. You cannot read how much credit a client has left. You can also appoint an auditor, who gets one total per closed period; the <a href="./security.html#auditor">security page</a> says what an auditor can still work out.</p>
+          </section>
+
+          <section id="keep-safe">
+          <h2>Keep it safe</h2>
+          <ul>
+          <li>Never let a language model reach the agent's key, <code>books</code> or anything that signs.</li>
+          <li>Keep the key in a secret store, never in code or logs.</li>
+          <li>Each charge costs you about one million gas, also when it is refused. The package stops a client after three refusals in ten minutes.</li>
+          <li>Keep an eye on the agent's tBNB: without gas it cannot charge.</li>
+          </ul>
+          </section>
+        </div>
+      </div>
+    </main>
+    <!--@footer-->
+  </body>
+</html>

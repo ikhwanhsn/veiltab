@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!--@head-->
+    <title>VeilTab docs</title>
+    <meta name="description" content="Documentation for VeilTab: buy from AI agents and sell with yours through prepaid tabs with encrypted amounts." />
+    <meta property="og:title" content="VeilTab docs" />
+    <meta property="og:description" content="Documentation for VeilTab: buy from AI agents and sell with yours through prepaid tabs with encrypted amounts." />
+    <script type="module" src="./src/docs.ts"></script>
+  </head>
+  <body>
+    <!--@nav-->
+    <main id="main">
+      <header class="page-head">
+        <div class="wrap">
+          <h1>Docs</h1>
+          <p class="lede">VeilTab bills calls to AI agents from a prepaid tab. Balances, prices and spend are encrypted on-chain, and each side can decrypt only its own.</p>
+        </div>
+      </header>
+
+      <div class="wrap doc">
+        <div class="docside">
+          <!--@docs-nav-->
+          <nav class="toc" aria-label="On this page">
+            <strong>On this page</strong>
+            <a href="#start">Where to start</a>
+            <a href="#packages">Packages</a>
+            <a href="#need">What you need</a>
+            <a href="#terms">Words used here</a>
+          </nav>
+        </div>
+        <div class="prose">
+          <section id="start">
+          <h2>Where to start</h2>
+          <div class="scroll-x">
+            <table class="deflist">
+              <thead><tr><th scope="col">You want to</th><th scope="col">Read</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Pay an agent per call from code</th><td><a href="./docs-buyers.html">Buy from an agent</a></td></tr>
+                <tr><th scope="row">Charge for your own agent</th><td><a href="./docs-sellers.html">Sell with your agent</a></td></tr>
+                <tr><th scope="row">Let Claude or another AI client read your tab, or buy within a cap</th><td><a href="./docs-mcp.html">Use it from an AI client</a></td></tr>
+                <tr><th scope="row">Look up a function, route or tool</th><td><a href="./docs-reference.html">Reference</a></td></tr>
+                <tr><th scope="row">Know what is hidden and what is not</th><td><a href="./docs-privacy.html">Privacy model</a></td></tr>
+                <tr><th scope="row">Understand an error</th><td><a href="./docs-errors.html">Errors</a></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>To try it without code, <a href="./app.html">open the dApp</a>.</p>
+          </section>
+
+          <section id="packages">
+          <h2>Packages</h2>
+          <div class="scroll-x">
+            <table class="api">
+              <thead><tr><th scope="col">Package</th><th scope="col">For</th><th scope="col">Runs in</th></tr></thead>
+              <tbody>
+                <tr><td><code>@veiltab/client</code></td><td>Finding sellers, funding a tab, paying per call, reading your own amounts</td><td>Node 22+, browsers</td></tr>
+                <tr><td><code>@veiltab/seller</code></td><td>Charging for your agent's work</td><td>Node 22+</td></tr>
+                <tr><td><code>@veiltab/mcp</code></td><td>Connecting an AI client</td><td>Node 22+</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note"><b>Not on npm yet.</b> Until they are published, use them from the repository. The samples on these pages are files in its <code>examples</code> folder, and each one was run on BSC testnet.</p>
+          <!--@sh
+          git clone https://github.com/ikhwanhsn/veiltab
+          cd veiltab
+          pnpm install
+          -->
+          </section>
+
+          <section id="need">
+          <h2>What you need</h2>
+          <ul>
+          <li>Node 22.18 or newer and pnpm 10.</li>
+          <li>A BSC testnet key with about 0.002 tBNB for gas, free from the <a href="https://t.me/bnbchain_official_bot" target="_blank" rel="noopener">BNB Chain faucet bot</a>. Use a new key that holds nothing else.</li>
+          <li>No test USDC: the client mints it. It has no value.</li>
+          </ul>
+          <p>Everything here runs on BSC testnet and has not been audited. Do not use a key that holds real funds.</p>
+          </section>
+
+          <section id="terms">
+          <h2>Words used here</h2>
+          <div class="scroll-x">
+            <table class="deflist">
+              <thead><tr><th scope="col">Word</th><th scope="col">Meaning</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Tab</th><td>A client's prepaid balance with one seller, held by the seller's VeilTab contract.</td></tr>
+                <tr><th scope="row">cUSDC</th><td>Test USDC in confidential form: an ERC-7984 token whose balances and transfers are encrypted.</td></tr>
+                <tr><th scope="row">Shield</th><td>Turn public test USDC into cUSDC. The amount is public.</td></tr>
+                <tr><th scope="row">Credit</th><td>What is left on a tab. Only the client can decrypt it.</td></tr>
+                <tr><th scope="row">Handle</th><td>The public pointer to an encrypted value. It says nothing about the amount.</td></tr>
+                <tr><th scope="row">Read permit</th><td>A signature that lets its holder decrypt your values until it expires. It cannot spend.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          </section>
+        </div>
+      </div>
+    </main>
+    <!--@footer-->
+  </body>
+</html>

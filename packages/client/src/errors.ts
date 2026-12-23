@@ -51,24 +51,19 @@ export interface VeilTabErrorDetails {
 
 export class VeilTabError extends Error {
   override readonly name = "VeilTabError";
-  readonly status?: number;
-  readonly sellerCode?: string;
-  readonly retryAfterSeconds?: number;
-  readonly result?: unknown;
-  readonly chargeTx?: Hex;
-  readonly request?: PendingCall;
+  declare readonly status?: number;
+  declare readonly sellerCode?: string;
+  declare readonly retryAfterSeconds?: number;
+  declare readonly result?: unknown;
+  declare readonly chargeTx?: Hex;
+  declare readonly request?: PendingCall;
 
   constructor(
     readonly code: VeilTabErrorCode,
     message: string,
-    { cause, status, sellerCode, retryAfterSeconds, result, chargeTx, request }: VeilTabErrorDetails = {},
+    { cause, ...details }: VeilTabErrorDetails = {},
   ) {
     super(message, cause === undefined ? undefined : { cause });
-    this.status = status;
-    this.sellerCode = sellerCode;
-    this.retryAfterSeconds = retryAfterSeconds;
-    this.result = result;
-    this.chargeTx = chargeTx;
-    this.request = request;
+    Object.assign(this, Object.fromEntries(Object.entries(details).filter(([, v]) => v !== undefined)));
   }
 }

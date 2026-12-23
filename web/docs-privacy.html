@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!--@head-->
+    <title>Privacy model: VeilTab docs</title>
+    <meta name="description" content="Who can read what in VeilTab, and the leaks that remain." />
+    <meta property="og:title" content="Privacy model: VeilTab docs" />
+    <meta property="og:description" content="Who can read what in VeilTab, and the leaks that remain." />
+    <script type="module" src="./src/docs.ts"></script>
+  </head>
+  <body>
+    <!--@nav-->
+    <main id="main">
+      <header class="page-head">
+        <div class="wrap">
+          <h1>Privacy model</h1>
+          <p class="lede">Amounts are hidden, activity is not. This page lists who can read what, and what still leaks.</p>
+        </div>
+      </header>
+
+      <div class="wrap doc">
+        <div class="docside">
+          <!--@docs-nav-->
+          <nav class="toc" aria-label="On this page">
+            <strong>On this page</strong>
+            <a href="#who">Who can read what</a>
+            <a href="#public">What everyone sees</a>
+            <a href="#leaks">How amounts can leak</a>
+            <a href="#seller">What the seller learns</a>
+            <a href="#others">What others learn</a>
+            <a href="#less">How to leak less</a>
+          </nav>
+        </div>
+        <div class="prose">
+          <section id="who">
+          <h2>Who can read what</h2>
+          <div class="scroll-x">
+            <table class="api">
+              <thead><tr><th scope="col">Value</th><th scope="col">Client</th><th scope="col">Seller</th><th scope="col">Auditor</th><th scope="col">Everyone</th></tr></thead>
+              <tbody>
+                <tr><td>Credit left on a tab</td><td>yes</td><td>no</td><td>no</td><td>no</td></tr>
+                <tr><td>Price of one call</td><td>from its own spend</td><td>yes</td><td>no</td><td>no</td></tr>
+                <tr><td>A client's total spend</td><td>yes</td><td>yes</td><td>no</td><td>no</td></tr>
+                <tr><td>Whether a charge was covered</td><td>yes</td><td>yes</td><td>no</td><td>no</td></tr>
+                <tr><td>The seller's revenue</td><td>no</td><td>yes</td><td>one total per closed period</td><td>no</td></tr>
+                <tr><td>Amount of a deposit</td><td>yes</td><td>no</td><td>no</td><td>no</td></tr>
+                <tr><td>Amount shielded into cUSDC</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+                <tr><td>Who paid whom, when and how often</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Zama's network enforces this: its key service decrypts a value only for addresses the contract put on that value's access list. You rely on that network, on the contract and on the seller's software.</p>
+          </section>
+
+          <section id="public">
+          <h2>What everyone sees</h2>
+          <ul>
+          <li>The addresses of clients and sellers, and that one has a tab with the other.</li>
+          <li>Every deposit, charge, payout and closing as an event with its time, without amounts.</li>
+          <li>How many charges each client had. A refused charge looks the same as a paid one.</li>
+          <li>How much public USDC was shielded, and by whom.</li>
+          <li>The seller's directory listing, its auditor and when each period was closed.</li>
+          </ul>
+          </section>
+
+          <section id="leaks">
+          <h2>How amounts can leak</h2>
+          <ul>
+          <li><b>Shielding just before a deposit.</b> The shielded amount is public and limits what you can deposit. If both are equal, your deposit is known.</li>
+          <li><b>Default amounts.</b> The client's defaults are public code. If it shields 2 for you, the first deposit was more than 0.5 and at most 1. Set your own amounts to avoid this.</li>
+          <li><b>Unshielding.</b> Turning cUSDC back into USDC shows the amount.</li>
+          <li><b>Timing.</b> A deposit right after a charge suggests that the charge was refused. Regular calls show how you work.</li>
+          <li><b>One price for everyone.</b> If a seller charges all clients the same, each client knows what the others pay, and the public charge count gives their spend.</li>
+          <li><b>Auditor totals.</b> A total and the public number of charges give the average price. Several reports about the same few clients can give single prices. The <a href="./security.html#auditor">security page</a> has the details.</li>
+          </ul>
+          </section>
+
+          <section id="seller">
+          <h2>What the seller learns</h2>
+          <ul>
+          <li>Your address, the job in plain text, the result and your IP address.</li>
+          <li>What you have spent with it, and whether each charge was covered. Not what you have left.</li>
+          <li>It can tell others. Encryption does not stop a seller from talking.</li>
+          </ul>
+          <p>It can also charge more than it said, up to your credit. You would see that in your spend: see <a href="./docs-buyers.html#quotes">quotes and highest price</a>.</p>
+          </section>
+
+          <section id="others">
+          <h2>What others learn</h2>
+          <div class="scroll-x">
+            <table class="deflist">
+              <thead><tr><th scope="col">Who</th><th scope="col">What</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Your RPC provider</th><td>Your IP address and which contracts and addresses you look up.</td></tr>
+                <tr><th scope="row">Zama's relayer</th><td>Your IP address and which values you ask to decrypt. It cannot read the results.</td></tr>
+                <tr><th scope="row">Holders of a read permit</th><td>Your credit, spend and cUSDC balance, until the permit ends.</td></tr>
+                <tr><th scope="row">Your AI provider</th><td>Whatever the MCP tools return to the model, including decrypted amounts.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          </section>
+
+          <section id="less">
+          <h2>How to leak less</h2>
+          <ul>
+          <li>Shield a larger, round amount at another time, and fund several deposits from it.</li>
+          <li>Use a new address for each seller, so that your tabs are not linked. Send its gas from somewhere that does not link them either.</li>
+          <li>Keep credit on the tab, so that you do not top up right after a refusal.</li>
+          <li>Give read permits for a day, not a month.</li>
+          </ul>
+          <p>VeilTab does not make you anonymous. It is a testnet build and has not been audited.</p>
+          </section>
+        </div>
+      </div>
+    </main>
+    <!--@footer-->
+  </body>
+</html>
