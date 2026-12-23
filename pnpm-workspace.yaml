@@ -2,6 +2,7 @@
 packages:
   - app/agent
   - client
+  - packages/*
   - web
 # pnpm 11 blocks dependency lifecycle scripts unless explicitly approved.
 # esbuild's install script selects/materializes the platform binary required
