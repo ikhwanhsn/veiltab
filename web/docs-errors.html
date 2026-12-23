@@ -79,7 +79,7 @@
               </tbody>
             </table>
           </div>
-          <p>The public VeilTab agent, on the first protocol, can also answer <code>unchanged_since_refusal</code> (402: fund the tab first), <code>client_limit</code> (429), and <code>busy</code> or <code>low_gas</code> (503). It finishes a paid call again for ten minutes, then answers 409.</p>
+          <p>The public VeilTab agent, on the first protocol, can also answer <code>unchanged_since_refusal</code> (402: fund the tab first), <code>client_limit</code> or <code>busy</code> (429: its hourly limits), and <code>low_gas</code> (503). A 402 for a charge that was sent has no code there, and an unknown service is a 400. It finishes a paid call again for ten minutes, then answers 409.</p>
           </section>
 
           <section id="contract">

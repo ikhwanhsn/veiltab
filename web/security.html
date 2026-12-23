@@ -66,7 +66,7 @@
                 <tr><th scope="row">One charge per request</th><td>Each <code>requestId</code> is recorded on first use; a second attempt reverts with <code>RequestAlreadyCharged</code>.</td></tr>
                 <tr><th scope="row">No overdraft</th><td>The debit is <code>select(price ≤ credit, price, 0)</code>. Credit can never go negative and a refusal leaks nothing.</td></tr>
                 <tr><th scope="row">No running totals for the auditor</th><td><code>closePeriod</code> grants the auditor one total per period. If fewer than three different clients paid, it grants an encrypted zero and the revenue moves to the next period. Refused charges do not count as paying. <code>withdrawRevenue</code> cannot pay the auditor, because the receiver of a transfer can read its amount.</td></tr>
-                <tr><th scope="row">Client consent</th><td>The agent serves and charges only requests the client signed with its own key over the tab, request id and job.</td></tr>
+                <tr><th scope="row">Client consent</th><td>The agent serves and charges only requests the client signed with its own key over the tab, request id and job. This is a rule of the agent's code: the contract does not check it, so a dishonest agent could charge up to the credit on the tab.</td></tr>
                 <tr><th scope="row">Real custody</th><td>Funds sit in the contract as cUSDC. Credits use the amount actually transferred, never the amount requested.</td></tr>
                 <tr><th scope="row">Least-privilege signer</th><td>The Studio wallet policy is widened only for Zama's <code>UserDecryptRequestVerification</code> permit; token approvals stay blocked.</td></tr>
               </tbody>
@@ -84,6 +84,7 @@
               <li><b>The average price.</b> The total divided by the number of charges is a close estimate. If every client pays the same price, it is that price.</li>
               <li><b>Single prices, over many reports.</b> Each report is one equation over public call counts. If the same few clients keep the same prices, about as many reports as there are clients can be enough to solve for each price. A minimum period length (one day on this testnet contract) slows this down and does not prevent it. Longer periods and more clients help.</li>
               <li><b>More, if it already knows some terms.</b> An auditor that is a client, or works with clients, can subtract what they paid. Addresses are free, so it could also reach the minimum of three with its own.</li>
+              <li><b>The live trial's share.</b> The demo clients on the home page count towards the three, and their prices and calls are public. An auditor can subtract them, so with demo clients on the same contract the minimum protects a real client less than it seems.</li>
               <li><b>Whether three clients were covered.</b> A released report says at least three clients paid. A held-back one says fewer did.</li>
             </ul>
             <p>A former auditor keeps the reports it was given, because access to a ciphertext cannot be revoked. It gets no later ones. The agent knows every price and could always share them off-chain; these rules prevent disclosure by accident, not by choice.</p>
@@ -112,7 +113,7 @@
             <ul>
               <li>Testnet only. Not audited. Uses mock USDC from Zama's test registry.</li>
               <li>Call counts and timing are public and could hint at usage patterns.</li>
-              <li>A paid call usually takes about 8 seconds (we measured 12 and 25 when no pre-encrypted price was ready), mostly because the outcome is decrypted per call; batching is on the <a href="./roadmap.html">roadmap</a>.</li>
+              <li>A paid call usually takes 8 to 15 seconds (we measured 12 and 25 when no pre-encrypted price was ready), mostly because the outcome is decrypted per call; batching is on the <a href="./roadmap.html">roadmap</a>.</li>
               <li>The demo burner key lives in browser storage. Use it only for test funds.</li>
             </ul>
           </div>
@@ -123,7 +124,7 @@
         <div class="wrap sec__grid">
           <h2>How it was checked</h2>
           <div class="prose">
-            <p>Twenty Hardhat tests run the contract on Zama's FHEVM mock: encrypted deposits, charging, refusal without deduction, replay and access control, payouts with refunds, many clients, reopened tabs, and what an auditor can and cannot decrypt before and after a period closes. They run on every pull request. The flows were also run on BSC testnet; the transaction links are on the <a href="./index.html#proof">home page</a>.</p>
+            <p>32 Hardhat tests run the contracts on Zama's FHEVM mock, 20 for the tab and 12 for the directory registry: encrypted deposits, charging, refusal without deduction, replay and access control, payouts with refunds, many clients, reopened tabs, and what an auditor can and cannot decrypt before and after a period closes. They run on every pull request. The flows were also run on BSC testnet; the transaction links are on the <a href="./index.html#proof">home page</a>.</p>
             <p>Found an issue? Open one on <a href="https://github.com/ikhwanhsn/veiltab/issues" target="_blank" rel="noopener">GitHub</a>.</p>
           </div>
         </div>

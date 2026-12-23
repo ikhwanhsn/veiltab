@@ -77,7 +77,7 @@
               <label class="field field--grow"><span class="label">Token, contract or wallet to check</span><span class="field__box"><input id="target" value="0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82" placeholder="0x…" autocomplete="off" spellcheck="false" disabled /></span></label>
               <button class="btn btn--primary" id="call" type="button" disabled>Call agent</button>
             </div>
-            <p class="hint">A call usually takes about 8 s, most of it waiting for the decryption. It took 12 to 25 s in the cases we measured where the agent had no pre-encrypted price ready.</p>
+            <p class="hint">A call usually takes 8 to 15 s, most of it waiting for the decryption. It can take up to 25 s when the agent has no pre-encrypted price ready.</p>
             <p class="msg" data-msg="call" role="status" hidden></p>
             <div class="sheet receipt" id="call-receipt" hidden>
               <ol class="stages" id="stages" aria-label="Paid call progress">
