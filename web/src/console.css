@@ -91,6 +91,12 @@
 .books__clients td > * {
   white-space: nowrap;
 }
+.books__clients td > .seal {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
 .books__clients h3 {
   margin-bottom: var(--s-2);
 }
