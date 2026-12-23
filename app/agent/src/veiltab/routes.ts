@@ -1,12 +1,15 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import express, { type Response, type Router } from "express";
+import express, { type Request, type Response, type Router } from "express";
 import { waitUntil } from "@vercel/functions";
-import { type Address, getAddress, type Hex, isAddress, isHex, verifyMessage } from "viem";
+import { type Address, getAddress, type Hex, isAddress, isHex, numberToHex, verifyMessage } from "viem";
 import { CUSDC, USDC } from "./chain.js";
-import { exposureReport } from "./exposure.js";
-import { RequestAlreadyChargedError, requestMessage, VeilTabAgent } from "./service.js";
+import { admit, Guard, type Refusal } from "./limits.js";
+import { chargeId, RequestAlreadyChargedError, requestMessage, VeilTabAgent } from "./service.js";
+import { recordWarmUp, statusReport } from "./status.js";
+import { Trial, TRIAL_VIEWER, type TrialClient } from "./trial.js";
+import { doWork, isService, type Service, SERVICES } from "./work.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -26,17 +29,22 @@ function adminState(authorization: string | undefined): "disabled" | "denied" | 
  * VeilTab HTTP face. A client signs a request, the agent charges the client's confidential tab
  * on-chain with an encrypted price, decrypts only the yes/no outcome, and serves the work.
  */
-export function veilTabRouter(): Router {
+export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = doWork } = {}): Router {
   const router = express.Router();
   let agent: VeilTabAgent | null = null;
-  const getAgent = () => (agent ??= new VeilTabAgent());
+  let guard: Guard | null = null;
+  let trial: Trial | null = null;
+  const getAgent = () => (agent ??= createAgent());
+  const getGuard = () => (guard ??= new Guard(getAgent()));
+  const getTrial = () => (trial ??= new Trial(getAgent()));
 
   router.get("/", (_req, res) => {
     try {
       const a = getAgent();
       res.json({
         name: "VeilTab agent",
-        service: "BSC wallet exposure report",
+        service: SERVICES.preflight,
+        services: SERVICES,
         chainId: 97,
         agent: a.account.address,
         tab: a.tab,
@@ -46,9 +54,12 @@ export function veilTabRouter(): Router {
         call: {
           method: "POST",
           path: "/veiltab/call",
-          body: "{ client, target, requestId (bytes32), signature }",
+          body: "{ client, target, requestId (bytes32), signature, service? }",
           message: requestMessage(a.tab, ("0x" + "00".repeat(32)) as Hex, a.account.address),
+          serviceLine: "to name a service, send it in the body and end the signed message with \\nservice: <name>",
         },
+        trial: { path: "/veiltab/trial", viewer: TRIAL_VIEWER.address },
+        status: "/veiltab/status",
       });
     } catch (e) {
       fail(res, 503, "agent unavailable", e);
@@ -67,7 +78,9 @@ export function veilTabRouter(): Router {
       const a = getAgent();
       refillAfter(res, a, started);
       await a.warm();
-      res.set("cache-control", "no-store").json({ warm: true, cold, ms: Date.now() - started });
+      const ms = Date.now() - started;
+      waitUntil(recordWarmUp({ at: started, cold, ms }));
+      res.set("cache-control", "no-store").json({ warm: true, cold, ms });
     } catch (e) {
       fail(res, 503, "agent warm-up failed", e, { warm: false });
     }
@@ -79,22 +92,134 @@ export function veilTabRouter(): Router {
    * same body and status as the plain JSON response.
    */
   router.post("/call", express.json(), async (req, res) => {
-    const { client, target, requestId, signature } = (req.body ?? {}) as Record<string, string>;
+    const { client, target, requestId, signature, service } = (req.body ?? {}) as Record<string, string>;
     if (!isAddress(client ?? "") || !isAddress(target ?? "") || !isHex(requestId) || requestId.length !== 66 || !isHex(signature)) {
       res.status(400).json({ error: "expected { client, target, requestId (bytes32 hex), signature }" });
+      return;
+    }
+    if (service !== undefined && !isService(service)) {
+      res.status(400).json({ error: `unknown service; use one of: ${Object.keys(SERVICES).join(", ")}` });
       return;
     }
     const a = getAgent();
     const valid = await verifyMessage({
       address: client as Address,
-      message: requestMessage(a.tab, requestId as Hex, target as Address),
+      message: requestMessage(a.tab, requestId as Hex, target as Address, service),
       signature: signature as Hex,
-    });
+    }).catch(() => false);
     if (!valid) {
       res.status(401).json({ error: "signature does not match client" });
       return;
     }
+    const job: Job = { client: getAddress(client), target: getAddress(target), requestId: requestId.toLowerCase() as Hex, service };
+    try {
+      if (await refuseEarly(res, job)) return;
+    } catch (e) {
+      fail(res, 503, "the agent could not check this call; nothing was charged, try again", e);
+      return;
+    }
+    await serve(req, res, job);
+  });
 
+  /** The live trial: what a visitor can do right now, and the last real demo call to show when a new one is not possible. */
+  router.get("/trial", async (_req, res) => {
+    try {
+      const t = getTrial();
+      const addresses = await t.addresses();
+      const [use, ready, last] = await Promise.all([getGuard().usage(null, addresses), trialReady(addresses[0]!), t.last()]);
+      const refusal = ready ? admit("trial", use) : NOT_SET_UP;
+      res.set("cache-control", "no-store").json({
+        available: refusal === null,
+        reason: refusal?.code ?? null,
+        tab: getAgent().tab,
+        agent: getAgent().account.address,
+        viewer: TRIAL_VIEWER.address,
+        last,
+      });
+    } catch (e) {
+      fail(res, 503, "trial unavailable", e);
+    }
+  });
+
+  /**
+   * One real paid call by a demo client, for a visitor without a wallet. It runs the same code as /call. The body names the
+   * address to check, and `refuse: true` uses the demo client whose tab is empty.
+   */
+  router.post("/trial", express.json(), async (req, res) => {
+    const { target, refuse } = (req.body ?? {}) as { target?: string; refuse?: boolean };
+    if (!isAddress(target ?? "")) {
+      res.status(400).json({ error: "expected { target: address }" });
+      return;
+    }
+    try {
+      const a = getAgent();
+      const t = getTrial();
+      const g = getGuard();
+      const addresses = await t.addresses();
+      const refusal = !(await trialReady(addresses[0]!)) ? NOT_SET_UP : (admit("trial", await g.usage(null, addresses)) ?? (await g.visitor(req)));
+      if (refusal) {
+        turnAway(res, refusal);
+        return;
+      }
+      const demo = await t.pick(refuse !== true);
+      const requestId = numberToHex(crypto.getRandomValues(new Uint8Array(32)).reduce((n, b) => (n << 8n) | BigInt(b), 0n), { size: 32 });
+      const job: Job = { client: demo.account.address, target: getAddress(target!), requestId, service: "preflight", demo };
+      const signature = await demo.account.signMessage({ message: requestMessage(a.tab, requestId, job.target, job.service) });
+      await t.use(demo, () => serve(req, res, { ...job, signature }));
+    } catch (e) {
+      if (res.headersSent) throw e;
+      fail(res, 503, "the demo call could not start; nothing was charged", e);
+    }
+  });
+
+  router.get("/status", async (_req, res) => {
+    try {
+      const a = getAgent();
+      const report = await statusReport(a, getGuard(), getTrial(), { read: a.read.bind(a), address: a.tab, agent: a.account.address });
+      res.set("cache-control", "public, max-age=0, s-maxage=10").json(report);
+    } catch (e) {
+      fail(res, 503, "status unavailable", e);
+    }
+  });
+
+  let setUp = false;
+  /** Whether the demo tabs exist on this contract. Once true it stays true: a demo tab cannot be closed from outside. */
+  async function trialReady(firstClient: Address): Promise<boolean> {
+    setUp ||= BigInt(await getAgent().read<Hex>("creditOf", [firstClient])) !== 0n;
+    return setUp;
+  }
+
+  /**
+   * Answers a call that must not cost gas: a tab that was never funded or has not
+   * changed since it was refused, or a client over its limits. A retry of a request that was already charged always passes.
+   */
+  async function refuseEarly(res: Response, job: Job): Promise<boolean> {
+    const a = getAgent();
+    const g = getGuard();
+    const [chargedFor, credit] = await Promise.all([a.read<Address>("chargedRequest", [chargeId(job)]), a.read<Hex>("creditOf", [job.client])]);
+    if (BigInt(chargedFor) !== 0n) return false;
+    if (BigInt(credit) === 0n) {
+      res.status(402).json({ error: "this client has no tab yet; nothing was charged", code: "no_tab", fundWith: FUND_WITH });
+      return true;
+    }
+    const known = await g.knownRefusal(job.client, credit);
+    if (known) {
+      res.status(402).json({ error: "tab cannot cover this call; nothing was deducted", code: "unchanged_since_refusal", chargeTx: known.chargeTx, fundWith: FUND_WITH });
+      return true;
+    }
+    const refusal = admit("direct", await g.usage(job.client, await getTrial().addresses()));
+    if (refusal) {
+      turnAway(res, refusal);
+      return true;
+    }
+    return false;
+  }
+
+  /** Charge, decrypt the yes or no, and hand over the work only if it was covered. */
+  async function serve(req: Request, res: Response, job: Job & { signature?: Hex }) {
+    const a = getAgent();
+    const g = getGuard();
+    const { demo } = job;
     const stream = String(req.headers.accept ?? "").includes("application/x-ndjson");
     const started = Date.now();
     refillAfter(res, a, started);
@@ -113,32 +238,54 @@ export function veilTabRouter(): Router {
       res.status(200).set({ "content-type": "application/x-ndjson", "cache-control": "no-store", "x-accel-buffering": "no" });
       res.flushHeaders();
     }
+    if (demo) emit({ stage: "signed", client: job.client, name: demo.name, requestId: chargeId(job), signature: job.signature });
 
+    // The work starts now and is held back until the charge is known to be covered, so it adds no waiting time.
+    const result = work(a.publicClient, job.service, job.target);
+    result.catch(() => {});
     try {
-      const charge = await a.charge(getAddress(client), requestId as Hex, (stage, detail) => emit({ stage, ...detail }));
+      g.note(job.client);
+      const charge = await a.charge(job.client, chargeId(job), (stage, detail) => emit({ stage, ...detail }), demo?.price);
+      if (charge.resumed && (await a.publicClient.getBlockNumber()) - charge.block > RESUME_BLOCKS) {
+        finish(409, { error: "requestId already charged" });
+        return;
+      }
+      const receipt = demo
+        ? await getTrial()
+            .receipt(demo, { ...charge, covered: charge.ok, at: started, target: job.target, requestId: chargeId(job) })
+            .catch((e) => {
+              console.warn("[veiltab] trial receipt failed", e);
+              return undefined;
+            })
+        : undefined;
+      const save = (timings: Record<string, number>) => receipt && waitUntil(getTrial().save(receipt, timings));
       if (!charge.ok) {
+        if (!demo) waitUntil(g.rememberRefusal(job.client, charge.txHash, charge.block).catch((e) => console.warn("[veiltab] refusal not remembered", e)));
+        save({ ...charge.timings, total: Date.now() - started });
         finish(402, {
           error: "tab cannot cover this call; nothing was deducted",
           chargeTx: charge.txHash,
           timings: charge.timings,
-          fundWith: "deposit cUSDCMock into the tab (POST deposit via the client CLI)",
+          fundWith: FUND_WITH,
+          receipt,
         });
         return;
       }
       emit({ stage: "serving" });
       const t = Date.now();
-      const report = await exposureReport(a.publicClient, getAddress(target));
+      const report = await result;
       const timings = { ...charge.timings, serve: Date.now() - t, total: Date.now() - started };
-      finish(200, { paid: true, resumed: charge.resumed, chargeTx: charge.txHash, chargeMs: Date.now() - started, timings, result: report });
+      save(timings);
+      finish(200, { paid: true, resumed: charge.resumed, chargeTx: charge.txHash, chargeMs: Date.now() - started, timings, result: report, receipt });
     } catch (e) {
       if (e instanceof RequestAlreadyChargedError) {
         finish(409, { error: "requestId already charged" });
         return;
       }
       console.error("[veiltab] call failed", e);
-      finish(500, { error: "charge failed; retry the same request (it is idempotent per requestId)", requestId });
+      finish(500, { error: "charge failed; retry the same request (it is idempotent per requestId)", requestId: job.requestId });
     }
-  });
+  }
 
   /**
    * Admin: appoint the revenue auditor. Bearer-protected, fixed code path into signing.ts, not an
@@ -189,9 +336,31 @@ export function veilTabRouter(): Router {
     }
   });
 
+  /** Admin: open or refill one demo tab of the live trial. Same bearer and same fixed code path as above. */
+  router.post("/admin/trial", express.json(), async (req, res) => {
+    res.set("cache-control", "no-store");
+    const state = adminState(req.headers.authorization);
+    if (state !== "ok") {
+      res.status(state === "disabled" ? 404 : 401).json({ error: state === "disabled" ? "not found" : "unauthorized" });
+      return;
+    }
+    const { index } = (req.body ?? {}) as { index?: number };
+    if (!Number.isInteger(index) || index! < 0) {
+      res.status(400).json({ error: "expected { index: number }" });
+      return;
+    }
+    try {
+      const { setUpTrialClient } = await import("../signing.js");
+      res.json(await setUpTrialClient(getAgent(), getTrial(), index!));
+    } catch (e) {
+      console.error("[veiltab] trial setup failed:", (e as Error).message);
+      res.status(500).json({ error: "trial setup failed; run it again, finished steps are not repeated" });
+    }
+  });
+
   router.get("/observer", async (_req, res) => {
     try {
-      res.json(await getAgent().observerView());
+      res.set("cache-control", "public, max-age=0, s-maxage=5").json(await getAgent().observerView());
     } catch (e) {
       fail(res, 500, "observer view unavailable", e);
     }
@@ -200,6 +369,23 @@ export function veilTabRouter(): Router {
   router.use("/app", express.static(process.env.VEILTAB_WEB_DIR ?? resolve(here, "../../../../web/dist")));
 
   return router;
+}
+
+interface Job {
+  client: Address;
+  target: Address;
+  requestId: Hex;
+  service: Service | undefined;
+  demo?: TrialClient;
+}
+
+const FUND_WITH = "deposit cUSDCMock into the tab (POST deposit via the client CLI)";
+const NOT_SET_UP: Refusal = { status: 503, code: "not_set_up", error: "The live trial has not been set up on this contract yet.", retryAfter: 3600 };
+/** How long after a charge the same request can still be fetched: ten minutes of BSC testnet blocks. */
+const RESUME_BLOCKS = 1_350n;
+
+function turnAway(res: Response, r: Refusal) {
+  res.status(r.status).set("retry-after", String(r.retryAfter)).json({ error: r.error, code: r.code, retryAfterSeconds: r.retryAfter });
 }
 
 /**

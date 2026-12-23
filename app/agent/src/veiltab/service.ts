@@ -7,17 +7,22 @@ import {
   type Address,
   BaseError,
   ContractFunctionRevertedError,
+  createPublicClient,
+  encodeAbiParameters,
   getAddress,
   type Hex,
+  http,
+  keccak256,
   type LocalAccount,
   parseEventLogs,
   type PublicClient,
   type WalletClient,
 } from "viem";
 import { agentAccount } from "./account.js";
-import { CUSDC, deployment, type Deployment, veilTabAbi } from "./chain.js";
+import { chain, CUSDC, deployment, type Deployment, relayUrls, veilTabAbi } from "./chain.js";
 import { PricePool } from "./pricePool.js";
 import { TransactionRevertedError, TxSender } from "./sender.js";
+import { TRIAL_PRICES } from "./trial.js";
 import { clients, decryptHandles, encryptU64Background, zamaSdk } from "./zama.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -31,7 +36,7 @@ const REFILL_END_MS = 55_000;
 
 export class RequestAlreadyChargedError extends Error {}
 
-type Charge = { txHash: Hex; okHandle: Hex; resumed: boolean };
+type Charge = { txHash: Hex; okHandle: Hex; block: bigint; resumed: boolean };
 export type ChargeStage = "encrypting" | "charging" | "decrypting";
 
 interface DecodedLog {
@@ -53,17 +58,32 @@ export function priceFor(client: Address): bigint {
   return BigInt(entry?.[1] ?? book.default ?? DEFAULT_PRICE);
 }
 
-/** Every distinct price in the private book, default first, for pre-encryption. */
+/** Every distinct price in the private book, default first, then the demo clients' public ones, for pre-encryption. */
 export function knownPrices(): bigint[] {
   const file =
     process.env.VEILTAB_PRICEBOOK ?? resolve(here, "../../../../.studio/veiltab-pricebook.json");
   const raw = process.env.VEILTAB_PRICEBOOK_JSON ?? (existsSync(file) ? readFileSync(file, "utf8") : null);
   const book = raw ? (JSON.parse(raw) as Record<string, string>) : {};
-  return [...new Set([String(book.default ?? DEFAULT_PRICE), ...Object.values(book)])].map(BigInt);
+  return [...new Set([BigInt(book.default ?? DEFAULT_PRICE), ...Object.values(book).map(BigInt), ...TRIAL_PRICES])];
 }
 
-export function requestMessage(tab: Address, requestId: Hex, target: Address): string {
-  return `VeilTab call\ntab: ${getAddress(tab)}\nrequest: ${requestId}\ntarget: ${getAddress(target)}`;
+/** What a client signs. The service line is there only when the request names one. */
+export function requestMessage(tab: Address, requestId: Hex, target: Address, service?: string): string {
+  return `VeilTab call\ntab: ${getAddress(tab)}\nrequest: ${requestId}\ntarget: ${getAddress(target)}${service ? `\nservice: ${service}` : ""}`;
+}
+
+/**
+ * The id charged on-chain. The contract charges an id once, so the id covers the whole job: the same signed request again
+ * finds its charge, and the same requestId with another target or service is a new charge. The random requestId in it
+ * keeps observers from guessing the target.
+ */
+export function chargeId(job: { client: Address; requestId: Hex; target: Address; service?: string }): Hex {
+  return keccak256(
+    encodeAbiParameters(
+      [{ type: "string" }, { type: "address" }, { type: "bytes32" }, { type: "address" }, { type: "string" }],
+      ["VeilTab call", job.client, job.requestId, job.target, job.service ?? ""],
+    ),
+  );
 }
 
 export async function withRetry<T>(label: string, fn: () => Promise<T>, tries = 12, delayMs = 4000): Promise<T> {
@@ -96,24 +116,33 @@ export class VeilTabAgent {
     this.publicClient = c.publicClient as PublicClient;
     this.walletClient = c.walletClient;
     this.sdk = zamaSdk(this.account);
-    this.sender = new TxSender(this.account, this.publicClient);
+    this.sender = new TxSender(
+      this.account,
+      this.publicClient,
+      relayUrls.map((url) => createPublicClient({ chain, transport: http(url, { retryCount: 0, timeout: 5_000 }) })),
+    );
   }
 
   get tab(): Address {
     return this.dep.veilTab;
   }
 
-  async send(functionName: string, args: unknown[]): Promise<{ hash: Hex; logs: DecodedLog[] }> {
+  async send(functionName: string, args: unknown[]): Promise<{ hash: Hex; block: bigint; logs: DecodedLog[] }> {
     try {
       const receipt = await this.sender.send({ address: this.tab, abi: this.abi, functionName, args });
       const logs = parseEventLogs({ abi: this.abi, logs: receipt.logs }) as unknown as DecodedLog[];
-      return { hash: receipt.transactionHash, logs };
+      return { hash: receipt.transactionHash, block: receipt.blockNumber, logs };
     } catch (e) {
       const revert = e instanceof BaseError ? e.walk((x) => x instanceof ContractFunctionRevertedError) : null;
       const name = (revert as ContractFunctionRevertedError | null)?.data?.errorName;
       if (name === "RequestAlreadyCharged") throw new RequestAlreadyChargedError("request already charged");
       throw e;
     }
+  }
+
+  /** Pay gas money to another address. Only the trial setup uses it, for the demo clients' own transactions. */
+  async sendGas(to: Address, value: bigint): Promise<Hex> {
+    return (await this.sender.send({ address: to, value })).transactionHash;
   }
 
   private readonly pool = new PricePool((price) =>
@@ -134,6 +163,10 @@ export class VeilTabAgent {
     clearTimeout(timer);
   }
 
+  priceReady(price: bigint): boolean {
+    return this.pool.has(price);
+  }
+
   private primed: Promise<void> | null = null;
 
   /**
@@ -150,12 +183,16 @@ export class VeilTabAgent {
           withRetry("prime permit", () => decryptHandles(this.sdk, this.tab, [h]), 3, 1000),
         ),
       ]);
+      this.ready = true;
     })().catch((e) => {
       this.primed = null;
       throw e;
     });
     return this.primed;
   }
+
+  /** Whether this instance has finished its cold start. */
+  ready = false;
 
   /**
    * Charge one call with an encrypted price, then decrypt only the yes/no outcome.
@@ -167,12 +204,14 @@ export class VeilTabAgent {
     client: Address,
     requestId: Hex,
     onStage: (stage: ChargeStage, detail?: Record<string, unknown>) => void = () => {},
-  ): Promise<{ ok: boolean; txHash: Hex; okHandle: Hex; resumed: boolean; timings: Record<string, number> }> {
+    price = priceFor(client),
+  ): Promise<Charge & { ok: boolean; timings: Record<string, number> }> {
     const t0 = Date.now();
     const timings: Record<string, number> = {};
-    const { txHash, okHandle, resumed } = await this.chargeOnce(client, requestId, onStage, () => {
+    const charge = await this.chargeOnce(client, price, requestId, onStage, () => {
       timings.encrypt = Date.now() - t0;
     });
+    const { txHash, okHandle } = charge;
     timings.encrypt ??= 0;
     timings.charge = Date.now() - t0 - timings.encrypt;
     onStage("decrypting", { chargeTx: txHash });
@@ -181,7 +220,7 @@ export class VeilTabAgent {
     setTimeout(() => void this.refill(t0).catch((e) => console.warn("[veiltab] refill failed", e)), 400);
     const clear = await withRetry("decrypt charge outcome", () => decryptHandles(this.sdk, this.tab, [okHandle]), 30, 1000);
     timings.decrypt = Date.now() - t0 - timings.encrypt - timings.charge;
-    return { ok: clear[okHandle] === true, txHash, okHandle, resumed, timings };
+    return { ...charge, ok: clear[okHandle] === true, timings };
   }
 
   private readonly charging = new Map<Hex, { client: Address; charge: Promise<Charge> }>();
@@ -189,6 +228,7 @@ export class VeilTabAgent {
   /** Overlapping copies of one request share a single charge; the contract enforces it across instances. */
   private async chargeOnce(
     client: Address,
+    price: bigint,
     requestId: Hex,
     onStage: (stage: ChargeStage, detail?: Record<string, unknown>) => void,
     onEncrypted: () => void,
@@ -200,19 +240,19 @@ export class VeilTabAgent {
       onStage("charging");
       return { ...(await running.charge), resumed: true };
     }
-    const charge = this.sendCharge(client, requestId, onStage, onEncrypted).finally(() => this.charging.delete(key));
+    const charge = this.sendCharge(client, price, requestId, onStage, onEncrypted).finally(() => this.charging.delete(key));
     this.charging.set(key, { client, charge });
     return charge;
   }
 
   private async sendCharge(
     client: Address,
+    price: bigint,
     requestId: Hex,
     onStage: (stage: ChargeStage, detail?: Record<string, unknown>) => void,
     onEncrypted: () => void,
   ): Promise<Charge> {
-    const price = priceFor(client);
-    onStage("encrypting", { pooled: this.pool.has(price) });
+    onStage("encrypting");
     const [chargedFor, enc] = await Promise.all([
       this.read<Address>("chargedRequest", [requestId]),
       this.pool.take(price),
@@ -224,10 +264,10 @@ export class VeilTabAgent {
     }
     onStage("charging");
     try {
-      const { hash, logs } = await this.send("charge", [client, enc.handle, enc.inputProof, requestId]);
+      const { hash, block, logs } = await this.send("charge", [client, enc.handle, enc.inputProof, requestId]);
       const charged = logs.find((l) => l.eventName === "Charged");
       if (!charged) throw new Error(`no Charged event in ${hash}`);
-      return { txHash: hash, okHandle: charged.args.ok as Hex, resumed: false };
+      return { txHash: hash, okHandle: charged.args.ok as Hex, block, resumed: false };
     } catch (e) {
       if (!(e instanceof RequestAlreadyChargedError || e instanceof TransactionRevertedError)) throw e;
       return this.resumeCharge(client, requestId);
@@ -247,7 +287,7 @@ export class VeilTabAgent {
     });
   }
 
-  private async findCharge(requestId: Hex): Promise<{ txHash: Hex; okHandle: Hex }> {
+  private async findCharge(requestId: Hex): Promise<Omit<Charge, "resumed">> {
     const latest = await this.publicClient.getBlockNumber();
     const event = this.abi.find((x) => x.type === "event" && x.name === "Charged");
     for (let to = latest; to > 0n && latest - to < 200_000n; to -= 5_000n) {
@@ -259,14 +299,14 @@ export class VeilTabAgent {
         fromBlock: from,
         toBlock: to,
       });
-      const hit = logs[0] as unknown as { transactionHash: Hex; args: { ok: Hex } } | undefined;
-      if (hit) return { txHash: hit.transactionHash, okHandle: hit.args.ok };
+      const hit = logs[0] as unknown as { transactionHash: Hex; blockNumber: bigint; args: { ok: Hex } } | undefined;
+      if (hit) return { txHash: hit.transactionHash, okHandle: hit.args.ok, block: hit.blockNumber };
     }
     throw new Error(`charge for ${requestId} not found in recent blocks`);
   }
 
-  async read<T>(functionName: string, args: unknown[] = []): Promise<T> {
-    return (await this.publicClient.readContract({ address: this.tab, abi: this.abi, functionName, args })) as T;
+  async read<T>(functionName: string, args: unknown[] = [], blockNumber?: bigint): Promise<T> {
+    return (await this.publicClient.readContract({ address: this.tab, abi: this.abi, functionName, args, blockNumber })) as T;
   }
 
   /** Agent-only view: revenue figures the agent may decrypt. */

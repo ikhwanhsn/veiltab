@@ -16,6 +16,8 @@ const MAX_NONCE_TRIES = 8;
 /** How long the last nonce sent here outranks the node's pending count, which can lag behind a load balancer. */
 const NONCE_MEMORY_MS = 10_000;
 
+type ContractCall = { address: Address; abi: Abi; functionName: string; args: unknown[] };
+
 export class TransactionRevertedError extends Error {}
 
 /**
@@ -32,33 +34,39 @@ export class TxSender {
   constructor(
     private readonly account: LocalAccount,
     private readonly client: PublicClient,
+    /** Extra nodes that get a copy of every transaction. One node alone sometimes takes 4 to 12 s to get it into a block. */
+    private readonly relays: Pick<PublicClient, "sendRawTransaction">[] = [],
   ) {}
 
-  async send(call: { address: Address; abi: Abi; functionName: string; args: unknown[] }): Promise<TransactionReceipt> {
-    const data = encodeFunctionData(call);
+  async send(call: ContractCall | { address: Address; value: bigint }): Promise<TransactionReceipt> {
+    const isCall = "abi" in call;
+    const data = isCall ? encodeFunctionData(call) : "0x";
+    const value = isCall ? 0n : call.value;
+    const name = isCall ? call.functionName : "transfer";
     const deadline = Date.now() + CONFIRM_TIMEOUT_MS;
     while (Date.now() < deadline) {
       const [gasPrice, gas] = await Promise.all([
         this.client.getGasPrice(),
-        this.client.estimateContractGas({ ...call, account: this.account }),
+        isCall ? this.client.estimateContractGas({ ...call, account: this.account }) : 21_000n,
       ]);
-      const sent = this.queue.then(() => this.broadcast({ to: call.address, data, gas, gasPrice }));
+      const sent = this.queue.then(() => this.broadcast({ to: call.address, data, value, gas, gasPrice }));
       this.queue = sent.catch(() => {});
       const { hash, nonce } = await sent;
       const receipt = await this.confirm(hash, nonce, deadline);
-      if (receipt?.status === "reverted") throw new TransactionRevertedError(`${call.functionName} reverted: ${hash}`);
+      if (receipt?.status === "reverted") throw new TransactionRevertedError(`${name} reverted: ${hash}`);
       if (receipt) return receipt;
-      console.warn(`[veiltab] nonce ${nonce} was used by another transaction; sending ${call.functionName} again`);
+      console.warn(`[veiltab] nonce ${nonce} was used by another transaction; sending ${name} again`);
     }
-    throw new Error(`${call.functionName} not confirmed in time`);
+    throw new Error(`${name} not confirmed in time`);
   }
 
-  private async broadcast(tx: { to: Address; data: Hex; gas: bigint; gasPrice: bigint }) {
+  private async broadcast(tx: { to: Address; data: Hex; value: bigint; gas: bigint; gasPrice: bigint }) {
     for (let i = 1; ; i++) {
       const pending = await this.client.getTransactionCount({ address: this.account.address, blockTag: "pending" });
       const nonce = Date.now() - this.last.at < NONCE_MEMORY_MS ? Math.max(pending, this.last.nonce + 1) : pending;
       const raw = await this.account.signTransaction({ ...tx, nonce, chainId: chain.id, type: "legacy" });
       const hash = keccak256(raw);
+      for (const relay of this.relays) void relay.sendRawTransaction({ serializedTransaction: raw }).catch(() => {});
       try {
         await this.client.sendRawTransaction({ serializedTransaction: raw });
       } catch (e) {

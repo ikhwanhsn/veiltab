@@ -15,7 +15,8 @@
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "veiltab:appoint-auditor": "tsx scripts/appoint-auditor.ts",
-    "veiltab:close-period": "tsx scripts/close-period.ts"
+    "veiltab:close-period": "tsx scripts/close-period.ts",
+    "veiltab:trial-setup": "tsx scripts/trial-setup.ts"
   },
   "dependencies": {
     "@a2a-js/sdk": ">=0.3.14 <1.0",

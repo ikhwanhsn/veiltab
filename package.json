@@ -6,6 +6,7 @@
   "scripts": {
     "demo": "pnpm --filter veiltab-client buyer",
     "appoint-auditor": "pnpm --filter veiltab-agent veiltab:appoint-auditor",
-    "close-period": "pnpm --filter veiltab-agent veiltab:close-period"
+    "close-period": "pnpm --filter veiltab-agent veiltab:close-period",
+    "trial-setup": "pnpm --filter veiltab-agent veiltab:trial-setup"
   }
 }

@@ -8,6 +8,7 @@
  *     settle(...)       claim payment after the dispute window
  *     setVeilTabAuditor(...) appoint the VeilTab revenue auditor (admin route only)
  *     closeVeilTabPeriod(...) close the VeilTab reporting period (admin route only)
+ *     setUpTrialClient(...)  open or refill one demo tab of the live trial (admin route only)
  *
  * These functions are NEVER registered as LLM-callable tools (`tools.ts` holds
  * only read-only tools). The price is FIXED by studio.toml — canonical
@@ -53,9 +54,10 @@ import {
 import { getWallet } from "@bnbagent/studio-runtime/wallet";
 import { type Address, getAddress, type Hex } from "viem";
 import { agentAccount } from "./veiltab/account.js";
-import { deployment, veilTabAbi } from "./veiltab/chain.js";
+import { chain, CUSDC, cTokenAbi, deployment, erc20Abi, USDC, veilTabAbi } from "./veiltab/chain.js";
 import { type VeilTabAgent, withRetry } from "./veiltab/service.js";
-import { clients, decryptHandles } from "./veiltab/zama.js";
+import { type Trial, TRIAL_VIEWER } from "./veiltab/trial.js";
+import { clients, decryptHandles, encryptU64, zamaSdk } from "./veiltab/zama.js";
 
 const MAX_UINT256 = (1n << 256n) - 1n;
 
@@ -559,4 +561,74 @@ export async function closeVeilTabPeriod(
     auditor: closed.args.auditor as Address,
     total: closed.args.total as Hex,
   };
+}
+
+/** Enough for a demo client's seven setup transactions at BSC testnet's 0.1 gwei. */
+const TRIAL_GAS = 500_000_000_000_000n;
+const TRIAL_DEPOSIT = 500_000_000n;
+const TRIAL_SHIELD = 2_000_000_000n;
+/** A demo tab with less credit than this gets another deposit: 100 cUSDC, over a thousand calls. */
+const TRIAL_REFILL_BELOW = 100_000_000n;
+
+export interface TrialSetup {
+  client: Address;
+  name: string;
+  credit: string;
+  steps: { step: string; tx: Hex }[];
+  remaining: number;
+}
+
+/**
+ * Open or refill the tab of one demo client and let the public viewer key read it. Fixed code: the only input is which of
+ * the fixed demo clients to work on. Amounts, addresses and functions are hard-wired, and a client that needs nothing
+ * costs nothing. Reached only from the secret-protected admin route, never from an LLM tool.
+ */
+export async function setUpTrialClient(agent: VeilTabAgent, trial: Trial, index: number): Promise<TrialSetup> {
+  const all = await trial.all();
+  const client = all[index];
+  if (!client) throw new Error(`no demo client ${index}`);
+  const address = client.account.address;
+  const { publicClient, walletClient } = clients(client.account);
+  const sdk = zamaSdk(client.account);
+  const steps: TrialSetup["steps"] = [];
+
+  try {
+    const [creditHandle, canRead] = await Promise.all([
+      agent.read<Hex>("creditOf", [address]),
+      sdk.delegations.isActive({ contractAddress: agent.tab, delegatorAddress: address, delegateAddress: TRIAL_VIEWER.address }),
+    ]);
+    let credit = 0n;
+    if (client.funded && BigInt(creditHandle) !== 0n) {
+      const clear = await withRetry("decrypt demo credit", () => decryptHandles(sdk, agent.tab, [creditHandle]), 5, 1000);
+      credit = BigInt(clear[creditHandle] ?? 0n);
+    }
+    const refill = client.funded && credit < TRIAL_REFILL_BELOW;
+
+    if ((refill || !canRead) && (await publicClient.getBalance({ address })) < TRIAL_GAS / 2n) {
+      steps.push({ step: "send gas", tx: await agent.sendGas(address, TRIAL_GAS) });
+    }
+    const send = async (step: string, to: Address, abi: typeof erc20Abi | typeof cTokenAbi | ReturnType<typeof veilTabAbi>, functionName: string, args: unknown[]) => {
+      const hash = await walletClient.writeContract({ address: to, abi: abi as ReturnType<typeof veilTabAbi>, functionName, args, account: client.account, chain });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      if (receipt.status !== "success") throw new Error(`demo client ${step} reverted: ${hash}`);
+      steps.push({ step, tx: hash });
+    };
+    if (refill) {
+      await send("mint test USDC", USDC, erc20Abi, "mint", [address, TRIAL_SHIELD]);
+      steps.push({ step: "shield", tx: (await sdk.createWrappedToken(CUSDC).shield(TRIAL_SHIELD)).txHash });
+      if (!(await publicClient.readContract({ address: CUSDC, abi: cTokenAbi, functionName: "isOperator", args: [address, agent.tab] }))) {
+        await send("let the tab pull cUSDC", CUSDC, cTokenAbi, "setOperator", [agent.tab, Math.floor(Date.now() / 1000) + 365 * 86_400]);
+      }
+      const enc = await encryptU64(sdk, TRIAL_DEPOSIT, agent.tab, address);
+      await send("deposit", agent.tab, agent.abi, "deposit", [enc.handle, enc.inputProof]);
+      credit += TRIAL_DEPOSIT;
+    }
+    if (!canRead) {
+      const { txHash } = await sdk.delegations.delegateDecryption({ contractAddress: agent.tab, delegateAddress: TRIAL_VIEWER.address });
+      steps.push({ step: "let the public viewer key read", tx: txHash });
+    }
+    return { client: address, name: client.name, credit: credit.toString(), steps, remaining: all.length - index - 1 };
+  } finally {
+    sdk.terminate?.();
+  }
 }
