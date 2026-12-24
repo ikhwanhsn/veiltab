@@ -36,6 +36,6 @@
     grid-template-columns: 1fr;
   }
   .statusbar--even > div {
-    grid-template-columns: 96px minmax(0, 1fr) !important;
+    grid-template-columns: 124px minmax(0, 1fr) !important;
   }
 }
