@@ -56,7 +56,7 @@ import {
 import { getWallet } from "@bnbagent/studio-runtime/wallet";
 import { type Abi, type Address, encodeFunctionData, getAddress, type Hex, keccak256, type LocalAccount } from "viem";
 import { agentAccount } from "./veiltab/account.js";
-import { chain, CUSDC, cTokenAbi, deployment, directoryListing, erc20Abi, USDC, veilTabAbi } from "./veiltab/chain.js";
+import { chain, CUSDC, cTokenAbi, deployment, directoryListing, erc20Abi, gasPriceOf, USDC, veilTabAbi } from "./veiltab/chain.js";
 import { type VeilTabAgent, withRetry } from "./veiltab/service.js";
 import { ACL, aclAbi, DEMO_AUDITOR, MAX_STEP_GAS, type Once, planSetup, type Setup, type SetupSnapshot, type SetupStep, TRIAL_GAS } from "./veiltab/setup.js";
 import { type Trial, TRIAL_VIEWER } from "./veiltab/trial.js";
@@ -517,7 +517,7 @@ export async function setVeilTabAuditor(auditor: Address): Promise<{ txHash: Hex
   const target = getAddress(auditor);
   const request = { address: tab, abi: veilTabAbi(), functionName: "setAuditor", args: [target], account } as const;
   await publicClient.simulateContract(request);
-  const gasPrice = await publicClient.getGasPrice();
+  const gasPrice = await gasPriceOf(publicClient);
   const txHash = await walletClient.writeContract({ ...request, chain: walletClient.chain, type: "legacy", gasPrice });
   const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
   if (receipt.status !== "success") throw new Error(`setAuditor reverted: ${txHash}`);
@@ -534,7 +534,7 @@ export async function listVeilTab(): Promise<{ txHash: Hex; registry: Address; t
   const { publicClient, walletClient } = clients(account);
   const request = { ...directoryListing(), account };
   await publicClient.simulateContract(request);
-  const gasPrice = await publicClient.getGasPrice();
+  const gasPrice = await gasPriceOf(publicClient);
   const txHash = await walletClient.writeContract({ ...request, chain: walletClient.chain, type: "legacy", gasPrice });
   const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
   if (receipt.status !== "success") throw new Error(`list reverted: ${txHash}`);

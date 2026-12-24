@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import type { Request } from "express";
 import type { Address, Hex } from "viem";
+import { gasPriceOf } from "./chain.js";
 import type { VeilTabAgent } from "./service.js";
 import { recall, remember } from "./store.js";
 
 /** BSC testnet: 8,000 blocks are one hour, and one log query covers them. */
 const HOUR_BLOCKS = 8_000n;
-/** What one charge costs, rounded up from the 0.93 to 0.97 million measured on contract v2. */
+/** About what one charge costs: 0.97 million measured, 1.03 for some first charges. */
 export const GAS_PER_CHARGE = 1_000_000n;
 
 export const LIMITS = {
@@ -100,8 +101,8 @@ export class Guard {
   gasLeft() {
     if (!this.gas || Date.now() - this.gasAt > 15_000) {
       this.gasAt = Date.now();
-      this.gas = Promise.all([this.agent.publicClient.getBalance({ address: this.agent.account.address }), this.agent.publicClient.getGasPrice()])
-        .then(([wei, price]) => ({ wei, chargesLeft: Number(wei / (GAS_PER_CHARGE * (price || 1n))) }))
+      this.gas = Promise.all([this.agent.publicClient.getBalance({ address: this.agent.account.address }), gasPriceOf(this.agent.publicClient)])
+        .then(([wei, price]) => ({ wei, chargesLeft: Number(wei / (GAS_PER_CHARGE * price)) }))
         .catch((e) => {
           this.gas = null;
           throw e;

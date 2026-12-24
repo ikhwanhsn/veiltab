@@ -1,4 +1,5 @@
 import "./app.css";
+import { bscTestnet } from "./chain.js";
 import "./trial.css";
 import { ZamaSDK, indexedDBStorage } from "@zama-fhe/sdk";
 import { bscTestnet as fheBscTestnet, type FheChain } from "@zama-fhe/sdk/chains";
@@ -23,7 +24,6 @@ import {
   type WalletClient,
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { bscTestnet } from "viem/chains";
 import { paidCall, secs, stageTracker } from "./paidCall.js";
 import { RUN } from "./recorded.js";
 import { esc, reportHtml } from "./report.js";
@@ -365,7 +365,11 @@ function fundStep(name: FundStep, state: "todo" | "active" | "done" | "failed", 
 }
 
 function fundAmounts() {
-  const read = (id: string) => parseUnits($<HTMLInputElement>(id).value || "0", 6);
+  // Text fields, because a number field shows 1,5 in some browser languages. Phones there may only offer a comma.
+  const read = (id: string) => {
+    const value = $<HTMLInputElement>(id).value.trim().replace(",", ".") || "0";
+    return /^(\d+\.?\d*|\.\d+)$/.test(value) ? parseUnits(value, 6) : -1n;
+  };
   return { shield: read("shield"), deposit: read("amount") };
 }
 
@@ -374,7 +378,7 @@ function fundHint() {
   const { shield, deposit } = fundAmounts();
   $("fund-hint").textContent =
     shield < 0n || deposit < 0n
-      ? "Enter amounts of zero or more."
+      ? "Enter amounts of zero or more, like 1.5."
       : shield === 0n
       ? "Nothing new to shield: the deposit comes from cUSDC already in your wallet and no amount is published."
       : shield === deposit
@@ -495,7 +499,7 @@ $("call").onclick = () =>
     try {
       const signature = await walletClient!.signMessage({ account: account as never, message });
       started = performance.now(); // the time you took to confirm is not the agent's
-      say("call", "Request sent. The agent usually answers in 8 to 15 s.", "wait");
+      say("call", "Request sent. The agent answers in about 8 s, or up to 30 s if it has just started.", "wait");
       const { status, body } = await paidCall("/veiltab/call", { client: addr(), target, requestId, signature, service: "preflight" }, (stage) => stages.enter(stage));
       outcome = status === 200 ? "served" : status === 402 ? "refused" : "failed";
       renderResult(status, performance.now() - started, body);

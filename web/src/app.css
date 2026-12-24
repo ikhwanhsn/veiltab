@@ -238,7 +238,7 @@
   color: var(--ink-3);
   opacity: 1;
 }
-.field input[type="number"] {
+.field input[inputmode="decimal"] {
   width: 110px;
 }
 .field em {
@@ -599,7 +599,7 @@ details pre {
   .field {
     flex: 1 1 100%;
   }
-  .field input[type="number"] {
+  .field input[inputmode="decimal"] {
     width: 100%;
   }
   .actions .btn {

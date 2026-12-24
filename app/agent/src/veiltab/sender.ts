@@ -8,7 +8,7 @@ import {
   type PublicClient,
   type TransactionReceipt,
 } from "viem";
-import { chain } from "./chain.js";
+import { chain, gasPriceOf } from "./chain.js";
 
 const POLL_MS = 250;
 const CONFIRM_TIMEOUT_MS = 30_000;
@@ -46,7 +46,7 @@ export class TxSender {
     const deadline = Date.now() + CONFIRM_TIMEOUT_MS;
     while (Date.now() < deadline) {
       const [gasPrice, estimate] = await Promise.all([
-        this.client.getGasPrice(),
+        gasPriceOf(this.client),
         isCall ? this.client.estimateContractGas({ ...call, account: this.account }) : 21_000n,
       ]);
       // Another charge for the same client can land first and make this one dearer than estimated. Unused gas is not paid for.

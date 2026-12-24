@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,10 +21,12 @@ import {
 } from "viem";
 import { agentAccount } from "./account.js";
 import { chain, CUSDC, deployment, type Deployment, relayUrls, veilTabAbi } from "./chain.js";
-import { PricePool } from "./pricePool.js";
+import { PriceBatches } from "./priceBatch.js";
+import { type EncryptedInput, PricePool } from "./pricePool.js";
 import { TransactionRevertedError, TxSender } from "./sender.js";
+import { recall, remember } from "./store.js";
 import { TRIAL_PRICES } from "./trial.js";
-import { clients, decryptHandles, encryptU64Background, zamaSdk } from "./zama.js";
+import { clients, decryptHandles, encryptManyBackground, zamaSdk } from "./zama.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_PRICE = 50_000n;
@@ -33,6 +36,10 @@ const DEFAULT_PRICE = 50_000n;
  */
 const REFILL_START_MS = 40_000;
 const REFILL_END_MS = 55_000;
+/** Ready demo prices kept in the shared cache for new instances, and how many of each an instance keeps for itself. */
+const SHARED_DEPTH = 8;
+const KEEP_LOCAL = 4;
+const SHARED_TTL_S = 7 * 86_400;
 
 export class RequestAlreadyChargedError extends Error {}
 
@@ -145,9 +152,38 @@ export class VeilTabAgent {
     return (await this.sender.send({ address: to, value })).transactionHash;
   }
 
-  private readonly pool = new PricePool((price) =>
-    encryptU64Background(this.sdk, price, this.tab, this.account.address),
-  );
+  private readonly batches = new PriceBatches((values) => encryptManyBackground(this.sdk, values, this.tab, this.account.address), knownPrices);
+  private readonly pool = new PricePool((price) => this.batches.one(price));
+  private readonly sharedPrices = (price: bigint) => `demo-prices:${this.tab}:${this.account.address}:${price}`;
+
+  /**
+   * A ready ciphertext of a public demo price that another instance made, for an instance that has none yet. Only demo
+   * prices are shared: the cache cannot rule out that two instances take the same one, which would show that two charges
+   * had the same price. For demo prices that is public anyway; a real client's ciphertext never leaves its instance.
+   */
+  private async takeShared(price: bigint): Promise<EncryptedInput | null> {
+    const ready = (await recall<EncryptedInput[]>(this.sharedPrices(price))) ?? [];
+    if (ready.length === 0) return null;
+    const [taken] = ready.splice(randomInt(ready.length), 1);
+    await remember(this.sharedPrices(price), ready, SHARED_TTL_S);
+    return taken!;
+  }
+
+  /** A price that is ready anywhere, before waiting for an encryption. */
+  private async takePrice(price: bigint, demo: boolean): Promise<{ enc: EncryptedInput; shared: boolean }> {
+    if (!this.pool.has(price) && this.batches.left(price) > 0) return { enc: await this.batches.one(price), shared: false };
+    const shared = demo && !this.pool.has(price) ? await this.takeShared(price) : null;
+    return shared ? { enc: shared, shared: true } : { enc: await this.pool.take(price), shared: false };
+  }
+
+  private async shareSpare(): Promise<void> {
+    for (const price of TRIAL_PRICES) {
+      if (this.batches.left(price) <= KEEP_LOCAL) continue;
+      const ready = (await recall<EncryptedInput[]>(this.sharedPrices(price))) ?? [];
+      const spare = this.batches.spare(price, SHARED_DEPTH - ready.length, KEEP_LOCAL);
+      if (spare.length > 0) await remember(this.sharedPrices(price), [...ready, ...spare], SHARED_TTL_S);
+    }
+  }
 
   /**
    * Top up the price pool on behalf of a request that started at `startedAt`. Hand the promise to
@@ -159,7 +195,7 @@ export class VeilTabAgent {
     const limit = new Promise<void>((r) => {
       timer = setTimeout(r, Math.max(0, startedAt + REFILL_END_MS - Date.now()));
     });
-    await Promise.race([this.pool.fill(knownPrices(), startedAt + REFILL_START_MS), limit]);
+    await Promise.race([this.pool.fill(knownPrices(), startedAt + REFILL_START_MS).then(() => this.shareSpare()), limit]);
     clearTimeout(timer);
   }
 
@@ -199,16 +235,17 @@ export class VeilTabAgent {
    * Idempotent per requestId: if this client's request was already charged (for example the
    * outcome decryption failed last time), the existing charge is reused instead of charging twice.
    * `onStage` reports real progress (encrypting, charging, decrypting) for streaming clients.
+   * `demoPrice` is set for demo clients only.
    */
   async charge(
     client: Address,
     requestId: Hex,
     onStage: (stage: ChargeStage, detail?: Record<string, unknown>) => void = () => {},
-    price = priceFor(client),
+    demoPrice?: bigint,
   ): Promise<Charge & { ok: boolean; timings: Record<string, number> }> {
     const t0 = Date.now();
     const timings: Record<string, number> = {};
-    const charge = await this.chargeOnce(client, price, requestId, onStage, () => {
+    const charge = await this.chargeOnce(client, demoPrice ?? priceFor(client), demoPrice !== undefined, requestId, onStage, () => {
       timings.encrypt = Date.now() - t0;
     });
     const { txHash, okHandle } = charge;
@@ -234,6 +271,7 @@ export class VeilTabAgent {
   private async chargeOnce(
     client: Address,
     price: bigint,
+    demo: boolean,
     requestId: Hex,
     onStage: (stage: ChargeStage, detail?: Record<string, unknown>) => void,
     onEncrypted: () => void,
@@ -245,7 +283,7 @@ export class VeilTabAgent {
       onStage("charging");
       return { ...(await running.charge), resumed: true };
     }
-    const charge = this.sendCharge(client, price, requestId, onStage, onEncrypted).finally(() => this.charging.delete(key));
+    const charge = this.sendCharge(client, price, demo, requestId, onStage, onEncrypted).finally(() => this.charging.delete(key));
     this.charging.set(key, { client, charge });
     return charge;
   }
@@ -253,15 +291,13 @@ export class VeilTabAgent {
   private async sendCharge(
     client: Address,
     price: bigint,
+    demo: boolean,
     requestId: Hex,
     onStage: (stage: ChargeStage, detail?: Record<string, unknown>) => void,
     onEncrypted: () => void,
   ): Promise<Charge> {
     onStage("encrypting");
-    const [chargedFor, enc] = await Promise.all([
-      this.read<Address>("chargedRequest", [requestId]),
-      this.pool.take(price),
-    ]);
+    const [chargedFor, { enc, shared }] = await Promise.all([this.read<Address>("chargedRequest", [requestId]), this.takePrice(price, demo)]);
     onEncrypted();
     if (BigInt(chargedFor) !== 0n) {
       this.pool.put(price, enc);
@@ -274,8 +310,10 @@ export class VeilTabAgent {
       if (!charged) throw new Error(`no Charged event in ${hash}`);
       return { txHash: hash, okHandle: charged.args.ok as Hex, block, resumed: false };
     } catch (e) {
-      if (!(e instanceof RequestAlreadyChargedError || e instanceof TransactionRevertedError)) throw e;
-      return this.resumeCharge(client, requestId);
+      if (e instanceof RequestAlreadyChargedError || e instanceof TransactionRevertedError) return this.resumeCharge(client, requestId);
+      if (!shared) throw e;
+      console.warn("[veiltab] a shared price was not accepted, encrypting a new one", (e as Error).message);
+      return this.sendCharge(client, price, false, requestId, onStage, () => {});
     }
   }
 

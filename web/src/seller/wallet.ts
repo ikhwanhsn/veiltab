@@ -4,7 +4,7 @@ import { createConfig } from "@zama-fhe/sdk/viem";
 import { web } from "@zama-fhe/sdk/web";
 import { type Account, type Address, createPublicClient, createWalletClient, custom, type Hex, http, type WalletClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { bscTestnet } from "viem/chains";
+import { bscTestnet } from "../chain.js";
 import { connectAccount, injectedWallet, RPC } from "../wallet";
 
 const KEY_SLOT = "veiltab-test-seller";

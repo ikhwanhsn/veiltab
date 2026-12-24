@@ -11,6 +11,8 @@ import {
 import { CHAIN_ID } from "./protocol.js";
 
 const POLL_MS = 250;
+/** BNB Chain's testnet nodes reject less than this. Other nodes sometimes suggest half of it, and such a transaction can wait half a minute. */
+const MIN_GAS_PRICE = 100_000_000n;
 const CONFIRM_TIMEOUT_MS = 30_000;
 const MAX_NONCE_TRIES = 8;
 /** How long the last nonce sent here outranks the node's pending count, which can lag behind a load balancer. */
@@ -39,7 +41,7 @@ export class TxSender {
     const deadline = Date.now() + CONFIRM_TIMEOUT_MS;
     while (Date.now() < deadline) {
       const [gasPrice, gas] = await Promise.all([
-        this.client.getGasPrice(),
+        this.client.getGasPrice().then((suggested) => (suggested > MIN_GAS_PRICE ? suggested : MIN_GAS_PRICE)),
         this.client.estimateContractGas({ ...call, account: this.account }),
       ]);
       const sent = this.queue.then(() => this.broadcast({ to: call.address, data, gas, gasPrice }));

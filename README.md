@@ -69,7 +69,7 @@ The auditor's total is released only if at least three clients paid in that peri
 - **You trust the seller up to your credit.** The contract doesn't enforce your maximum price; the seller package does. You can see an overcharge in your own total. Keep the tab small.
 - **Addresses, timing and call counts are public.** So is the amount of USDC you wrap.
 - **An auditor can learn more over time.** With the same few clients, several reports can be enough to work out prices.
-- **A call usually takes 8 to 15 seconds.** Zama's decryption is most of it.
+- **A call takes about 8 seconds, or up to half a minute when the agent has just started.** Zama's decryption is about 7 of them.
 
 More in [Security](https://veiltab.vercel.app/security).
 

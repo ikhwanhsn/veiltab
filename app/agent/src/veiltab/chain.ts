@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type Abi, type Address, getAddress, maxUint256, parseAbi } from "viem";
+import { type Abi, type Address, type Client, getAddress, maxUint256, parseAbi, type PublicClient } from "viem";
+import { getGasPrice } from "viem/actions";
 import { bscTestnet } from "viem/chains";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -9,7 +10,15 @@ export const sharedDir = resolve(
   process.env.VEILTAB_SHARED_DIR ?? resolve(here, "../../../../shared"),
 );
 
-export const chain = bscTestnet;
+/** BNB Chain's testnet nodes reject less than this. Other nodes sometimes suggest half of it, and such a transaction can wait half a minute. */
+export const MIN_GAS_PRICE = 100_000_000n;
+const atLeastMinimum = (suggested: bigint) => (suggested > MIN_GAS_PRICE ? suggested : MIN_GAS_PRICE);
+export const gasPriceOf = (client: Pick<PublicClient, "getGasPrice">): Promise<bigint> => client.getGasPrice().then(atLeastMinimum);
+
+export const chain = {
+  ...bscTestnet,
+  fees: { maxPriorityFeePerGas: async ({ client }: { client: { request: unknown } }) => atLeastMinimum(await getGasPrice(client as Client)) },
+};
 export const rpcUrl =
   process.env.VEILTAB_RPC_URL ?? "https://bsc-testnet-rpc.publicnode.com";
 
