@@ -64,7 +64,7 @@ The home page and the dApp make a real paid call for a visitor who has no wallet
 - **The client view is decrypted in the visitor's browser.** Each demo client has delegated its decryption rights on the tab to a public viewer key, through Zama's on-chain access list. That key can read, and cannot sign calls or move money.
 - **Four demo clients have credit and pay one of two prices; the fifth has an empty tab** and shows a refused call. Demo prices are public.
 - **When a live call is not possible**, the page says why and opens the last real demo call from the chain, or a recorded one if there is none.
-- **Setup and top-up are one command**, `pnpm trial-setup`. It opens missing demo tabs, refills any below 100 cUSDC and changes nothing else. The first run costs the agent about 0.0025 tBNB.
+- **The agent sets the trial up itself after a deploy**, see [First setup](#first-setup). Topping up is a command, `pnpm trial-setup`: it refills demo tabs below 100 cUSDC, opens any that are missing and changes nothing else.
 
 **A limit to know:** demo clients count towards the auditor's minimum of three paying clients, and their prices and call counts are public. An auditor can subtract them. While demo clients share a contract with real ones, the minimum protects a real client less than it seems. A seller with real customers should run a trial on its own contract.
 
@@ -171,13 +171,13 @@ A running total is as revealing as its steps: its change around one charge is th
 
 A former auditor keeps the reports it already has. The agent knows every price and could always disclose them off-chain. On testnet the demo auditor key is public, so its reports are too.
 
-Both actions are fixed code, `setVeilTabAuditor()` and `closeVeilTabPeriod()` in [`app/agent/src/signing.ts`](../app/agent/src/signing.ts). The only ways to reach them over HTTP are `POST /veiltab/admin/auditor` and `POST /veiltab/admin/close-period` with `Authorization: Bearer $VEILTAB_ADMIN_SECRET`; the bearer is compared in constant time, and if the secret is unset the routes return 404. They are not LLM or MCP tools. The agent checks the number of paying clients first and leaves the period open if there are too few. Locally, `pnpm --filter veiltab-agent veiltab:books auditor <addr>` and `veiltab:books close-period` do the same with the keystore.
+Both actions are fixed code, `setVeilTabAuditor()` and `closeVeilTabPeriod()` in [`app/agent/src/signing.ts`](../app/agent/src/signing.ts). The agent appoints the demo auditor once by itself ([First setup](#first-setup)). Otherwise the only ways to reach them over HTTP are `POST /veiltab/admin/auditor` and `POST /veiltab/admin/close-period` with `Authorization: Bearer $VEILTAB_ADMIN_SECRET`; the bearer is compared in constant time, and if the secret is unset the routes return 404. They are not LLM or MCP tools. The agent checks the number of paying clients first and leaves the period open if there are too few. Locally, `pnpm --filter veiltab-agent veiltab:books auditor <addr>` and `veiltab:books close-period` do the same with the keystore.
 
 ```bash
-# both ask for the admin secret in a hidden prompt
-pnpm appoint-auditor                  # the public demo auditor, or --auditor 0x…
+# each asks for the admin secret in a hidden prompt
+pnpm appoint-auditor --auditor 0x…    # replace the demo auditor that the agent appointed at first setup
 pnpm close-period                     # once 3 clients have paid and the period is a day old
-pnpm list-agent                       # put this agent in the seller directory, or renew it (every 90 days)
+pnpm list-agent                       # renew the directory listing (every 90 days), or write a new endpoint
 ```
 
 The listing is fixed code too, `listVeilTab()` behind `POST /veiltab/admin/list`. Registry, name, endpoint and identity come from [`shared/deployments/`](../shared/deployments), and the request body is ignored.
@@ -298,6 +298,22 @@ Prices are cUSDC base units (6 decimals): 50000 = 0.05 cUSDC per call.
 
 The A2A / ERC-8183 faces of the Studio agent run only under `bag dev` / `bag deploy`; the hosted function serves the VeilTab HTTP API.
 
+### First setup
+
+After a deploy the agent finishes its own setup, without a key or a terminal. It does each of these once, and only if the chain shows it hasn't been done:
+
+- open the tabs of the demo clients and let the public viewer key read them;
+- appoint the demo auditor, only while there is no auditor;
+- list itself in the directory, only while it has no listing. An expired listing is left alone.
+
+It runs as `continueSetup()` in [`app/agent/src/signing.ts`](../app/agent/src/signing.ts), after the response to a `GET /veiltab/warm`, which every page sends. Each run continues where the last one stopped. [/status](https://veiltab.vercel.app/status) shows the progress until it is finished. No request value, LLM or MCP tool reaches it.
+
+- **No double sends.** Each step is decided from one block and signed for the exact wallet nonce at that block. If two server instances try the same step, the network accepts one.
+- **A limit on gas.** A demo client is given 0.0005 tBNB once, and only while it has never sent a transaction. Appointing and listing get at most 3 tries each, counted on-chain. Setup waits when gas costs more than 0.3 gwei. In total it can spend at most about 0.0033 tBNB. A full run on a local copy of BSC testnet took 0.0025 tBNB, most of it the demo clients' gas money.
+- **It gives up.** After 5 failures a deployment stops trying, and the status page says so. The next deploy tries again, within the same on-chain limits. This count is kept in Vercel's shared cache, which can lose it; the gas limits don't depend on it.
+
+It never replaces an auditor, closes a period, withdraws, refills a demo tab or renews a listing. Those need the admin commands.
+
 ### Moving to another address
 
 1. Add the domain to the Vercel project and leave the old one attached, so that existing links keep working.
@@ -308,7 +324,7 @@ The A2A / ERC-8183 faces of the Studio agent run only under `bag dev` / `bag dep
 
 ### Keeping the agent warm
 
-An idle function is shut down, and the next caller waits about 22 s. A free outside scheduler such as [cron-job.org](https://cron-job.org) keeps an instance ready: one job, `GET /veiltab/warm` on the live address, every 5 minutes. It needs no key, sends no transaction and spends no gas. Measured on production on 23 Dec 2026: after 5 minutes without a call the agent answered at once (6 of 6), after 10 minutes in 0 to 3 s (2 of 2), and after 15 minutes it had been shut down and took 22 s (2 of 2). [`keep-warm.yml`](../.github/workflows/keep-warm.yml) is only a backup, because GitHub runs its schedule hours apart. Vercel Hobby includes 4 CPU hours a month and a cold start uses many CPU seconds, so check Vercel's usage page after a few days.
+An idle function is shut down, and the next caller waits about 22 s. A free outside scheduler such as [cron-job.org](https://cron-job.org) keeps an instance ready: one job, `GET /veiltab/warm` on the live address, every 5 minutes. It needs no key. It sends no transaction once the [first setup](#first-setup) is finished. Measured on production on 23 Dec 2026: after 5 minutes without a call the agent answered at once (6 of 6), after 10 minutes in 0 to 3 s (2 of 2), and after 15 minutes it had been shut down and took 22 s (2 of 2). [`keep-warm.yml`](../.github/workflows/keep-warm.yml) is only a backup, because GitHub runs its schedule hours apart. Vercel Hobby includes 4 CPU hours a month and a cold start uses many CPU seconds, so check Vercel's usage page after a few days.
 
 ## Demo script (3 minutes)
 

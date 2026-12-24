@@ -7,6 +7,7 @@ import { type Address, getAddress, type Hex, isAddress, isHex, toHex, verifyMess
 import { CUSDC, USDC } from "./chain.js";
 import { admit, Guard, type Refusal } from "./limits.js";
 import { chargeId, RequestAlreadyChargedError, requestMessage, VeilTabAgent } from "./service.js";
+import { planSetup, Setup, trialDone } from "./setup.js";
 import { recordWarmUp, statusReport } from "./status.js";
 import { Trial, TRIAL_VIEWER, type TrialClient } from "./trial.js";
 import { doWork, isService, type Service, SERVICES } from "./work.js";
@@ -34,9 +35,11 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
   let agent: VeilTabAgent | null = null;
   let guard: Guard | null = null;
   let trial: Trial | null = null;
+  let setup: Setup | null = null;
   const getAgent = () => (agent ??= createAgent());
   const getGuard = () => (guard ??= new Guard(getAgent()));
   const getTrial = () => (trial ??= new Trial(getAgent()));
+  const getSetup = () => (setup ??= new Setup(getAgent(), getTrial()));
 
   router.get("/", (_req, res) => {
     try {
@@ -76,7 +79,7 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
     const cold = !agent?.ready;
     try {
       const a = getAgent();
-      refillAfter(res, a, started);
+      setUpAfter(res, refillAfter(res, a, started), started);
       await a.warm();
       const ms = Date.now() - started;
       waitUntil(recordWarmUp({ at: started, cold, ms }));
@@ -126,7 +129,7 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
     try {
       const t = getTrial();
       const addresses = await t.addresses();
-      const [use, ready, last] = await Promise.all([getGuard().usage(null, addresses), trialReady(addresses[0]!), t.last()]);
+      const [use, ready, last] = await Promise.all([getGuard().usage(null, addresses), trialReady(), t.last()]);
       const refusal = ready ? admit("trial", use) : NOT_SET_UP;
       res.set("cache-control", "no-store").json({
         available: refusal === null,
@@ -134,6 +137,7 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
         tab: getAgent().tab,
         agent: getAgent().account.address,
         viewer: TRIAL_VIEWER.address,
+        setup: ready ? "done" : (await getSetup().progress()).state,
         last,
       });
     } catch (e) {
@@ -156,7 +160,7 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
       const t = getTrial();
       const g = getGuard();
       const addresses = await t.addresses();
-      const refusal = !(await trialReady(addresses[0]!)) ? NOT_SET_UP : (admit("trial", await g.usage(null, addresses)) ?? (await g.visitor(req)));
+      const refusal = !(await trialReady()) ? NOT_SET_UP : (admit("trial", await g.usage(null, addresses)) ?? (await g.visitor(req)));
       if (refusal) {
         turnAway(res, refusal);
         return;
@@ -177,18 +181,39 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
     try {
       const a = getAgent();
       const t = getTrial();
-      const report = await statusReport(a, getGuard(), t, await trialReady((await t.addresses())[0]!), { read: a.read.bind(a), address: a.tab, agent: a.account.address });
+      const report = await statusReport(a, getGuard(), t, await trialReady(), await getSetup().progress(), { read: a.read.bind(a), address: a.tab, agent: a.account.address });
       res.set("cache-control", "public, max-age=0, s-maxage=10").json(report);
     } catch (e) {
       fail(res, 503, "status unavailable", e);
     }
   });
 
-  let setUp = false;
-  /** Whether the demo tabs exist on this contract. Once true it stays true: a demo tab cannot be closed from outside. */
-  async function trialReady(firstClient: Address): Promise<boolean> {
-    setUp ||= BigInt(await getAgent().read<Hex>("creditOf", [firstClient])) !== 0n;
-    return setUp;
+  let trialOpen = false;
+  /** Whether every demo client can be used. Once true it stays true: a demo tab cannot be closed from outside. */
+  async function trialReady(): Promise<boolean> {
+    trialOpen ||= trialDone(await getSetup().read(5_000));
+    return trialOpen;
+  }
+
+  let setupDone = false;
+  /**
+   * Continues the one-time setup in the time a warm-up leaves over, after its response. Anyone may cause this, as often as
+   * they like: nothing from the request reaches it, and signing.ts is not even loaded once the chain shows it is done.
+   */
+  function setUpAfter(res: Response, poolFull: Promise<void>, startedAt: number) {
+    if (setupDone) return;
+    const endBy = startedAt + SETUP_END_MS;
+    waitUntil(
+      new Promise<void>((r) => res.once("close", r))
+        .then(async () => {
+          const { done, next } = planSetup(await getSetup().read(5_000));
+          setupDone = done && !next;
+          if (!next || !(await getSetup().mayTry())) return;
+          const { continueSetup } = await import("../signing.js");
+          await continueSetup(getSetup(), { startBy: startedAt + SETUP_START_MS, endBy, poolFull });
+        })
+        .catch((e) => console.warn("[veiltab] setup did not run", (e as Error).message)),
+    );
   }
 
   /**
@@ -399,9 +424,12 @@ interface Job {
 }
 
 const FUND_WITH = "deposit cUSDCMock into the tab (POST deposit via the client CLI)";
-const NOT_SET_UP: Refusal = { status: 503, code: "not_set_up", error: "The live trial has not been set up on this contract yet.", retryAfter: 3600 };
+const NOT_SET_UP: Refusal = { status: 503, code: "not_set_up", error: "The live trial is not ready on this contract yet.", retryAfter: 3600 };
 /** How long after a charge the same request can still be fetched: ten minutes of BSC testnet blocks. */
 const RESUME_BLOCKS = 1_350n;
+/** Setup starts no step after the first and waits for nothing after the second; the invocation ends at 60 s. */
+const SETUP_START_MS = 45_000;
+const SETUP_END_MS = 54_000;
 
 function turnAway(res: Response, r: Refusal) {
   res.status(r.status).set("retry-after", String(r.retryAfter)).json({ error: r.error, code: r.code, retryAfterSeconds: r.retryAfter });
@@ -417,10 +445,8 @@ function fail(res: Response, status: number, error: string, e: unknown, extra: R
 }
 
 /** Keep a serverless instance running after the response until the price pool is topped up. */
-function refillAfter(res: Response, agent: VeilTabAgent, startedAt: number) {
-  waitUntil(
-    new Promise<void>((r) => res.once("close", r))
-      .then(() => agent.refill(startedAt))
-      .catch((e) => console.warn("[veiltab] refill failed", e)),
-  );
+function refillAfter(res: Response, agent: VeilTabAgent, startedAt: number): Promise<void> {
+  const filled = new Promise<void>((r) => res.once("close", r)).then(() => agent.refill(startedAt)).catch((e) => console.warn("[veiltab] refill failed", e));
+  waitUntil(filled);
+  return filled;
 }

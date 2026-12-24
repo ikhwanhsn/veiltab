@@ -1,6 +1,7 @@
 import type { Address, Hex } from "viem";
 import { admit, GAS_PER_CHARGE, gasLevel, type Guard, LIMITS } from "./limits.js";
 import type { VeilTabAgent } from "./service.js";
+import type { SetupProgress } from "./setup.js";
 import { appendTo, recall } from "./store.js";
 import type { Trial } from "./trial.js";
 
@@ -25,7 +26,7 @@ const startedAt = Date.now();
  * The public status report. Every figure is read from the chain or was measured by this agent. Call times come from demo
  * calls only: whether a customer's call was covered is private, and its duration would hint at it.
  */
-export async function statusReport(agent: VeilTabAgent | null, guard: Guard, trial: Trial, trialReady: boolean, tab: { read: VeilTabAgent["read"]; address: Address; agent: Address }) {
+export async function statusReport(agent: VeilTabAgent | null, guard: Guard, trial: Trial, trialReady: boolean, setup: SetupProgress, tab: { read: VeilTabAgent["read"]; address: Address; agent: Address }) {
   const [gas, usage, block, openedAt, minPeriod, reports, auditor, recent, warmUps, trialAddresses] = await Promise.all([
     guard.gasLeft(),
     guard.charges(),
@@ -53,6 +54,7 @@ export async function statusReport(agent: VeilTabAgent | null, guard: Guard, tri
     gas: { tbnb: gas.wei.toString(), chargesLeft: gas.chargesLeft, gasPerCharge: GAS_PER_CHARGE.toString(), level: gasLevel(gas.chargesLeft), warnBelow: LIMITS.warnBelow },
     lastHour: { charges: usage.clients.length, demo: usage.clients.filter((c) => demo.has(c)).length, limits: { demo: LIMITS.trialPerHour, other: LIMITS.directPerHour, perClient: LIMITS.clientPerHour } },
     trialReady,
+    setup,
     taking: { demo: trialReady && admit("trial", use) === null, other: admit("direct", use) === null },
     demoCalls: recent.map(({ at, chargeTx, covered, timings }) => ({ at, chargeTx, covered, timings })),
     period: {

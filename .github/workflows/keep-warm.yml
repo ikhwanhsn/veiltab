@@ -1,7 +1,8 @@
 name: keep-warm
 
 # A backup only: GitHub runs this schedule hours apart. The regular warm-up is an outside scheduler that opens
-# /veiltab/warm every 5 minutes (README, "Keeping the agent warm"). Warming sends no transaction and spends no gas.
+# /veiltab/warm every 5 minutes (README, "Keeping the agent warm"). Warming spends no gas, except
+# that it carries on the agent's one-time first setup until that is finished.
 # The run fails when the agent's gas wallet is low, so GitHub e-mails the owner before calls stop.
 on:
   schedule:
