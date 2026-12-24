@@ -244,7 +244,7 @@ function mount(root: HTMLElement) {
     proof.dataset.tone = failed ? "bad" : "ok";
     proof.innerHTML = failed
       ? "Some values could not be read just now. The call itself was made; its transaction is above."
-      : `The client column was decrypted in this browser for ${r.name}. Black bars are values that the reader has no access to on-chain, checked just now.`;
+      : `The client column was decrypted in this browser for ${r.name}. Red seals are values that the reader has no access to on-chain, checked just now.`;
   }
 
   run.onclick = () => void go(false);
@@ -282,7 +282,7 @@ function mount(root: HTMLElement) {
 const viewRow = (id: string, title: string, note: string, cells: [string, string, string, string]) =>
   `<tr><th scope="row">${title}<small>${note}</small></th>${["public", "client", "agent", "auditor"].map((who, i) => `<td data-label="${who[0]!.toUpperCase()}${who.slice(1)}" data-cell="${id}-${who}">${cells[i]}</td>`).join("")}</tr>`;
 const sealed = (h?: Hex) => (h ? `<span class="seal" title="On-chain handle ${esc(h)}">${esc(h.slice(0, 10))}…</span>` : `<span class="seal">sealed</span>`);
-/** A readable value. With a place in the row order, its black bar lifts when it appears. */
+/** A readable value. With a place in the row order, the marker runs over it when it appears. */
 const clear = (text: string, order?: number) => `<span class="clear${order === undefined ? "" : " lift"}"${order ? ` style="--lift-delay:${order * 160}ms"` : ""}>${esc(text)}</span>`;
 const units = (v: bigint | string) => {
   const n = BigInt(v);

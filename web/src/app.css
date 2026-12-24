@@ -25,6 +25,12 @@
   grid-column: 2;
   grid-row: 1 / span 2;
 }
+.dapp__head:has(.art) > h1 {
+  align-self: end;
+}
+.dapp__head:has(.art) > .lede {
+  align-self: start;
+}
 
 /* Status: three ticket stubs torn along their perforations. */
 .statusbar {

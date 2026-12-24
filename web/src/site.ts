@@ -127,6 +127,28 @@ function scenes() {
   live.forEach((el) => io.observe(el));
 }
 
+/**
+ * Visual reactions only: this watches what a page already renders and adds a class for a moment. A table row that was
+ * not there before is marked, and the tab's bill takes a knock when a verdict lands. It never calls the payment code.
+ */
+function reactions() {
+  for (const body of document.querySelectorAll<HTMLElement>("#events tbody, #clients, #reports, #calls")) {
+    const whole = body.id !== "clients" && body.id !== "reports";
+    let seen: Set<string> | null = null;
+    new MutationObserver(() => {
+      const rows = [...body.querySelectorAll("tr")].filter((tr) => !tr.querySelector("td[colspan]"));
+      const keys = rows.map((tr) => (whole ? tr.textContent : [...tr.cells].slice(0, 2).map((c) => c.textContent).join("|")) ?? "");
+      if (seen) rows.forEach((tr, i) => tr.classList.toggle("is-new", !seen!.has(keys[i]!)));
+      if (rows.length) seen = new Set(keys);
+    }).observe(body, { childList: true });
+  }
+  const bill = document.querySelector<HTMLElement>(".tabsheet");
+  const result = document.querySelector("#result");
+  if (!bill || !result) return;
+  bill.addEventListener("animationend", (e) => e.target === bill && bill.classList.remove("is-hit"));
+  new MutationObserver(() => result.querySelector(".result__verdict") && bill.classList.add("is-hit")).observe(result, { childList: true });
+}
+
 function toc() {
   const links = [...document.querySelectorAll<HTMLAnchorElement>(".toc a")];
   if (!links.length || !("IntersectionObserver" in window)) return;
@@ -163,6 +185,7 @@ copyButtons();
 statement();
 board();
 scenes();
+reactions();
 toc();
 
 /**
