@@ -18,6 +18,7 @@ interface Receipt {
 interface TrialInfo {
   available: boolean;
   reason: string | null;
+  setup: "done" | "in_progress" | "waiting_gas" | "stopped";
   tab: Hex;
   agent: Hex;
   last: Receipt | null;
@@ -128,8 +129,13 @@ function mount(root: HTMLElement) {
   const REASONS: Record<string, string> = {
     low_gas: "Live calls are paused: the agent's gas wallet needs a top-up.",
     busy: "Live calls have reached their limit for this hour.",
-    not_set_up: "The live trial is not switched on yet.",
   };
+  const SETUP: Record<string, string> = {
+    in_progress: "The live trial is being set up. The agent is opening its demo tabs on-chain. Come back in a while to try it.",
+    waiting_gas: "The live trial is being set up, but it is waiting for gas.",
+    stopped: "The live trial is not set up: the agent's automatic setup stopped before it was finished.",
+  };
+  const reason = (code: string | null) => (code === "not_set_up" ? SETUP[info?.setup ?? ""] : REASONS[code ?? ""]);
 
   async function go(refused: boolean) {
     const address = target.value.trim();
@@ -155,7 +161,7 @@ function mount(root: HTMLElement) {
       if (body.code) {
         part("receipt").hidden = true;
         await load().catch(() => {});
-        await fallBack(body.code === "visitor_limit" ? `${esc(body.error)} You can make another in about ${Math.ceil(body.retryAfterSeconds / 60)} min.` : (REASONS[body.code] ?? esc(body.error)));
+        await fallBack(body.code === "visitor_limit" ? `${esc(body.error)} You can make another in about ${Math.ceil(body.retryAfterSeconds / 60)} min.` : (reason(body.code) ?? esc(body.error)));
         return;
       }
       if (status !== 200 && status !== 402) throw new Error(body.error);
@@ -257,8 +263,8 @@ function mount(root: HTMLElement) {
   void load().then(
     async (t) => {
       if (!t.available) {
-        setState("bad", "Live calls paused");
-        await fallBack(REASONS[t.reason ?? ""] ?? "Live calls are paused right now.");
+        setState("bad", t.reason !== "not_set_up" ? "Live calls paused" : t.setup === "stopped" ? "Not set up" : "Being set up");
+        await fallBack(reason(t.reason) ?? "Live calls are paused right now.");
         return;
       }
       run.disabled = refuse.disabled = false;

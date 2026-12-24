@@ -10,6 +10,7 @@
  *     closeVeilTabPeriod(...) close the VeilTab reporting period (admin route only)
  *     listVeilTab()          list this agent's tab in the seller directory (admin route only)
  *     setUpTrialClient(...)  open or refill one demo tab of the live trial (admin route only)
+ *     continueSetup(...)     the one-time setup after a deploy: demo tabs, demo auditor, listing (no request input)
  *
  * These functions are NEVER registered as LLM-callable tools (`tools.ts` holds
  * only read-only tools). The price is FIXED by studio.toml — canonical
@@ -53,12 +54,13 @@ import {
   resolveSellerPolicy,
 } from "@bnbagent/studio-runtime/policy";
 import { getWallet } from "@bnbagent/studio-runtime/wallet";
-import { type Address, getAddress, type Hex } from "viem";
+import { type Abi, type Address, encodeFunctionData, getAddress, type Hex, keccak256, type LocalAccount } from "viem";
 import { agentAccount } from "./veiltab/account.js";
 import { chain, CUSDC, cTokenAbi, deployment, directoryListing, erc20Abi, USDC, veilTabAbi } from "./veiltab/chain.js";
 import { type VeilTabAgent, withRetry } from "./veiltab/service.js";
+import { ACL, aclAbi, DEMO_AUDITOR, MAX_STEP_GAS, type Once, planSetup, type Setup, type SetupSnapshot, type SetupStep, TRIAL_GAS } from "./veiltab/setup.js";
 import { type Trial, TRIAL_VIEWER } from "./veiltab/trial.js";
-import { clients, decryptHandles, encryptU64, zamaSdk } from "./veiltab/zama.js";
+import { clients, decryptHandles, encryptU64, encryptU64Background, zamaSdk } from "./veiltab/zama.js";
 
 const MAX_UINT256 = (1n << 256n) - 1n;
 
@@ -581,8 +583,6 @@ export async function closeVeilTabPeriod(
   };
 }
 
-/** Enough for a demo client's seven setup transactions at BSC testnet's 0.1 gwei. */
-const TRIAL_GAS = 500_000_000_000_000n;
 const TRIAL_DEPOSIT = 500_000_000n;
 const TRIAL_SHIELD = 2_000_000_000n;
 /** A demo tab with less credit than this gets another deposit: 100 cUSDC, over a thousand calls. */
@@ -649,4 +649,152 @@ export async function setUpTrialClient(agent: VeilTabAgent, trial: Trial, index:
   } finally {
     sdk.terminate?.();
   }
+}
+
+const MAX_UINT64 = (1n << 64n) - 1n;
+const NONCE_POLL_MS = 400;
+let settingUp = false;
+/** Encrypting a deposit can outlast one invocation; the next one on this instance picks up the same work. */
+const encryptedDeposits = new Map<Address, ReturnType<typeof encryptU64Background>>();
+
+/**
+ * The one-time setup after a deploy, continued from wherever the chain says it stands: open the demo clients' tabs, appoint
+ * the demo auditor while there is none, and list this agent while it is not listed. Fixed code: every address and amount
+ * comes from checked-in files and nothing from a request. The caller only says when to stop. It never replaces an auditor,
+ * closes a period, withdraws, refills a demo tab or renews a listing; those stay behind the admin routes.
+ *
+ * Safe to start at any moment and on several instances at once; see setup.ts for what prevents a double send and what
+ * bounds the gas. It steps aside for paid calls and leaves encryption until `poolFull`, so visitors do not wait for it.
+ */
+export async function continueSetup(setup: Setup, time: { startBy: number; endBy: number; poolFull: Promise<unknown> }): Promise<void> {
+  if (settingUp || !(await setup.mayTry())) return;
+  settingUp = true;
+  let release: Awaited<ReturnType<Setup["claim"]>> = null;
+  try {
+    release = await setup.claim(Math.max(1_000, time.endBy - Date.now()));
+    if (!release) return;
+    const paid = new Set<Once>();
+    const failed = new Set<Once | number>();
+    while (Date.now() < time.startBy) {
+      if (setup.agent.busy) {
+        await sleep(NONCE_POLL_MS);
+        continue;
+      }
+      const snapshot = await setup.read();
+      const { next } = planSetup(snapshot, paid, failed);
+      if (!next) return;
+      let result: Awaited<ReturnType<typeof runSetupStep>>;
+      try {
+        result = await runSetupStep(setup, snapshot, next, time);
+      } catch (e) {
+        console.error(`[veiltab] setup step ${next.do} failed:`, (e as Error).message);
+        failed.add("once" in next ? next.once : "client" in next ? next.client : next.do);
+        await setup.failed();
+        continue;
+      }
+      if (result === "timeout") return;
+      if (result === "lost") {
+        await sleep(NONCE_POLL_MS);
+        continue;
+      }
+      if (next.do === "count" && next.value !== MAX_UINT256) paid.add(next.once);
+      if (next.do === "auditor" || next.do === "list") paid.delete(next.do);
+      console.log(`[veiltab] setup: ${next.do}${"client" in next ? ` client ${next.client}` : ""} ${result}`);
+    }
+  } catch (e) {
+    console.error("[veiltab] setup stopped early:", (e as Error).message);
+    await setup.failed();
+  } finally {
+    settingUp = false;
+    await release?.();
+  }
+}
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** The transaction hash once mined, "lost" if another transaction took the nonce, "timeout" if the time ran out. */
+async function runSetupStep(setup: Setup, s: SetupSnapshot, step: SetupStep, time: { endBy: number; poolFull: Promise<unknown> }): Promise<Hex | "lost" | "timeout"> {
+  const { agent, trial } = setup;
+  const send = (from: LocalAccount, nonce: number, to: Address, tx: { data?: Hex; value?: bigint }, maxGas?: bigint) =>
+    sendAtNonce(agent, { from, nonce, to, gasPrice: s.gasPrice, maxGas, ...tx }, time.endBy);
+  const call = (abi: Abi, functionName: string, args: unknown[]) => ({ data: encodeFunctionData({ abi, functionName, args }) });
+
+  if (step.do === "auditor") return send(agent.account, s.agent.nonce, agent.tab, call(agent.abi, "setAuditor", [DEMO_AUDITOR]), MAX_STEP_GAS);
+  if (step.do === "list") {
+    const { address, abi, functionName, args } = directoryListing();
+    return send(agent.account, s.agent.nonce, address, call(abi, functionName, [...args]), MAX_STEP_GAS);
+  }
+  const { account } = (await trial.all())[step.client]!;
+  const me = account.address;
+  if (step.do === "gas") return send(agent.account, s.agent.nonce, me, { value: TRIAL_GAS });
+  const own = (to: Address, abi: Abi, functionName: string, args: unknown[]) => send(account, s.clients[step.client]!.nonce, to, call(abi, functionName, args));
+  switch (step.do) {
+    case "count":
+      return own(USDC, erc20Abi, "approve", [step.once === "auditor" ? agent.tab : directoryListing().address, step.value]);
+    case "mint":
+      return own(USDC, erc20Abi, "mint", [me, TRIAL_SHIELD]);
+    case "approve":
+      return own(USDC, erc20Abi, "approve", [CUSDC, TRIAL_SHIELD]);
+    case "shield":
+      return own(CUSDC, cTokenAbi, "wrap", [me, TRIAL_SHIELD]);
+    case "operator":
+      return own(CUSDC, cTokenAbi, "setOperator", [agent.tab, Math.floor(Date.now() / 1000) + 365 * 86_400]);
+    case "delegate":
+      return own(ACL, aclAbi, "delegateForUserDecryption", [TRIAL_VIEWER.address, agent.tab, MAX_UINT64]);
+    case "deposit": {
+      const inTime = async <T>(work: Promise<T>) => Promise.race([work, sleep(Math.max(0, time.endBy - Date.now())).then(() => null)]);
+      if ((await inTime(time.poolFull.then(() => true))) === null) return "timeout";
+      let encrypted = encryptedDeposits.get(me);
+      if (!encrypted) {
+        encrypted = encryptU64Background(agent.sdk, TRIAL_DEPOSIT, agent.tab, me);
+        encryptedDeposits.set(me, encrypted);
+        encrypted.catch(() => encryptedDeposits.delete(me));
+      }
+      const enc = await inTime(encrypted);
+      return enc ? own(agent.tab, agent.abi, "deposit", [enc.handle, enc.inputProof]) : "timeout";
+    }
+  }
+}
+
+/**
+ * Sends one transaction with one nonce and never moves it to another, unlike TxSender. If that nonce is gone, the snapshot
+ * behind this step is out of date and the step must be decided again.
+ */
+async function sendAtNonce(
+  agent: VeilTabAgent,
+  tx: { from: LocalAccount; nonce: number; to: Address; data?: Hex; value?: bigint; gasPrice: bigint; maxGas?: bigint },
+  endBy: number,
+): Promise<Hex | "lost" | "timeout"> {
+  const { publicClient } = agent;
+  const { from, nonce, to, data, value = 0n, gasPrice } = tx;
+  const count = (blockTag: "latest" | "pending") => publicClient.getTransactionCount({ address: from.address, blockTag });
+  // A paid call may be on its way with this nonce. Let it pass.
+  if ((await count("pending")) > nonce) return "lost";
+  let gas: bigint;
+  try {
+    const estimate = await publicClient.estimateGas({ account: from.address, to, data, value });
+    gas = data ? (estimate * 120n) / 100n : estimate;
+  } catch (e) {
+    if ((await count("latest")) > nonce) return "lost";
+    throw e;
+  }
+  if (tx.maxGas && gas > tx.maxGas) throw new Error(`a setup step needs ${gas} gas, more than its limit`);
+  if (Date.now() >= endBy) return "timeout";
+  const raw = await from.signTransaction({ to, data, value, gas, gasPrice, nonce, chainId: chain.id, type: "legacy" });
+  const hash = keccak256(raw);
+  try {
+    await publicClient.sendRawTransaction({ serializedTransaction: raw });
+  } catch (e) {
+    if (!/already known|already imported|nonce too low|nonce is too low|replacement transaction underpriced|lower than the current nonce/i.test(String(e))) throw e;
+  }
+  while (Date.now() < endBy) {
+    if ((await count("latest").catch(() => 0)) > nonce) {
+      const receipt = await withRetry("setup receipt", () => publicClient.getTransactionReceipt({ hash }), 6, NONCE_POLL_MS).catch(() => null);
+      if (!receipt) return "lost";
+      if (receipt.status !== "success") throw new Error(`a setup step reverted: ${hash}`);
+      return hash;
+    }
+    await sleep(NONCE_POLL_MS);
+  }
+  return "timeout";
 }

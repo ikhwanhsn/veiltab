@@ -225,6 +225,11 @@ export class VeilTabAgent {
 
   private readonly charging = new Map<Hex, { client: Address; charge: Promise<Charge> }>();
 
+  /** Whether a paid call is being charged here right now. */
+  get busy(): boolean {
+    return this.charging.size > 0;
+  }
+
   /** Overlapping copies of one request share a single charge; the contract enforces it across instances. */
   private async chargeOnce(
     client: Address,

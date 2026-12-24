@@ -13,6 +13,7 @@ interface Status {
   gas: { tbnb: string; chargesLeft: number; level: "ok" | "low" | "empty"; warnBelow: number };
   lastHour: { charges: number; demo: number; limits: { demo: number; other: number; perClient: number } };
   trialReady: boolean;
+  setup: { state: "done" | "in_progress" | "waiting_gas" | "stopped"; trial: { done: number; of: number }; auditor: boolean; listing: boolean };
   taking: { demo: boolean; other: boolean };
   demoCalls: { at: number; chargeTx: string | null; covered: boolean | null; timings: Record<string, number> }[];
   period: { closed: number; openSince: string; closableFrom: string; auditor: string | null; last: { number: number; closedAt: string; auditor: string } | null };
@@ -23,6 +24,9 @@ const at = (v: number | string) => new Date(v).toISOString().slice(0, 16).replac
 const scan = (kind: "tx" | "address", v: string) => `<a class="mono" href="https://testnet.bscscan.com/${kind}/${esc(v)}" target="_blank" rel="noopener">${esc(v.slice(0, 8))}…${esc(v.slice(-4))}</a>`;
 const mark = (tone: string, text: string) => `<b class="${tone}">${text}</b>`;
 const SLOW_BLOCK_S = 30;
+/** The agent's one-time setup after a deploy. The row disappears once it is finished. */
+const setupRow = ({ state, trial, auditor, listing }: Status["setup"]) =>
+  `${state === "in_progress" ? "in progress" : mark("bad", state === "stopped" ? "stopped before it was finished" : "waiting for gas")}: ${trial.done} of ${trial.of} demo clients ready, demo auditor ${auditor ? "appointed" : "not appointed yet"}, ${listing ? "listed" : "not listed yet"} in the directory`;
 
 async function check() {
   const button = $("refresh") as HTMLButtonElement;
@@ -56,7 +60,7 @@ function show(s: Status, warm: { warm?: boolean; cold?: boolean }, answered: num
       : chainSlow
         ? ["BSC testnet looks slow", `The newest block is ${s.chain.blockAgeSeconds} s old, so charges may take longer.`]
         : !s.trialReady && s.taking.other
-          ? ["The agent is taking calls from funded clients", "The live trial on the home page is not switched on yet. Anyone can open a tab in the dApp and call the agent."]
+          ? ["The agent is taking calls from funded clients", `The live trial on the home page is ${s.setup.state === "stopped" ? "not set up" : "being set up"}. Anyone can open a tab in the dApp and call the agent.`]
         : !s.taking.demo || !s.taking.other
           ? [s.taking.other ? "Demo calls are paused for now" : s.taking.demo ? "Only demo calls are open right now" : "Calls are paused for now", "The agent has reached an hourly limit or is saving gas. Calls open again as the hour passes or after a top-up."]
           : ["The agent is taking calls", "These figures are read from the chain or measured by the agent when you open this page."];
@@ -70,6 +74,7 @@ function show(s: Status, warm: { warm?: boolean; cold?: boolean }, answered: num
   const last = s.period.last;
   const rows: [string, string][] = [
     ["Agent", warm.warm ? `${mark("ok", "ready")}, ${warm.cold ? `woken up for you in ${secs(answered)}` : `answered in ${secs(answered)}`}` : mark("bad", "not ready")],
+    ...(s.setup.state === "done" ? [] : [["First setup", setupRow(s.setup)] as [string, string]]),
     ["Call time", median === null ? "no demo call measured yet" : `${secs(median)} median of the last ${totals.length} demo call${totals.length === 1 ? "" : "s"}`],
     ["Gas left", `${mark(gasTone, `${(Number(s.gas.tbnb) / 1e18).toFixed(4)} tBNB`)}, about ${s.gas.chargesLeft} charges at the current gas price${s.gas.level === "ok" ? "" : `; a top-up is due below ${s.gas.warnBelow}`}`],
     ["Open for", [s.taking.demo ? "demo calls" : "", s.taking.other ? "calls by funded clients" : ""].filter(Boolean).join(" and ") || mark("bad", "nothing right now")],
