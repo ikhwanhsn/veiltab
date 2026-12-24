@@ -42,7 +42,7 @@ export interface Usage {
   direct: number;
   trial: number;
 }
-export type Refusal = { status: 429 | 503; code: "client_limit" | "busy" | "visitor_limit" | "low_gas" | "not_set_up"; error: string; retryAfter: number };
+export type Refusal = { status: 429 | 503; code: "client_limit" | "busy" | "visitor_limit" | "low_gas" | "not_set_up" | "decryption_delayed"; error: string; retryAfter: number };
 
 export const gasLevel = (chargesLeft: number): GasLevel => (chargesLeft < LIMITS.trialReserve ? "empty" : chargesLeft < LIMITS.warnBelow ? "low" : "ok");
 

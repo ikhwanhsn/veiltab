@@ -21,6 +21,7 @@ import {
 } from "viem";
 import { agentAccount } from "./account.js";
 import { chain, CUSDC, deployment, type Deployment, relayUrls, veilTabAbi } from "./chain.js";
+import { Decryption, NotDecryptedError } from "./decryption.js";
 import { PriceBatches } from "./priceBatch.js";
 import { type EncryptedInput, PricePool } from "./pricePool.js";
 import { TransactionRevertedError, TxSender } from "./sender.js";
@@ -41,7 +42,16 @@ const SHARED_DEPTH = 8;
 const KEEP_LOCAL = 4;
 const SHARED_TTL_S = 7 * 86_400;
 
+/** A paid call answers before the platform's limit of 60 s, whatever is still missing. */
+const ANSWER_BY_MS = 48_000;
+
 export class RequestAlreadyChargedError extends Error {}
+/** The charge is on-chain, but Zama has not said yet whether it was covered. The same request again picks it up. */
+export class OutcomePendingError extends Error {
+  constructor(readonly txHash: Hex) {
+    super(`charged in ${txHash}, outcome not decrypted yet`);
+  }
+}
 
 type Charge = { txHash: Hex; okHandle: Hex; block: bigint; resumed: boolean };
 export type ChargeStage = "encrypting" | "charging" | "decrypting";
@@ -114,6 +124,7 @@ export class VeilTabAgent {
   readonly walletClient: WalletClient;
   readonly sdk: ZamaSDK;
   private readonly sender: TxSender;
+  readonly decryption: Decryption;
 
   constructor() {
     this.account = agentAccount();
@@ -123,6 +134,11 @@ export class VeilTabAgent {
     this.publicClient = c.publicClient as PublicClient;
     this.walletClient = c.walletClient;
     this.sdk = zamaSdk(this.account);
+    this.decryption = new Decryption(
+      async (handle, signal) => (await decryptHandles(this.sdk, this.tab, [handle], signal))[handle],
+      () => this.read<Hex>("lifetimeRevenue"),
+      `decryption-delay:${this.tab}`,
+    );
     this.sender = new TxSender(
       this.account,
       this.publicClient,
@@ -206,19 +222,14 @@ export class VeilTabAgent {
   private primed: Promise<void> | null = null;
 
   /**
-   * Cold-start primer: loads the FHE public key, signs the agent's decryption permit and encrypts
-   * the default price once. It waits for nothing else, so neither the response nor its timing
-   * depends on the price book; `refill` pre-encrypts the rest.
+   * Cold-start primer: encrypts the default price once, which loads the FHE public key. It waits for nothing else, so
+   * neither the response nor its timing depends on the price book or on Zama's decryption; `refill` pre-encrypts the rest
+   * and `decryption.recheck` signs the decryption permit.
    */
   warm(): Promise<void> {
     this.primed ??= (async () => {
       const price = knownPrices()[0]!;
-      await Promise.all([
-        this.pool.take(price).then((enc) => this.pool.put(price, enc)),
-        this.read<Hex>("lifetimeRevenue").then((h) =>
-          withRetry("prime permit", () => decryptHandles(this.sdk, this.tab, [h]), 3, 1000),
-        ),
-      ]);
+      this.pool.put(price, await this.pool.take(price));
       this.ready = true;
     })().catch((e) => {
       this.primed = null;
@@ -255,9 +266,11 @@ export class VeilTabAgent {
     // Refill the pool during the KMS wait. Encryption runs in a worker thread but still competes
     // for a single vCPU, so start it once the decryption request is out.
     setTimeout(() => void this.refill(t0).catch((e) => console.warn("[veiltab] refill failed", e)), 400);
-    const clear = await withRetry("decrypt charge outcome", () => decryptHandles(this.sdk, this.tab, [okHandle]), 30, 1000);
+    const ok = await this.decryption.read(okHandle, t0 + ANSWER_BY_MS).catch((e) => {
+      throw e instanceof NotDecryptedError ? new OutcomePendingError(txHash) : e;
+    });
     timings.decrypt = Date.now() - t0 - timings.encrypt - timings.charge;
-    return { ...charge, ok: clear[okHandle] === true, timings };
+    return { ...charge, ok: ok === true, timings };
   }
 
   private readonly charging = new Map<Hex, { client: Address; charge: Promise<Charge> }>();

@@ -36,7 +36,7 @@ test("demo keys are stable across instances, differ from each other and are not 
 });
 
 test("a warm-up counts as cold until the agent has finished loading", async () => {
-  const fake = { ...agent(), ready: false, fillPool: async () => {}, async warm() { this.ready = true; } };
+  const fake = { ...agent(), ready: false, fillPool: async () => {}, decryption: { recheck: async () => {} }, async warm() { this.ready = true; } };
   const server = createServer(express().use("/veiltab", veilTabRouter({ createAgent: () => fake as unknown as VeilTabAgent })));
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/veiltab`;

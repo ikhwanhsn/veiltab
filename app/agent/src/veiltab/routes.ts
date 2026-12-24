@@ -6,7 +6,7 @@ import { waitUntil } from "@vercel/functions";
 import { type Address, getAddress, type Hex, isAddress, isHex, toHex, verifyMessage } from "viem";
 import { CUSDC, USDC } from "./chain.js";
 import { admit, Guard, type Refusal } from "./limits.js";
-import { chargeId, RequestAlreadyChargedError, requestMessage, VeilTabAgent } from "./service.js";
+import { chargeId, OutcomePendingError, RequestAlreadyChargedError, requestMessage, VeilTabAgent } from "./service.js";
 import { planSetup, Setup, trialDone } from "./setup.js";
 import { recordWarmUp, statusReport } from "./status.js";
 import { Trial, TRIAL_VIEWER, type TrialClient } from "./trial.js";
@@ -80,6 +80,7 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
     try {
       const a = getAgent();
       setUpAfter(res, refillAfter(res, a, started), started);
+      waitUntil(a.decryption.recheck());
       await a.warm();
       const ms = Date.now() - started;
       waitUntil(recordWarmUp({ at: started, cold, ms }));
@@ -129,8 +130,8 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
     try {
       const t = getTrial();
       const addresses = await t.addresses();
-      const [use, ready, last] = await Promise.all([getGuard().usage(null, addresses), trialReady(), t.last()]);
-      const refusal = ready ? admit("trial", use) : NOT_SET_UP;
+      const [use, ready, last, delayed] = await Promise.all([getGuard().usage(null, addresses), trialReady(), t.last(), getAgent().decryption.delayedSince()]);
+      const refusal = !ready ? NOT_SET_UP : delayed !== null ? DELAYED : admit("trial", use);
       res.set("cache-control", "no-store").json({
         available: refusal === null,
         reason: refusal?.code ?? null,
@@ -147,20 +148,29 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
 
   /**
    * One real paid call by a demo client, for a visitor without a wallet. It runs the same code as /call. The body names the
-   * address to check, and `refuse: true` uses the demo client whose tab is empty.
+   * address to check, and `refuse: true` uses the demo client whose tab is empty. A `requestId` from an earlier
+   * `decryption_pending` answer finishes that call; it never starts a new one.
    */
   router.post("/trial", express.json(), async (req, res) => {
-    const { target, refuse } = (req.body ?? {}) as { target?: string; refuse?: boolean };
-    if (!isAddress(target ?? "")) {
-      res.status(400).json({ error: "expected { target: address }" });
+    const { target, refuse, requestId: earlier } = (req.body ?? {}) as { target?: string; refuse?: boolean; requestId?: string };
+    if (!isAddress(target ?? "") || (earlier !== undefined && (!isHex(earlier) || earlier.length !== 66))) {
+      res.status(400).json({ error: "expected { target: address, requestId?: bytes32 of an unfinished call }" });
       return;
     }
     try {
       const a = getAgent();
       const t = getTrial();
       const g = getGuard();
+      if (earlier) {
+        const jobs = (await t.all()).map((demo): Job => ({ client: demo.account.address, target: getAddress(target!), requestId: earlier.toLowerCase() as Hex, service: "preflight", demo }));
+        const charged = await Promise.all(jobs.map((job) => a.read<Address>("chargedRequest", [chargeId(job)])));
+        const job = jobs.find((_, i) => BigInt(charged[i]!) !== 0n);
+        if (job) await serve(req, res, job);
+        else res.status(404).json({ error: "there is no demo call with this requestId and target; nothing was charged" });
+        return;
+      }
       const addresses = await t.addresses();
-      const refusal = !(await trialReady()) ? NOT_SET_UP : (admit("trial", await g.usage(null, addresses)) ?? (await g.visitor(req)));
+      const refusal = !(await trialReady()) ? NOT_SET_UP : (await delayed()) ?? (admit("trial", await g.usage(null, addresses)) ?? (await g.visitor(req)));
       if (refusal) {
         turnAway(res, refusal);
         return;
@@ -181,12 +191,20 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
     try {
       const a = getAgent();
       const t = getTrial();
-      const report = await statusReport(a, getGuard(), t, await trialReady(), await getSetup().progress(), { read: a.read.bind(a), address: a.tab, agent: a.account.address });
+      const report = await statusReport(a, getGuard(), t, await trialReady(), await getSetup().progress(), await a.decryption.delayedSince(), { read: a.read.bind(a), address: a.tab, agent: a.account.address });
       res.set("cache-control", "public, max-age=0, s-maxage=10").json(report);
     } catch (e) {
       fail(res, 503, "status unavailable", e);
     }
   });
+
+  /** New calls stop while their outcome could not be decrypted. Asking also checks whether that is over. */
+  async function delayed(): Promise<Refusal | null> {
+    const { decryption } = getAgent();
+    if ((await decryption.delayedSince()) === null) return null;
+    waitUntil(decryption.recheck());
+    return DELAYED;
+  }
 
   let trialOpen = false;
   /** Whether every demo client can be used. Once true it stays true: a demo tab cannot be closed from outside. */
@@ -234,7 +252,7 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
       res.status(402).json({ error: "tab cannot cover this call; nothing was deducted", code: "unchanged_since_refusal", chargeTx: known.chargeTx, fundWith: FUND_WITH });
       return true;
     }
-    const refusal = admit("direct", await g.usage(job.client, await getTrial().addresses()));
+    const refusal = (await delayed()) ?? admit("direct", await g.usage(job.client, await getTrial().addresses()));
     if (refusal) {
       turnAway(res, refusal);
       return true;
@@ -307,6 +325,16 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
     } catch (e) {
       if (e instanceof RequestAlreadyChargedError) {
         finish(409, { error: "requestId already charged" });
+        return;
+      }
+      if (e instanceof OutcomePendingError) {
+        finish(503, {
+          error: "The charge was sent, but Zama's decryption is delayed, so the agent does not know yet whether your tab covered it. Send the same request again within a day to get the result; it is not charged twice.",
+          code: "decryption_pending",
+          chargeTx: e.txHash,
+          requestId: job.requestId,
+          retryAfterSeconds: 60,
+        });
         return;
       }
       console.error("[veiltab] call failed", e);
@@ -425,8 +453,14 @@ interface Job {
 
 const FUND_WITH = "deposit cUSDCMock into the tab (POST deposit via the client CLI)";
 const NOT_SET_UP: Refusal = { status: 503, code: "not_set_up", error: "The live trial is not ready on this contract yet.", retryAfter: 3600 };
-/** How long after a charge the same request can still be fetched: ten minutes of BSC testnet blocks. */
-const RESUME_BLOCKS = 1_350n;
+const DELAYED: Refusal = {
+  status: 503,
+  code: "decryption_delayed",
+  error: "Zama's decryption is delayed on BSC testnet, so the agent is not taking new paid calls. Nothing was charged.",
+  retryAfter: 300,
+};
+/** How long after a charge the same request can still be fetched: a day of BSC testnet blocks, so that it outlives an outage at Zama. */
+const RESUME_BLOCKS = 192_000n;
 /** Setup starts no step after the first and waits for nothing after the second; the invocation ends at 60 s. */
 const SETUP_START_MS = 45_000;
 const SETUP_END_MS = 54_000;

@@ -24,7 +24,7 @@ import {
   type WalletClient,
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { paidCall, secs, stageTracker } from "./paidCall.js";
+import { paidCall, remembered, secs, stageTracker } from "./paidCall.js";
 import { RUN } from "./recorded.js";
 import { esc, reportHtml } from "./report.js";
 import { connectAccount, FAUCET, forgetSite, injectedWallet, RPC, SCAN, switchToTestnet, walletProblem } from "./wallet.js";
@@ -470,11 +470,19 @@ function refusalText(status: number, body: Record<string, any>, charge: string):
   if (body.code === "no_tab") return "<b>You have no tab yet</b>Nothing was charged (HTTP 402). <a href='#step-fund' data-to-fund>Put money in it</a>, then try again.";
   if (body.code === "unchanged_since_refusal") return `<b>Refused: your tab cannot cover this call</b>Your tab has not changed since it was last refused, so the agent sent no new charge. <a href='#step-fund' data-to-fund>Put money in it</a>, then try again.${charge.replace("Charge transaction", "Last charge")}`;
   if (status === 402) return `<b>Refused: your tab cannot cover this call</b>Nothing was deducted (HTTP 402). <a href='#step-fund' data-to-fund>Put money in it</a>, then try again.${charge} On-chain, this charge looks the same as a paid one.`;
+  if (body.code === "decryption_pending") return `<b>Charged, result not here yet</b>Zama's decryption service is delayed, so the agent does not know yet whether your tab covered this call.${charge} Try again in a few minutes, or come back within a day: this call is not charged twice. <button class="btn btn--sm" type="button" data-finish-call>Finish this call</button>`;
   if (status === 429 || status === 503) return `<b>The agent is not taking this call right now</b>${esc(body.error ?? "")}${body.retryAfterSeconds ? ` Try again in about ${Math.ceil(body.retryAfterSeconds / 60)} min.` : ""}`;
   return `<b>The call failed (HTTP ${status})</b>${esc(body.error ?? "The agent returned an error.")}`;
 }
 
+/** A call that was charged while decryption was delayed: the signed request that finishes it, without a new charge. */
+type PaidRequest = { client: Address; target: Address; requestId: Hex; signature: Hex; service: string };
+const unfinished = remembered<PaidRequest>("veiltab-unfinished-call");
+if (unfinished.get()) $("result").innerHTML = `<div class="result__verdict"><b>A call is waiting for its result</b>It was charged while Zama's decryption was delayed. <button class="btn btn--sm" type="button" data-finish-call>Finish this call</button></div>`;
+
 $("result").addEventListener("click", (e) => {
+  const earlier = unfinished.get();
+  if (earlier && (e.target as HTMLElement).closest("[data-finish-call]")) void busy("call", "call", () => sendPaid(earlier));
   if (!(e.target as HTMLElement).closest("[data-to-fund]")) return;
   e.preventDefault();
   openStep("fund");
@@ -490,27 +498,35 @@ $("call").onclick = () =>
     const bytes = crypto.getRandomValues(new Uint8Array(32));
     const requestId = `0x${[...bytes].map((b) => b.toString(16).padStart(2, "0")).join("")}` as Hex;
     const message = `VeilTab call\ntab: ${getAddress(info!.tab)}\nrequest: ${requestId}\ntarget: ${target}\nservice: preflight`;
-    const stages = stageTracker($("call-receipt"));
-    $("result").innerHTML = "";
-    say("call", injected ? "Confirm the signature in your wallet." : "Signing the request…", "wait");
-    stages.enter("signing");
-    let started = performance.now();
-    let outcome: "served" | "refused" | "failed" = "failed";
-    try {
+    await sendPaid(async () => {
+      say("call", injected ? "Confirm the signature in your wallet." : "Signing the request…", "wait");
       const signature = await walletClient!.signMessage({ account: account as never, message });
-      started = performance.now(); // the time you took to confirm is not the agent's
-      say("call", "Request sent. The agent answers in about 8 s, or up to 30 s if it has just started.", "wait");
-      const { status, body } = await paidCall("/veiltab/call", { client: addr(), target, requestId, signature, service: "preflight" }, (stage) => stages.enter(stage));
-      outcome = status === 200 ? "served" : status === 402 ? "refused" : "failed";
-      renderResult(status, performance.now() - started, body);
-      say("call", outcome === "served" ? "Now press Decrypt my tab: only you can read what this cost." : "", "ok");
-      setStep("call", outcome === "served" ? "done" : outcome === "refused" ? "refused" : "error");
-    } finally {
-      stages.finish(outcome);
-      await showPublic().catch(() => {});
-      void loadEvents();
-    }
+      return { client: addr(), target, requestId, signature, service: "preflight" };
+    });
   });
+
+async function sendPaid(request: PaidRequest | (() => Promise<PaidRequest>)) {
+  const stages = stageTracker($("call-receipt"));
+  $("result").innerHTML = "";
+  stages.enter("signing");
+  let outcome: "served" | "refused" | "failed" = "failed";
+  try {
+    const signed = typeof request === "function" ? await request() : request;
+    const started = performance.now(); // the time you took to confirm is not the agent's
+    say("call", "Request sent. The agent answers in about 8 s, or up to 30 s if it has just started.", "wait");
+    const { status, body } = await paidCall("/veiltab/call", signed, (stage) => stages.enter(stage));
+    outcome = status === 200 ? "served" : status === 402 ? "refused" : "failed";
+    if (body.code === "decryption_pending") unfinished.set(signed);
+    else if (signed.requestId === unfinished.get()?.requestId && status !== 503) unfinished.set(null);
+    renderResult(status, performance.now() - started, body);
+    say("call", outcome === "served" ? "Now press Decrypt my tab: only you can read what this cost." : "", "ok");
+    setStep("call", outcome === "served" ? "done" : outcome === "refused" ? "refused" : "error");
+  } finally {
+    stages.finish(outcome);
+    await showPublic().catch(() => {});
+    void loadEvents();
+  }
+}
 
 const sealed = (h: Hex) => (BigInt(h) === 0n ? `<span class="muted">none yet</span>` : `<span class="seal" title="${h}">${h.slice(0, 10)}…</span>`);
 
