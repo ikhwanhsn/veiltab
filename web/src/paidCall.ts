@@ -59,6 +59,28 @@ export function stageTracker(receipt: HTMLElement) {
   };
 }
 
+/** One value kept in this browser for a day, the time in which a charged call can still be finished. */
+export function remembered<T extends object>(key: string) {
+  return {
+    get(): T | null {
+      try {
+        const { at, value } = JSON.parse(localStorage.getItem(key) ?? "{}") as { at?: number; value?: T };
+        return value && Date.now() - at! < 86_400_000 ? value : null;
+      } catch {
+        return null;
+      }
+    },
+    set(value: T | null) {
+      try {
+        if (value) localStorage.setItem(key, JSON.stringify({ at: Date.now(), value }));
+        else localStorage.removeItem(key);
+      } catch {
+        // Without storage the call can be finished only while this page is open.
+      }
+    },
+  };
+}
+
 /** POST a paid call asking for NDJSON stage lines; falls back to a plain JSON body (errors, older agents). */
 export async function paidCall(path: "/veiltab/call" | "/veiltab/trial", payload: object, onStage: (stage: Stage, line: Record<string, unknown>) => void) {
   const res = await fetch(path, {

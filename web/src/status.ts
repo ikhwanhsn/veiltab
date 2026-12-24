@@ -14,6 +14,7 @@ interface Status {
   lastHour: { charges: number; demo: number; limits: { demo: number; other: number; perClient: number } };
   trialReady: boolean;
   setup: { state: "done" | "in_progress" | "waiting_gas" | "stopped"; trial: { done: number; of: number }; auditor: boolean; listing: boolean };
+  decryptionDelayedSince: string | null;
   taking: { demo: boolean; other: boolean };
   demoCalls: { at: number; chargeTx: string | null; covered: boolean | null; timings: Record<string, number> }[];
   period: { closed: number; openSince: string; closableFrom: string; auditor: string | null; last: { number: number; closedAt: string; auditor: string } | null };
@@ -57,6 +58,8 @@ function show(s: Status, warm: { warm?: boolean; cold?: boolean }, answered: num
     ? ["The agent did not finish waking up", "Calls may take longer or fail for a few minutes."]
     : s.gas.level === "empty"
       ? ["Calls are paused: the agent is out of gas", "The agent pays for every charge. Calls resume after its wallet is topped up."]
+      : s.decryptionDelayedSince
+        ? ["Paid calls are paused: Zama's decryption is delayed", `Since ${at(s.decryptionDelayedSince)} UTC the agent cannot read whether new payments were covered. Calls open again when it can. Calls charged before that can still be finished within a day.`]
       : chainSlow
         ? ["BSC testnet looks slow", `The newest block is ${s.chain.blockAgeSeconds} s old, so charges may take longer.`]
         : !s.trialReady && s.taking.other

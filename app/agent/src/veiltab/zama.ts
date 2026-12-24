@@ -53,11 +53,13 @@ export async function decryptHandles(
   sdk: ZamaSDK,
   contractAddress: Address,
   handles: `0x${string}`[],
+  signal?: AbortSignal,
 ): Promise<Record<string, bigint | boolean | string>> {
   const live = handles.filter((h) => BigInt(h) !== 0n);
   if (live.length === 0) return {};
   const out = await sdk.decryption.decryptValues(
     live.map((encryptedValue) => ({ encryptedValue, contractAddress })),
+    signal && { signal },
   );
   return out as Record<string, bigint | boolean | string>;
 }
