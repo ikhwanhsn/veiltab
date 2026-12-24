@@ -518,6 +518,7 @@
 }
 .rcpt__pick {
   width: 100%;
+  font-family: var(--sans);
   margin-top: 12px;
   background: var(--paper);
   font-size: 0.9rem;
