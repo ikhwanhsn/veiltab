@@ -66,7 +66,7 @@
 .books__clients {
   margin-top: var(--s-4);
   padding-top: var(--s-3);
-  border-top: 1px solid var(--ink);
+  border-top: 1.5px solid var(--ink);
 }
 .books__clients .scroll-x {
   max-height: 340px;
@@ -104,15 +104,15 @@
   padding-right: 10px;
 }
 .ledger {
-  margin-top: var(--s-6);
-  border-top: 1px solid var(--ink);
-  padding-top: var(--s-5);
+  margin-top: var(--s-7);
+  border-top: 1px solid var(--rule);
+  padding-top: var(--s-6);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s-4);
 }
 .ledger h2 {
-  font-size: 1.375rem;
+  font-size: 1.7rem;
 }
 .ledger table {
   min-width: 560px;
@@ -121,16 +121,33 @@
 .agents {
   list-style: none;
   padding: 0;
+  display: grid;
+  gap: var(--s-5);
 }
+/* A listing is a shop window on the street: a card under a striped awning. */
 .agent {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 4fr);
   gap: var(--s-4) var(--s-6);
-  padding-block: var(--s-5);
-  border-top: 1px solid var(--ink);
+  padding: calc(var(--s-5) + 10px) var(--s-5) var(--s-5);
+  background: var(--sheet);
+  border: 1px solid var(--rule-soft);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  animation: pop 400ms var(--ease) backwards;
+}
+.agent::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  background: repeating-linear-gradient(90deg, var(--green) 0 22px, var(--sheet) 22px 44px);
+  border-bottom: 1.5px solid var(--ink);
 }
 .agent h3 {
-  font-size: 1.375rem;
+  font-size: 1.5rem;
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
@@ -162,15 +179,15 @@
   font-weight: 600;
 }
 .limits {
-  margin-top: var(--s-6);
-  border-top: 1px solid var(--ink);
-  padding-top: var(--s-5);
+  margin-top: var(--s-7);
+  border-top: 1px solid var(--rule);
+  padding-top: var(--s-6);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s-5) var(--s-7);
 }
 .limits h2 {
-  font-size: 1.375rem;
+  font-size: 1.5rem;
   margin-bottom: var(--s-3);
 }
 .limits .hint {

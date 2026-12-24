@@ -1,25 +1,73 @@
-/* The live trial: one sheet with a form, the call's receipt and the four readers. */
-.trial__state {
+/* The live trial: one slip with a form, the call's receipt and what each party can read. */
+.trial {
   position: relative;
-  padding-left: 18px;
+  padding-top: 26px;
+  border-radius: 6px 6px 16px 16px;
+}
+.slip__holes {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 12px;
+  height: 12px;
+  background: radial-gradient(circle at 50% 50%, var(--paper) 0 5px, rgba(23, 20, 15, 0.25) 5px 6px, transparent 6.5px) 50% 0 / 34px 12px repeat-x;
+}
+.trial .st__head {
+  align-items: flex-start;
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.trial .st__head > div {
+  flex: 1 1 420px;
+}
+.trial .st__title {
+  font-size: clamp(1.6rem, 1.15rem + 1.7vw, 2.35rem);
+}
+.trial .st__sub {
+  margin-top: 10px;
+  max-width: 60ch;
+  font-size: 1.02rem;
+}
+.trial .kicker {
+  margin-bottom: 8px;
+}
+.trial__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 99px;
+  background: var(--paper);
   font-size: var(--fs-sm);
+  font-weight: 600;
 }
 .trial__state::before {
   content: "";
-  position: absolute;
-  left: 0;
-  top: 0.4em;
-  width: 10px;
-  height: 10px;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
   background: var(--hl);
-  outline: 1px solid var(--ink);
+  box-shadow: 0 0 0 3px rgba(247, 201, 72, 0.35);
+  animation: pulse 1.2s ease-in-out infinite;
 }
 .trial__state[data-state="ready"]::before {
-  background: var(--ok);
+  background: #1f9d57;
+  box-shadow: 0 0 0 3px rgba(31, 157, 87, 0.2);
+  animation: none;
 }
 .trial__state[data-state="bad"]::before,
 .trial__state[data-state="down"]::before {
   background: var(--bad);
+  box-shadow: 0 0 0 3px rgba(163, 39, 26, 0.18);
+  animation: none;
+}
+.trial__state[data-state="recorded"] {
+  background: var(--hl);
+}
+.trial__state[data-state="recorded"]::before {
+  content: none;
 }
 .trial__form {
   display: flex;
@@ -35,6 +83,9 @@
 .trial__form input {
   width: 100%;
 }
+.trial__form .btn {
+  min-width: 190px;
+}
 .trial__samples {
   display: flex;
   flex-wrap: wrap;
@@ -45,7 +96,9 @@
   color: var(--ink-2);
 }
 .trial__samples .copy {
-  min-height: 32px;
+  min-height: 34px;
+  background: var(--paper);
+  font-size: 0.8rem;
 }
 .trial > .msg {
   margin: 0 var(--s-5) var(--s-5);
@@ -54,7 +107,7 @@
   display: grid;
   gap: var(--s-5);
   padding: var(--s-5);
-  border-top: 1px solid var(--rule);
+  border-top: 1.5px dashed var(--rule);
 }
 .trial__call {
   display: grid;
@@ -72,9 +125,6 @@
 }
 .trial__answer > div:empty {
   display: none;
-}
-.trial .st__head > div {
-  flex: 1 1 420px;
 }
 .trial__report summary {
   font-size: var(--fs-md);
@@ -103,12 +153,12 @@
 }
 .views tbody th {
   font: inherit;
-  font-weight: 600;
+  font-weight: 620;
   letter-spacing: 0;
   text-transform: none;
   color: var(--ink);
   padding: 10px 12px 10px 0;
-  border-bottom: 1px solid var(--rule-soft);
+  border-bottom: 1.5px dashed var(--rule);
   vertical-align: top;
 }
 .views tbody th small {
@@ -119,18 +169,22 @@
 }
 .views .clear,
 .views .seal {
-  padding-inline: 4px;
+  padding-inline: 5px;
   font-size: 0.75rem;
   overflow-wrap: anywhere;
 }
 
 /* Preflight report */
+.report {
+  box-shadow: var(--shadow-sm);
+}
 .report__verdict {
   display: grid;
   gap: 2px;
   margin: var(--s-3) 0;
   padding: 10px 14px;
   border-left: 6px solid var(--hl);
+  border-radius: 0 8px 8px 0;
   background: var(--hl-soft);
 }
 .report__verdict b {
@@ -154,7 +208,7 @@
   grid-template-columns: 72px minmax(0, 1fr);
   gap: var(--s-3);
   padding: 10px 0;
-  border-bottom: 1px solid var(--rule-soft);
+  border-bottom: 1.5px dashed var(--rule);
 }
 .findings__level {
   font-size: var(--fs-sm);
@@ -203,7 +257,7 @@
   .views tr {
     display: grid;
     padding-block: var(--s-3);
-    border-bottom: 1px solid var(--rule);
+    border-bottom: 1.5px dashed var(--rule);
   }
   .views tbody th {
     padding-bottom: 4px;
@@ -223,14 +277,6 @@
   }
 }
 
-.trial__state[data-state="recorded"] {
-  padding: 2px 10px;
-  background: var(--hl);
-  font-weight: 600;
-}
-.trial__state[data-state="recorded"]::before {
-  content: none;
-}
 .trial__form[hidden] ~ .msg {
   display: flex;
   flex-wrap: wrap;

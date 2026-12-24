@@ -1,9 +1,11 @@
-import "@fontsource-variable/archivo/wdth.css";
+import "@fontsource-variable/besley/wght.css";
+import "@fontsource-variable/archivo/wght.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import "@fontsource/ibm-plex-mono/latin-600.css";
 import "./styles/base.css";
 import "./styles/site.css";
+import "./styles/art.css";
 
 function nav() {
   const navEl = document.querySelector<HTMLElement>("[data-nav]");
@@ -39,7 +41,7 @@ function copyButtons() {
   });
 }
 
-/** The same tab statement read by four parties: a figure is marked when the reader may decrypt it, barred when not. */
+/** The same tab statement read by four parties: a figure is marked when the reader may decrypt it, sealed when not. */
 function statement() {
   const box = document.querySelector<HTMLElement>("[data-statement]");
   if (!box) return;
@@ -86,6 +88,45 @@ function statement() {
   });
 }
 
+/** Home: the record of one paid call on a clipboard. Its seals come off for whoever may decrypt that line. */
+function board() {
+  const sheet = document.querySelector<HTMLElement>("[data-board]");
+  const keys = [...document.querySelectorAll<HTMLButtonElement>("[data-who-keys] button")];
+  if (!sheet || !keys.length) return;
+  const line = document.querySelector<HTMLElement>("[data-who-say]")!;
+  const count = document.querySelector<HTMLElement>("[data-who-n]")!;
+  const text: Record<string, string> = {
+    public: line.textContent ?? "",
+    client: "A client reads its own credit and spend, and whether each charge was covered. That tells it its own price. It never sees another client's.",
+    agent: "The agent knows the prices it set and what each client has spent. It cannot see how much credit a client has left.",
+    auditor: "An auditor gets one number per closed period: the total. Never a single price, spend or balance.",
+  };
+  const set = (who: string) => {
+    sheet.dataset.as = who;
+    let open = 0;
+    for (const li of sheet.querySelectorAll<HTMLElement>("li[data-can]")) {
+      const can = li.dataset.can!.split(" ").includes(who);
+      if (can) li.style.setProperty("--i", String(open++));
+      li.classList.toggle("is-open", can);
+      li.querySelector(".board__seal")!.setAttribute("aria-hidden", String(can));
+      li.querySelector(".board__clear")!.setAttribute("aria-hidden", String(!can));
+    }
+    count.textContent = String(open);
+    line.textContent = text[who] ?? "";
+    for (const b of keys) b.setAttribute("aria-pressed", String(b.dataset.as === who));
+  };
+  for (const b of keys) b.addEventListener("click", () => set(b.dataset.as!));
+  set("public");
+}
+
+/** Drawn scenes loop only while they are on screen; base.css pauses them otherwise. */
+function scenes() {
+  const live = [...document.querySelectorAll<HTMLElement>("[data-live]")];
+  if (!("IntersectionObserver" in window)) return live.forEach((el) => el.classList.add("is-live"));
+  const io = new IntersectionObserver((entries) => entries.forEach((e) => e.target.classList.toggle("is-live", e.isIntersecting)), { threshold: 0.15 });
+  live.forEach((el) => io.observe(el));
+}
+
 function toc() {
   const links = [...document.querySelectorAll<HTMLAnchorElement>(".toc a")];
   if (!links.length || !("IntersectionObserver" in window)) return;
@@ -120,6 +161,8 @@ nav();
 scrollBoxes();
 copyButtons();
 statement();
+board();
+scenes();
 toc();
 
 /**

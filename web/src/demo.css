@@ -1,7 +1,11 @@
-/* Recorded run: the terminal is the one dark object on the site, because it is a terminal. */
+/* Recorded run: a terminal, so it is dark. It stands on the paper like the code card on the home page. */
 .term {
-  background: var(--ink);
-  color: #e9eae4;
+  background: #14110c;
+  border: 1.5px solid #000;
+  border-radius: 14px;
+  color: #efe8d8;
+  overflow: hidden;
+  box-shadow: 0 24px 40px -20px rgba(23, 20, 15, 0.6);
 }
 .term__bar {
   display: flex;
@@ -10,11 +14,11 @@
   justify-content: space-between;
   gap: var(--s-2) var(--s-4);
   padding: 10px var(--s-4);
-  border-bottom: 1px solid #3a3b36;
+  border-bottom: 1px solid #3a352b;
 }
 .term__title {
   font-size: var(--fs-xs);
-  color: #b4b7ad;
+  color: #bdb5a2;
 }
 .term__ctl {
   display: flex;
@@ -23,10 +27,10 @@
 .chip {
   min-height: 32px;
   padding: 0 12px;
-  border: 1px solid #77796f;
-  border-radius: var(--radius);
+  border: 1px solid #8a8271;
+  border-radius: 99px;
   background: none;
-  color: #e9eae4;
+  color: #efe8d8;
   font: inherit;
   font-size: var(--fs-sm);
   font-weight: 600;
@@ -62,12 +66,12 @@
   overflow-wrap: anywhere;
 }
 .term__body time {
-  color: #8f9288;
+  color: #a49b88;
   text-align: right;
 }
 .term__body a {
   color: inherit;
-  text-decoration-color: #77796f;
+  text-decoration-color: #8a8271;
 }
 .term__body a:hover {
   background: var(--hl);
@@ -78,14 +82,14 @@
   color: #ffffff;
 }
 .term__body .k-step {
-  color: #e9eae4;
+  color: #efe8d8;
 }
 .term__body .k-think {
-  color: #b4b7ad;
+  color: #bdb5a2;
   font-style: italic;
 }
 .term__body .k-stage {
-  color: #8f9288;
+  color: #a49b88;
 }
 .term__body .k-stage span::before {
   content: "· ";
@@ -125,7 +129,8 @@
   justify-content: space-between;
   gap: var(--s-3);
   background: var(--sheet);
-  border: 1px solid var(--ink);
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
   padding: 10px 12px;
 }
 .cmd code {
