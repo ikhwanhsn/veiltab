@@ -750,6 +750,12 @@ tr.is-new td {
   .step__n {
     font-size: 1.7rem;
   }
+  .step__title {
+    flex-wrap: wrap;
+  }
+  .step__state {
+    white-space: normal;
+  }
   .row .btn {
     flex: 1 1 100%;
   }
