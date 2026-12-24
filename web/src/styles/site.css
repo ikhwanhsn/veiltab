@@ -1715,6 +1715,16 @@ li.is-open .board__seal {
 .arch svg {
   min-width: 560px;
 }
+/* The arrows carry something: their dashes run towards the arrowhead. */
+.arch__flow path {
+  stroke-dasharray: 7 5;
+  animation: flow 900ms linear infinite;
+}
+@keyframes flow {
+  from {
+    stroke-dashoffset: 12;
+  }
+}
 
 .scroll-hint {
   display: none;

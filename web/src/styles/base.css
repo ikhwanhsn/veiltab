@@ -191,7 +191,7 @@ code,
 kbd,
 pre,
 .fig,
-svg text {
+:is(.art, .scene, .tally) text {
   font-family: var(--mono);
   font-feature-settings: "zero" 1;
   font-variant-numeric: tabular-nums;
