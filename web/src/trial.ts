@@ -1,6 +1,6 @@
 import "./app.css";
 import "./trial.css";
-import { paidCall, secs, type Stage, STAGES, stageTracker } from "./paidCall.js";
+import { paidCall, remembered, secs, type Stage, STAGES, stageTracker } from "./paidCall.js";
 import { PREFLIGHT_EXAMPLE, RUN } from "./recorded.js";
 import { esc, reportDetails, reportHtml } from "./report.js";
 
@@ -57,8 +57,20 @@ function mount(root: HTMLElement) {
     if (link) link.textContent = label;
   };
 
+  /** A demo call that was charged while Zama's decryption was delayed. The same request finishes it, without a new charge. */
+  const unfinished = remembered<{ target: string; refuse: boolean; requestId: Hex }>("veiltab-trial-unfinished");
+  const finishOffer = (text: string) => `<span>${text}</span><span class="actions"><button class="btn btn--sm" type="button" data-trial-finish>Finish my call</button></span>`;
+  part("msg").addEventListener("click", (e) => {
+    const call = unfinished.get();
+    if (call && !run.classList.contains("is-busy") && (e.target as HTMLElement).closest("[data-trial-finish]")) void go(call.refuse, call);
+  });
+
   /** A live call is not possible: say why, and open the last real one instead of an empty box, or else the recorded run. */
   async function fallBack(why: string) {
+    if (unfinished.get()) {
+      say(finishOffer(`${why} Your last demo call was charged and is waiting for its result.`), "wait");
+      return;
+    }
     const last = info?.last;
     if (!last || !info) {
       showRecorded(why);
@@ -129,6 +141,7 @@ function mount(root: HTMLElement) {
   const REASONS: Record<string, string> = {
     low_gas: "Live calls are paused: the agent's gas wallet needs a top-up.",
     busy: "Live calls have reached their limit for this hour.",
+    decryption_delayed: "Live calls are paused: Zama's decryption service is delayed on BSC testnet, so the agent could not learn whether a payment was covered.",
   };
   const SETUP: Record<string, string> = {
     in_progress: "The live trial is being set up. The agent is opening its demo tabs on-chain. Come back in a while to try it.",
@@ -137,8 +150,8 @@ function mount(root: HTMLElement) {
   };
   const reason = (code: string | null) => (code === "not_set_up" ? SETUP[info?.setup ?? ""] : REASONS[code ?? ""]);
 
-  async function go(refused: boolean) {
-    const address = target.value.trim();
+  async function go(refused: boolean, earlier?: { target: string; requestId: Hex }) {
+    const address = earlier?.target ?? target.value.trim();
     if (!/^0x[0-9a-fA-F]{40}$/.test(address)) {
       say("Enter an address: 0x followed by 40 letters and digits.", "bad");
       target.focus();
@@ -156,8 +169,14 @@ function mount(root: HTMLElement) {
     const started = performance.now();
     let outcome: "served" | "refused" | "failed" = "failed";
     try {
-      const { status, body } = await paidCall("/veiltab/trial", { target: address, refuse: refused }, (stage) => stages.enter(stage));
+      const { status, body } = await paidCall("/veiltab/trial", { target: address, refuse: refused, requestId: earlier?.requestId }, (stage) => stages.enter(stage));
       const took = performance.now() - started;
+      if (body.code === "decryption_pending") {
+        unfinished.set({ target: address, refuse: refused, requestId: body.requestId });
+        say(finishOffer(`<b>Charged, result not here yet.</b> Zama's decryption service is delayed, so the agent does not know yet whether the payment was covered. Charge transaction: ${txLink(body.chargeTx)}. Try again in a few minutes, or come back within a day: this call is not charged twice.`), "wait");
+        return;
+      }
+      if (earlier && status !== 503) unfinished.set(null);
       if (body.code) {
         part("receipt").hidden = true;
         await load().catch(() => {});
@@ -270,6 +289,7 @@ function mount(root: HTMLElement) {
       run.disabled = refuse.disabled = false;
       part("live").hidden = false;
       offer("Now make your own payment", "Make your own payment, no wallet");
+      if (unfinished.get()) say(finishOffer("Your last demo call was charged and is waiting for its result."), "wait");
       setState((await warm.catch(() => false)) ? "ready" : "bad", (await warm.catch(() => false)) ? "Agent ready" : "Agent slow to wake; a call may take longer");
     },
     () => {

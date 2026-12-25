@@ -13,7 +13,7 @@ import {
   type PublicClient,
   type WalletClient,
 } from "viem";
-import { bscTestnet } from "viem/chains";
+import { bscTestnet } from "./bsc.js";
 import { type Amount, defaultShield, formatAmount, toUnits } from "./amount.js";
 import { type CallResult, firstJob, type Job, type ProtocolEvent, sendCall, type SendOptions, signCall } from "./call.js";
 import { CHAIN_ID, CUSDC, cusdcAbi, DEFAULT_RPC_URL, DIRECTORY, tabAbi, USDC, usdcAbi } from "./chain.js";

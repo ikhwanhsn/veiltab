@@ -97,7 +97,7 @@ The agent pays for every charge, including refused ones. It counts recent charge
 | More than 8 demo calls in ten minutes from one visitor | HTTP 429 |
 | Gas for fewer than 40 charges left | Other calls stop with HTTP 503, the demo continues until 5 are left |
 
-Each charge is bound to the client, the request id, the target and the service. A retry of the same request within ten minutes is served again and charged once; the same request id with another target is a new charge.
+Each charge is bound to the client, the request id, the target and the service. A retry of the same request within a day is served again and charged once; the same request id with another target is a new charge.
 
 `/status` shows warm-ups, demo call times, gas left and the last closed period. Below 150 affordable charges it reports low gas, and the keep-warm workflow fails so that GitHub e-mails the owner.
 
@@ -149,7 +149,7 @@ End-to-end runs on the previous contract (18 Dec 2026):
 | Paid call against the hosted Vercel agent (19 Dec) | [0xf45bf64b…](https://testnet.bscscan.com/tx/0xf45bf64b4ce35558a40bc1f7861a7b467f032a05df241cd59fde12c28395cd84) |
 | ERC-8004 endpoint moved to Vercel | [0x725b5b71…](https://testnet.bscscan.com/tx/0x725b5b718bbb6c6a9d7f6a2b21b2fc4ded8afe0f12f9be0c329795249728a5d6) |
 
-A warm paid call took about 8 s end to end on production on 22 Dec, and 13 to 16 s on staging on 23 Dec, because Zama's decryption took longer that day. When no pre-encrypted price is ready it is slower: 12.4 s and 24.6 s in the two cases measured. See [Speed](#speed).
+A warm paid call took about 8 s end to end on production on 22 Dec, and 13 to 16 s on staging on 23 Dec, because Zama's decryption took longer that day. When no pre-encrypted price is ready it is slower: 25 to 30 s on production on 24 Dec. See [Speed](#speed).
 
 ## Auditor view (selective disclosure)
 
@@ -236,10 +236,13 @@ Calls were made one at a time. Refused charges run the same encrypt, charge and 
 
 Where the time went and what changed:
 
-- **Encrypting the price** (~4 s on a laptop, 14–15 s on the one-vCPU production function: local ZK proof + relayer input proof). The agent now keeps two pre-encrypted, single-use ciphertexts per price and refills them in a worker thread, starting while the KMS decrypts the charge and finishing after the response. Vercel's `waitUntil` keeps the instance up for that, because a suspended instance makes no progress. If the refill still falls behind, the call takes the next ciphertext as soon as it is made. Ciphertexts are keyed by price, never by client, and used once, so two charges can't be linked by a repeated handle.
+- **Encrypting the price** (~4 s on a laptop, 14–15 s on the one-vCPU production function: local ZK proof + relayer input proof). One proof takes about 15 s of that CPU whether it covers one value or 32, so the agent encrypts 32 prices at a time, in a worker thread, and uses each once. It does so while the KMS decrypts a charge, or after the response; Vercel's `waitUntil` keeps the instance up for that, because a suspended instance makes no progress. The prices lie in random places in the batch, because a handle shows its place. Ciphertexts are keyed by price, never by client, and used once, so two charges can't be linked by a repeated handle.
+- **New instances**: when Vercel starts another instance, it takes a ready demo price from the shared cache instead of making one first. If two instances take the same one, two demo charges can show the same handle, which gives away only that they had the same price, and demo prices are public. A real client's ciphertexts never leave the instance that made them, so such a client's first call on a new instance still waits for the encryption.
+- **Gas price**: BNB Chain's testnet nodes reject offers below 0.1 gwei, but the public node the agent asks sometimes suggests less. On 24 Dec three charges sent at 0.05 to 0.06 gwei waited about 18 s for a block. The agent, the seller package and the buyer SDK now never offer less than 0.1 gwei.
 - **Waiting for the receipt** (up to 4 s): viem's default polling interval; BSC testnet blocks land in under a second, so the agent polls every 250 ms. The separate `simulateContract` round-trip is gone (gas estimation still surfaces `RequestAlreadyCharged` before broadcast).
 - **KMS user-decryption of `covered`** (5 to 14 s in our runs, about 7 s on 22 Dec) is the floor and stays: the agent must learn the outcome before it serves.
-- **Cold start**: `GET /veiltab/warm` loads the wallet, the FHE public key and the agent's decryption permit, and encrypts one price; the rest of the pool fills after the response. It is public, so it reports only that the agent is ready, nothing about prices. Every site page calls it in the background, and the dApp shows its status. See [Keeping the agent warm](#keeping-the-agent-warm).
+- **Cold start**: `GET /veiltab/warm` loads the wallet, the FHE public key and the agent's decryption permit, and encrypts the first batch of prices. It is public, so it reports only that the agent is ready, nothing about prices. Every site page calls it in the background, and the dApp shows its status. See [Keeping the agent warm](#keeping-the-agent-warm).
+- **When Zama is late**: a call answers within the 60 s limit of the function whatever happens. If the outcome is not decrypted after 25 s, the answer is 503 `decryption_pending` with the charge transaction, and the same request finishes the call later without a second charge, for a day. Until that value can be read, new calls get 503 `decryption_delayed` before anything is charged. `/veiltab/warm` checks in the background whether the delay is over and never waits for it. This happened on 24 Dec 2026, when Zama's coprocessor for BNB testnet [fell behind](https://status.zama.org/incident/1165879): values from before the delay were readable, new ones were not.
 - **Progress**: `POST /veiltab/call` with `Accept: application/x-ndjson` streams one line per real stage (`encrypting`, `charging`, `decrypting`, `serving`, then `done` with the usual status and body). The dApp turns it into a five-step tracker with per-step timings; plain JSON clients are unchanged and now also get a `timings` object.
 
 ## Repository

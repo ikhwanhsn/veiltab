@@ -8,14 +8,15 @@ import { type PendingCall, sendCall, signCall } from "../../../packages/client/s
 import type { VeilTabError } from "../../../packages/client/src/errors.js";
 import type { Seller } from "../../../packages/client/src/seller.js";
 import { veilTabRouter } from "../src/veiltab/routes.js";
-import { requestMessage, type VeilTabAgent } from "../src/veiltab/service.js";
+import { Trial } from "../src/veiltab/trial.js";
+import { chargeId, OutcomePendingError, requestMessage, type VeilTabAgent } from "../src/veiltab/service.js";
 
 const tab: Address = "0x00000000000000000000000000000000000000aA";
 const [A, B]: Address[] = ["0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82", "0x55d398326f99059fF775485246999027B3197955"];
 
 /** The routes in front of an agent whose contract is a map from charged id to client. */
 async function serve({ covered = true, credit = numberToHex(1, { size: 32 }) as Hex, gas = 10n ** 18n, block = 100_000n } = {}) {
-  const chain = { block, credit, charged: new Map<Hex, { client: Address; block: bigint }>() };
+  const chain = { block, credit, outage: false, delayedSince: null as number | null, charged: new Map<Hex, { client: Address; block: bigint }>() };
   const wallet = privateKeyToAccount(generatePrivateKey());
   const agent = {
     tab,
@@ -23,11 +24,14 @@ async function serve({ covered = true, credit = numberToHex(1, { size: 32 }) as 
     account: wallet,
     ready: true,
     refill: async () => {},
+    warm: async () => {},
+    decryption: { delayedSince: async () => chain.delayedSince, recheck: () => (chain.outage ? new Promise<void>(() => {}) : Promise.resolve()) },
     priceReady: () => true,
     read: async (fn: string, [arg]: [Hex]) => (fn === "chargedRequest" ? (chain.charged.get(arg)?.client ?? zeroAddress) : chain.credit),
     charge: async (client: Address, id: Hex) => {
       const resumed = chain.charged.has(id);
       if (!resumed) chain.charged.set(id, { client, block: chain.block });
+      if (chain.outage) throw new OutcomePendingError(id);
       return { ok: covered, resumed, txHash: id, okHandle: "0x1", block: chain.charged.get(id)!.block, timings: {} };
     },
     publicClient: {
@@ -51,7 +55,7 @@ async function serve({ covered = true, credit = numberToHex(1, { size: 32 }) as 
   const seller = { protocol: "veiltab/1", api: url.replace(/\/call$/, ""), tab, agent: wallet.address } as Seller;
   const buy = async (request: PendingCall) =>
     sendCall<{ target: Address }>(fetch, seller.api, request, await signCall(seller, client.address, request, (message) => client.signMessage({ message })), () => {}, { attempts: 1 });
-  return { chain, call, buy, close: () => server.close() };
+  return { chain, agent: agent as unknown as VeilTabAgent, api: seller.api, call, buy, close: () => server.close() };
 }
 
 const id = (n: number) => numberToHex(n, { size: 32 });
@@ -74,7 +78,7 @@ test("a true retry is served again and charged once, but not forever", async () 
   assert.equal(retry.status, 200);
   assert.equal(retry.body.resumed, true);
   assert.equal(s.chain.charged.size, 1);
-  s.chain.block += 5_000n;
+  s.chain.block += 200_000n;
   assert.equal((await s.call(id(1), A!)).status, 409);
   s.close();
 });
@@ -113,13 +117,13 @@ test("an almost empty gas wallet stops other calls before anything is sent", asy
 
 const code = (e: VeilTabError) => [e.code, e.status, e.sellerCode, e.retryAfterSeconds];
 
-test("the buyer SDK pays, picks a service, and finishes a call again for ten minutes", async () => {
+test("the buyer SDK pays, picks a service, and finishes a call again for a day", async () => {
   const s = await serve();
   const request = { job: { target: A!, service: "preflight" }, nonce: id(1) };
   assert.equal((await s.buy(request)).resumed, false);
   const again = await s.buy(request);
   assert.deepEqual([again.resumed, again.result.target, s.chain.charged.size], [true, A, 1]);
-  s.chain.block += 1_400n;
+  s.chain.block += 200_000n;
   await assert.rejects(s.buy(request), (e: VeilTabError) => (assert.deepEqual(code(e), ["ALREADY_CHARGED", 409, undefined, undefined]), true));
   await assert.rejects(s.buy({ job: { target: A!, service: "other" }, nonce: id(2) }), (e: VeilTabError) => (assert.equal(e.code, "REQUEST_REJECTED"), true));
   s.close();
@@ -142,4 +146,67 @@ test("the buyer SDK understands every refusal of this agent", async () => {
   assert.deepEqual(await refused({ gas: 10n ** 15n }), ["SELLER_BUSY", 503, "low_gas", 3600]);
   assert.deepEqual(await refused({ gas: 41n * 10n ** 14n }, 5), ["SELLER_BUSY", 429, "busy", 600]);
   assert.deepEqual(await refused({}, 43), ["SELLER_BUSY", 429, "client_limit", 600]);
+});
+
+test("a call charged during a decryption outage is finished later by the same request, without a second charge", async () => {
+  const s = await serve();
+  s.chain.outage = true;
+  const first = await s.call(id(1), A!);
+  assert.deepEqual([first.status, first.body.code, first.body.requestId, first.body.result], [503, "decryption_pending", id(1), undefined]);
+  assert.equal((await s.call(id(1), A!)).body.code, "decryption_pending");
+  s.chain.outage = false;
+  s.chain.block += 60_000n;
+  const later = await s.call(id(1), A!);
+  assert.deepEqual([later.status, later.body.resumed, later.body.result.target, s.chain.charged.size], [200, true, A, 1]);
+  s.close();
+});
+
+test("while decryption is delayed no new call is charged, but a charged one can still be finished", async () => {
+  const s = await serve();
+  await s.call(id(1), A!);
+  s.chain.delayedSince = Date.now();
+  const refused = await s.call(id(2), A!);
+  assert.deepEqual([refused.status, refused.body.code, s.chain.charged.size], [503, "decryption_delayed", 1]);
+  assert.equal((await s.call(id(1), A!)).status, 200);
+  await assert.rejects(s.buy({ job: A!, nonce: id(3) }), (e: VeilTabError) => (assert.deepEqual(code(e), ["SELLER_BUSY", 503, "decryption_delayed", 300]), true));
+  s.close();
+});
+
+test("the buyer SDK hands back a charged call that is waiting for its outcome, ready to resume", async () => {
+  const s = await serve();
+  s.chain.outage = true;
+  const request = { job: A!, nonce: id(1) };
+  await assert.rejects(s.buy(request), (e: VeilTabError) => (assert.deepEqual([...code(e), Boolean(e.chargeTx), e.request?.nonce], ["SELLER_BUSY", 503, "decryption_pending", 60, true, id(1)]), true));
+  s.chain.outage = false;
+  assert.equal((await s.buy(request)).resumed, true);
+  assert.equal(s.chain.charged.size, 1);
+  s.close();
+});
+
+test("an unfinished demo call is finished by its requestId, and an unknown one starts nothing", async () => {
+  const s = await serve();
+  const demo = (await new Trial(s.agent).addresses())[1]!;
+  const charge = chargeId({ client: demo, requestId: id(7), target: A!, service: "preflight" });
+  s.chain.charged.set(charge, { client: demo, block: s.chain.block });
+  s.chain.delayedSince = Date.now();
+  const finish = async (requestId: Hex) => {
+    const res = await fetch(s.api + "/trial", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ target: A, requestId }) });
+    return { status: res.status, body: (await res.json()) as Record<string, any> };
+  };
+  s.chain.outage = true;
+  const waiting = await finish(id(7));
+  assert.deepEqual([waiting.body.code, waiting.body.requestId], ["decryption_pending", id(7)]);
+  s.chain.outage = false;
+  const done = await finish(id(7));
+  assert.deepEqual([done.status, done.body.chargeTx, done.body.resumed, done.body.result.target], [200, charge, true, A]);
+  assert.equal((await finish(id(8))).status, 404);
+  assert.equal(s.chain.charged.size, 1);
+  s.close();
+});
+
+test("a warm-up does not wait for decryption", async () => {
+  const s = await serve();
+  s.chain.outage = true;
+  assert.equal(((await (await fetch(s.api + "/warm")).json()) as { warm: boolean }).warm, true);
+  s.close();
 });

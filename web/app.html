@@ -53,8 +53,8 @@
             <div class="step__body" id="body-fund" hidden>
             <p class="step__what">One click mints test USDC, shields it into its encrypted form (cUSDC) and deposits part of it. It takes up to five transactions the first time. Everyone can see how much you shield, so shield more than you deposit; the rest stays in your wallet.</p>
             <div class="row">
-              <label class="field"><span class="label">Shield (public)</span><span class="field__box"><input id="shield" type="number" inputmode="decimal" min="0" step="0.1" value="5" disabled /><em>USDC</em></span></label>
-              <label class="field"><span class="label">Deposit (encrypted)</span><span class="field__box"><input id="amount" type="number" inputmode="decimal" min="0.1" step="0.1" value="1" disabled /><em>cUSDC</em></span></label>
+              <label class="field"><span class="label">Shield (public)</span><span class="field__box"><input id="shield" type="text" inputmode="decimal" autocomplete="off" value="5" disabled /><em>USDC</em></span></label>
+              <label class="field"><span class="label">Deposit (encrypted)</span><span class="field__box"><input id="amount" type="text" inputmode="decimal" autocomplete="off" value="1" disabled /><em>cUSDC</em></span></label>
               <button class="btn btn--primary" id="fund" type="button" disabled>Fund my tab</button>
             </div>
             <p class="hint" id="fund-hint"></p>
@@ -79,7 +79,7 @@
               <label class="field field--grow"><span class="label">Token, contract or wallet to check</span><span class="field__box"><input id="target" value="0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82" placeholder="0x…" autocomplete="off" spellcheck="false" disabled /></span></label>
               <button class="btn btn--primary" id="call" type="button" disabled>Pay for a check</button>
             </div>
-            <p class="hint">A call usually takes 8 to 15 s, most of it waiting for the decryption. It can take up to 25 s when the agent has no pre-encrypted price ready.</p>
+            <p class="hint">A call takes about 8 s, most of it waiting for the decryption, or up to 30 s when the agent has just started.</p>
             <p class="msg" data-msg="call" role="status" hidden></p>
             <div class="sheet receipt" id="call-receipt" hidden>
               <ol class="stages" id="stages" aria-label="Paid call progress">

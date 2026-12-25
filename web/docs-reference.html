@@ -130,7 +130,7 @@
           <ul>
           <li>To choose one of the agent's services, send <code>service</code> (<code>preflight</code> or <code>exposure</code>) and end the signed message with one more line, <code>service: &lt;name&gt;</code>.</li>
           <li>The <code>requestId</code> in the public <code>Charged</code> event is derived from yours, so it differs. Match a charge by <code>chargeTx</code>.</li>
-          <li>The same request is served again without a new charge for ten minutes after its charge. Later it answers 409.</li>
+          <li>The same request is served again without a new charge for a day after its charge. Later it answers 409.</li>
           <li>Answers with 429 or 503 say how long to wait in <code>retryAfterSeconds</code>.</li>
           </ul>
           </section>

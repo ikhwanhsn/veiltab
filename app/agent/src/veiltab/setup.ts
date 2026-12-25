@@ -1,7 +1,7 @@
 import { bscTestnet as fheBscTestnet } from "@zama-fhe/sdk/chains";
 import { type Address, type Hex, isAddressEqual, keccak256, maxUint256, parseAbi, toBytes } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { directoryListing, erc20Abi, registryAbi, USDC } from "./chain.js";
+import { directoryListing, gasPriceOf, registryAbi, USDC } from "./chain.js";
 import { type VeilTabAgent, withRetry } from "./service.js";
 import { recall, remember } from "./store.js";
 import { type Trial, TRIAL_VIEWER } from "./trial.js";
@@ -131,7 +131,7 @@ export async function readSetup(agent: VeilTabAgent, trial: Trial): Promise<Setu
       return { nonce, balance };
     };
     const [gasPrice, own, wallets, [auditor, auditorTries, listTries], credits, delegations, listed] = await Promise.all([
-      publicClient.getGasPrice(),
+      gasPriceOf(publicClient),
       wallet(agent.account.address),
       Promise.all(clients.map((c) => wallet(c.account.address))),
       publicClient.multicall({ blockNumber, allowFailure: false, contracts: [{ address: tab, abi, functionName: "auditor" }, allowance(tab), allowance(registry)] }) as Promise<[Address, bigint, bigint]>,

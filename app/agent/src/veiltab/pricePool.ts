@@ -5,7 +5,7 @@ export type EncryptedInput = { handle: Hex; inputProof: Hex };
 /** Ciphertexts kept ready per price: one encryption takes ~10 s of CPU on a one-vCPU instance, so two cover a burst. */
 const DEPTH = 2;
 /** A socket that died while a serverless instance was suspended can hang; give up and encrypt again. */
-const ENCRYPT_TIMEOUT_MS = 30_000;
+const ENCRYPT_TIMEOUT_MS = 45_000;
 const MAX_FAILURES = 2;
 
 type Waiter = { resolve: (enc: EncryptedInput) => void; reject: (e: Error) => void };

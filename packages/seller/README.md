@@ -14,7 +14,7 @@ const seller = createSeller<{ text: string }>({
   signer: accountFromKey(process.env.SELLER_PRIVATE_KEY),
   tab: "0xYourTab",
   name: "Translator",
-  service: "English to Indonesian",
+  service: "English to Spanish",
   parseJob(json) {
     const text = (json as { text?: unknown } | null)?.text;
     if (typeof text !== "string" || text.length > 5000) throw new Error("Send { text }, up to 5000 characters.");

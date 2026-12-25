@@ -35,29 +35,31 @@ export function zamaSdk(account: Account): ZamaSDK {
   );
 }
 
-export async function encryptU64(
-  sdk: ZamaSDK,
-  value: bigint,
-  contractAddress: Address,
-  userAddress: Address,
-): Promise<{ handle: `0x${string}`; inputProof: `0x${string}` }> {
+export async function encryptU64(sdk: ZamaSDK, value: bigint, contractAddress: Address, userAddress: Address): Promise<Input> {
+  return (await encryptMany(sdk, [value], contractAddress, userAddress))[0]!;
+}
+
+/** One proof for all values, one handle for each. */
+async function encryptMany(sdk: ZamaSDK, values: bigint[], contractAddress: Address, userAddress: Address): Promise<Input[]> {
   const { encryptedValues, inputProof } = await sdk.encrypt({
-    values: [{ value, type: "euint64" }],
+    values: values.map((value) => ({ value, type: "euint64" as const })),
     contractAddress,
     userAddress,
   });
-  return { handle: encryptedValues[0]! as `0x${string}`, inputProof };
+  return encryptedValues.map((handle) => ({ handle: handle as `0x${string}`, inputProof }));
 }
 
 export async function decryptHandles(
   sdk: ZamaSDK,
   contractAddress: Address,
   handles: `0x${string}`[],
+  signal?: AbortSignal,
 ): Promise<Record<string, bigint | boolean | string>> {
   const live = handles.filter((h) => BigInt(h) !== 0n);
   if (live.length === 0) return {};
   const out = await sdk.decryption.decryptValues(
     live.map((encryptedValue) => ({ encryptedValue, contractAddress })),
+    signal && { signal },
   );
   return out as Record<string, bigint | boolean | string>;
 }
@@ -80,10 +82,10 @@ const { parentPort, workerData } = require("node:worker_threads");
   const walletClient = viem.createWalletClient({ account, chain: chains.bscTestnet, transport });
   const fheChain = { ...fheBscTestnet, network: workerData.rpcUrl };
   const sdk = new ZamaSDK(createConfig({ chains: [fheChain], publicClient, walletClient, storage: memoryStorage, relayers: { [fheChain.id]: node() } }));
-  parentPort.on("message", async ({ id, value, contractAddress, userAddress }) => {
+  parentPort.on("message", async ({ id, values, contractAddress, userAddress }) => {
     try {
-      const { encryptedValues, inputProof } = await sdk.encrypt({ values: [{ value: BigInt(value), type: "euint64" }], contractAddress, userAddress });
-      parentPort.postMessage({ id, handle: encryptedValues[0], inputProof });
+      const { encryptedValues, inputProof } = await sdk.encrypt({ values: values.map((v) => ({ value: BigInt(v), type: "euint64" })), contractAddress, userAddress });
+      parentPort.postMessage({ id, handles: encryptedValues, inputProof });
     } catch (e) {
       parentPort.postMessage({ id, error: String((e && e.message) || e) });
     }
@@ -92,7 +94,8 @@ const { parentPort, workerData } = require("node:worker_threads");
 })().catch((e) => parentPort.postMessage({ fatal: String((e && e.message) || e) }));
 `;
 
-type Pending = { resolve: (v: { handle: `0x${string}`; inputProof: `0x${string}` }) => void; reject: (e: Error) => void };
+type Input = { handle: `0x${string}`; inputProof: `0x${string}` };
+type Pending = { resolve: (v: Input[]) => void; reject: (e: Error) => void };
 let worker: { post: (msg: object) => void; pending: Map<number, Pending> } | null = null;
 let workerBroken = false;
 let nextId = 0;
@@ -119,13 +122,13 @@ function encryptWorker() {
       pending.clear();
       void w.terminate();
     };
-    w.on("message", (m: { id?: number; fatal?: string; error?: string; handle?: `0x${string}`; inputProof?: `0x${string}` }) => {
+    w.on("message", (m: { id?: number; fatal?: string; error?: string; handles?: `0x${string}`[]; inputProof?: `0x${string}` }) => {
       if (m.fatal) return fail(m.fatal);
       if (m.id === undefined) return;
       const p = pending.get(m.id);
       pending.delete(m.id);
       if (m.error) p?.reject(new Error(m.error));
-      else p?.resolve({ handle: m.handle!, inputProof: m.inputProof! });
+      else p?.resolve(m.handles!.map((handle) => ({ handle, inputProof: m.inputProof! })));
     });
     w.on("error", (e) => fail(e.message));
     w.on("exit", (code) => code !== 0 && fail(`exited ${code}`));
@@ -138,23 +141,22 @@ function encryptWorker() {
 }
 
 /** Off-thread encryption for background pre-encryption; falls back to the calling thread. */
-export async function encryptU64Background(
-  sdk: ZamaSDK,
-  value: bigint,
-  contractAddress: Address,
-  userAddress: Address,
-): Promise<{ handle: `0x${string}`; inputProof: `0x${string}` }> {
+export async function encryptManyBackground(sdk: ZamaSDK, values: bigint[], contractAddress: Address, userAddress: Address): Promise<Input[]> {
   const w = encryptWorker();
-  if (!w) return encryptU64(sdk, value, contractAddress, userAddress);
+  if (!w) return encryptMany(sdk, values, contractAddress, userAddress);
   try {
     return await new Promise((resolve, reject) => {
       const id = nextId++;
       w.pending.set(id, { resolve, reject });
-      w.post({ id, value: value.toString(), contractAddress, userAddress });
+      w.post({ id, values: values.map(String), contractAddress, userAddress });
     });
   } catch (e) {
     if (!workerBroken) throw e;
     console.warn("[veiltab] encrypt worker failed, encrypting on the main thread", (e as Error).message);
-    return encryptU64(sdk, value, contractAddress, userAddress);
+    return encryptMany(sdk, values, contractAddress, userAddress);
   }
+}
+
+export async function encryptU64Background(sdk: ZamaSDK, value: bigint, contractAddress: Address, userAddress: Address): Promise<Input> {
+  return (await encryptManyBackground(sdk, [value], contractAddress, userAddress))[0]!;
 }

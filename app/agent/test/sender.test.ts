@@ -86,3 +86,12 @@ test("sends more gas than estimated, because a charge landing first can make thi
   await new TxSender(account, node).send(call(1));
   assert.ok(limit >= 25_000n, `${limit}`);
 });
+
+test("never offers less than validators accept, even when the node suggests less", async () => {
+  const chain = fakeChain();
+  const node = chain.node();
+  const offered: bigint[] = [];
+  const watched = { ...node, getGasPrice: async () => 50_000_000n, sendRawTransaction: async (tx: { serializedTransaction: Hex }) => (offered.push(parseTransaction(tx.serializedTransaction).gasPrice!), node.sendRawTransaction(tx)) } as unknown as PublicClient;
+  await new TxSender(account, watched).send(call(1));
+  assert.deepEqual(offered, [100_000_000n]);
+});
