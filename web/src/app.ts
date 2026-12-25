@@ -537,7 +537,7 @@ async function sendPaid(request: PaidRequest | (() => Promise<PaidRequest>)) {
   try {
     const signed = typeof request === "function" ? await request() : request;
     const started = performance.now(); // the time you took to confirm is not the agent's
-    say("call", "Request sent. The agent answers in about 8 s, or up to 30 s if it has just started.", "wait");
+    say("call", "Request sent. Most of the wait is Zama decrypting the outcome.", "wait");
     const { status, body } = await paidCall("/veiltab/call", signed, (stage) => stages.enter(stage));
     const held = typeof request === "function" && (status === 429 || status === 503) && body.code !== "decryption_pending";
     outcome = status === 200 ? "served" : status === 402 ? "refused" : held ? "uncharged" : "failed";
@@ -671,7 +671,7 @@ async function warmAgent() {
   const text = $("agent-pill-text");
   const started = performance.now();
   pill.dataset.state = "warming";
-  text.textContent = "Waking up, up to 25 s…";
+  text.textContent = account ? "Encrypting prices, about 20 s…" : "Waking up…";
   try {
     const res = await fetch(account ? "/veiltab/warm?for=wallet" : "/veiltab/warm", { cache: "no-store" });
     const body = (await res.json()) as { warm?: boolean; cold?: boolean };

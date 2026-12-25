@@ -149,7 +149,7 @@ End-to-end runs on the previous contract (18 Dec 2026):
 | Paid call against the hosted Vercel agent (19 Dec) | [0xf45bf64b…](https://testnet.bscscan.com/tx/0xf45bf64b4ce35558a40bc1f7861a7b467f032a05df241cd59fde12c28395cd84) |
 | ERC-8004 endpoint moved to Vercel | [0x725b5b71…](https://testnet.bscscan.com/tx/0x725b5b718bbb6c6a9d7f6a2b21b2fc4ded8afe0f12f9be0c329795249728a5d6) |
 
-A warm paid call took about 8 s end to end on production on 22 Dec, and 13 to 16 s on staging on 23 Dec, because Zama's decryption took longer that day. When no pre-encrypted price is ready it is slower: 25 to 30 s on production on 24 Dec. See [Speed](#speed).
+A warm paid call took about 8 s end to end on production on 22 Dec, and 13 to 16 s on staging on 23 Dec, because Zama's decryption took longer that day. On production on 25 Dec three calls took 14.6 to 16.6 s, with 13.9 to 15.5 s of that in the decryption. When no pre-encrypted price is ready it is slower: 25 to 30 s on production on 24 Dec. See [Speed](#speed).
 
 ## Auditor view (selective disclosure)
 
@@ -231,8 +231,11 @@ The first run creates a throwaway key in `client/.buyer.env` (gitignored) and pr
 | After, refused charge (HTTP 402), pre-encrypted price ready | 17 of 19 | 7.5–8.4 s |
 | After, refused charge (HTTP 402), no price ready | 2 of 19 | 12.4 s and 24.6 s |
 | After, `GET /veiltab/warm` on a cold instance | 2 | about 22 s |
+| 25 Dec, paid, one call | 1 | 14.6 s, charged after 0.7 s |
+| 25 Dec, paid, two calls at once | 2 | 15.6 s and 16.6 s, charged after about 1 s |
+| 25 Dec, `GET /veiltab/warm` on a new instance, demo prices in the shared cache | 1 | 0.1 s |
 
-Calls were made one at a time. Refused charges run the same encrypt, charge and decrypt stages as paid ones, without the final report. The recorded run started right after a successful `/veiltab/warm`. The 24.6 s call most likely reached a new instance, which starts with an empty price pool. A first call on a cold instance took 28–36 s before and has not been re-measured.
+Until 25 Dec calls were made one at a time. Refused charges run the same encrypt, charge and decrypt stages as paid ones, without the final report. The recorded run started right after a successful `/veiltab/warm`. The 24.6 s call most likely reached a new instance, which starts with an empty price pool. A first call on a cold instance took 28–36 s before and has not been re-measured.
 
 Where the time went and what changed:
 
@@ -240,7 +243,7 @@ Where the time went and what changed:
 - **New instances**: when Vercel starts another instance, it takes a ready demo price from the shared cache instead of making one first. If two instances take the same one, two demo charges can show the same handle, which gives away only that they had the same price, and demo prices are public. A real client's ciphertexts never leave the instance that made them, so such a client's first call on a new instance still waits for the encryption.
 - **Gas price**: BNB Chain's testnet nodes reject offers below 0.1 gwei, but the public node the agent asks sometimes suggests less. On 24 Dec three charges sent at 0.05 to 0.06 gwei waited about 18 s for a block. The agent, the seller package and the buyer SDK now never offer less than 0.1 gwei.
 - **Waiting for the receipt** (up to 4 s): viem's default polling interval; BSC testnet blocks land in under a second, so the agent polls every 250 ms. The separate `simulateContract` round-trip is gone (gas estimation still surfaces `RequestAlreadyCharged` before broadcast).
-- **KMS user-decryption of `covered`** (5 to 14 s in our runs, about 7 s on 22 Dec) is the floor and stays: the agent must learn the outcome before it serves.
+- **KMS user-decryption of `covered`** (5 to 16 s in our December runs: about 7 s on 22 Dec, 13.9 to 15.5 s on 25 Dec) is the floor and stays: the agent must learn the outcome before it serves.
 - **Cold start**: `GET /veiltab/warm` loads the wallet and the agent's decryption permit. It encrypts a batch of prices only when the shared cache is short of demo prices, or when the dApp asks for it (`?for=wallet`) because a wallet is connected. It is public, so it reports only that the agent is ready, nothing about prices. The pages that can start a paid call and `/status` call it in the background, and the dApp shows its status. See [Keeping the agent warm](#keeping-the-agent-warm).
 - **When Zama is late**: a call answers within the 60 s limit of the function whatever happens. If the outcome is not decrypted after 25 s, the answer is 503 `decryption_pending` with the charge transaction, and the same request finishes the call later without a second charge, for a day. Until that value can be read, new calls get 503 `decryption_delayed` before anything is charged. `/veiltab/warm` checks in the background whether the delay is over and never waits for it. This happened on 24 Dec 2026, when Zama's coprocessor for BNB testnet [fell behind](https://status.zama.org/incident/1165879): values from before the delay were readable, new ones were not.
 - **Progress**: `POST /veiltab/call` with `Accept: application/x-ndjson` streams one line per real stage (`encrypting`, `charging`, `decrypting`, `serving`, then `done` with the usual status and body). The dApp turns it into a five-step tracker with per-step timings; plain JSON clients are unchanged and now also get a `timings` object.
@@ -256,7 +259,7 @@ Where the time went and what changed:
 | [`packages/mcp/`](../packages/mcp) | `@veiltab/mcp`: an MCP server for AI apps, read-only until its owner turns on one capped paying tool |
 | [`examples/`](../examples) | The runnable samples that the docs pages show |
 | [`client/`](../client) | CLI client (fund, call, status, close) and the autonomous buyer agent (`pnpm demo`) |
-| [`web/`](../web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`, two real payments with their prices barred, and the trial), `how-it-works.html` (with a tab statement read as public, client, agent or auditor), `security.html`, `roadmap.html` (roadmap and about; `about.html` redirects there), `demo.html` (recorded buyer-agent run), `status.html` (live measurements), `auditor.html` (auditor decrypts one total per closed period), and the dApp (`app.html`, `@zama-fhe/sdk` web: browser wallet or throwaway key, fund, pay, decrypt, close, observer feed). Shared nav/footer live in `web/partials/`, design tokens in `web/src/styles/base.css`. `vite dev` and `vite preview` proxy `/veiltab` to a local agent, or to the one in `VEILTAB_API` |
+| [`web/`](../web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`, two real payments with their prices under seals, and the trial), `how-it-works.html` (with a tab statement read as public, client, agent or auditor), `security.html`, `roadmap.html` (roadmap and about; `about.html` redirects there), `demo.html` (recorded buyer-agent run), `status.html` (live measurements), `auditor.html` (auditor decrypts one total per closed period), and the dApp (`app.html`, `@zama-fhe/sdk` web: browser wallet or throwaway key, fund, pay, decrypt, close, observer feed). Shared nav/footer live in `web/partials/`, design tokens in `web/src/styles/base.css`. `vite dev` and `vite preview` proxy `/veiltab` to a local agent, or to the one in `VEILTAB_API` |
 | [`shared/`](../shared) | ABI + bytecode export and the testnet deployment record |
 
 ## Run it
@@ -339,7 +342,7 @@ An idle function is shut down. The next demo call takes a ready price from the s
 
 One encryption takes about 15 s of CPU, so an instance makes a batch only when fewer than four of a demo price are left in the shared cache, or when a real client is about to pay. The dApp asks for that batch when a wallet connects. A client that calls the API directly on an instance without a batch still waits about 25 to 30 s for its first call.
 
-## Demo script (3 minutes)
+## Walkthrough
 
 1. Open `/app` on the live site (or `http://localhost:9000/veiltab/app/app.html` locally), click **Use a throwaway key** and send its address about 0.002 tBNB.
 2. **Fund my tab**: shield 5 USDC in public, set the operator, deposit an encrypted 1 cUSDC of it.

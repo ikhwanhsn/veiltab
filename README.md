@@ -4,7 +4,7 @@
 One client sees another's discount, and competitors copy the price list.
 VeilTab lets agents on BNB Chain charge per call, with prices, balances and revenue encrypted by Zama FHE.
 
-![Two payments with black bars over the price. Read as the seller, the bars lift and show 0.012 and 0.020 cUSDC.](docs/moment.gif)
+![Two receipts for real testnet payments, prices under red seals. Read as Client A, only its own spend appears. Read as the seller, the seals come off and show 0.012 and 0.020 cUSDC.](docs/moment.gif)
 
 One of these clients paid 40% less. Look for yourself: [Client A](https://testnet.bscscan.com/tx/0xc0d375d5a3a47bdbb12c719e3c75fd80821d6ad23baae9b6933bedb33476dede), [Client B](https://testnet.bscscan.com/tx/0x6343f50e94aa4a880670aab3c4555fb0e2accec78837a0bec05523acaf8ca635). They bought the same service one second apart, with the same gas (968,606).
 
@@ -69,7 +69,7 @@ The auditor's total is released only if at least three clients paid in that peri
 - **You trust the seller up to your credit.** The contract doesn't enforce your maximum price; the seller package does. You can see an overcharge in your own total. Keep the tab small.
 - **Addresses, timing and call counts are public.** So is the amount of USDC you wrap.
 - **An auditor can learn more over time.** With the same few clients, several reports can be enough to work out prices.
-- **A call takes about 8 seconds, or up to half a minute when the agent has just started.** Zama's decryption is about 7 of them.
+- **How long a call takes depends on Zama's testnet.** The charge takes about a second. Most of the rest is Zama's testnet decrypting one yes or no, which takes longer on some days. It was 5 to 16 seconds in our December runs, and hours during an outage on 24 December.
 
 More in [Security](https://veiltab.vercel.app/security).
 
@@ -100,7 +100,7 @@ git clone https://github.com/ikhwanhsn/veiltab && cd veiltab && pnpm install
 pnpm --filter @veiltab/seller test
 ```
 
-153 automated tests run on every pull request.
+179 automated tests run on every pull request.
 
 | Folder | What |
 | --- | --- |

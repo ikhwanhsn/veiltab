@@ -83,14 +83,14 @@
               <label class="field field--grow"><span class="label">Token, contract or wallet to check</span><span class="field__box"><input id="target" value="0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82" placeholder="0x…" autocomplete="off" spellcheck="false" disabled /></span></label>
               <button class="btn btn--primary" id="call" type="button" disabled>Pay for a check</button>
             </div>
-            <p class="hint">A call takes about 8 s, most of it waiting for the decryption, or up to 30 s when the agent has just started.</p>
+            <p class="hint">The charge takes about a second. Most of the rest is Zama's testnet decrypting one yes or no, which takes longer on some days.</p>
             <p class="msg" data-msg="call" role="status" hidden></p>
             <div class="sheet receipt" id="call-receipt" hidden>
               <ol class="stages" id="stages" aria-label="Paid call progress">
                 <li data-stage="signing"><b>Sign request</b><span>Your wallet signs the request id (EIP-191). No gas.</span><time></time></li>
                 <li data-stage="encrypting"><b>Encrypt price</b><span>The agent picks a one-time FHE ciphertext of your private price.</span><time></time></li>
                 <li data-stage="charging"><b>Charge on-chain</b><span><code>credit −= select(price ≤ credit, price, 0)</code></span><time></time></li>
-                <li data-stage="decrypting"><b>Decrypt outcome</b><span>The Zama KMS reveals only covered: yes or no, to the agent. Usually 5 to 14 s.</span><time></time></li>
+                <li data-stage="decrypting"><b>Decrypt outcome</b><span>The Zama KMS reveals only covered: yes or no, to the agent. Most of the wait.</span><time></time></li>
                 <li data-stage="serving"><b>Serve result</b><span>The answer is released only if the charge was covered.</span><time></time></li>
               </ol>
               <p class="receipt__total"><span>Total</span><time id="call-total"></time></p>
