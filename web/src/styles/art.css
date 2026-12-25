@@ -631,3 +631,36 @@
     transform: translateY(-24px);
   }
 }
+
+/* Status, when calls are held: the needle drops, the tape stops, the lamp turns red and the headline hangs a sign. */
+.page-head[data-mood="held"] .st-needle {
+  animation: none;
+  transform: rotate(-58deg);
+  transition: transform 700ms var(--spring);
+}
+.page-head[data-mood="held"] .st-wave {
+  animation-play-state: paused;
+  opacity: 0.3;
+}
+.page-head[data-mood="held"] .st-led {
+  fill: var(--seal);
+  animation-duration: 1.2s;
+}
+.page-head[data-mood="held"] h1::before {
+  content: "";
+  display: inline-block;
+  width: 0.82em;
+  height: 0.82em;
+  margin-right: 0.22em;
+  vertical-align: -0.06em;
+  background: var(--holdsign) center / contain no-repeat;
+  transform-origin: 50% 10%;
+  animation: swing 1.6s var(--ease) 1;
+}
+.page-head[data-mood="held"] .lede {
+  padding: 10px 14px;
+  border-left: 4px solid var(--hl);
+  border-radius: 0 8px 8px 0;
+  background: var(--hl-soft);
+  color: var(--ink);
+}

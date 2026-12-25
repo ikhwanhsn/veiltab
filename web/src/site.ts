@@ -146,7 +146,24 @@ function reactions() {
   const result = document.querySelector("#result");
   if (!bill || !result) return;
   bill.addEventListener("animationend", (e) => e.target === bill && bill.classList.remove("is-hit"));
-  new MutationObserver(() => result.querySelector(".result__verdict") && bill.classList.add("is-hit")).observe(result, { childList: true });
+  // A call that still waits for its outcome has not landed yet.
+  new MutationObserver(() => result.querySelector(".result__verdict:not(:has([data-finish-call]))") && bill.classList.add("is-hit")).observe(result, { childList: true });
+}
+
+/**
+ * The status page's drawing follows its headline: anything other than open calls and the meter rests. This reads the
+ * headline that the page wrote; it fetches nothing and changes no data.
+ */
+function mood() {
+  const head = document.querySelector<HTMLElement>("#headline");
+  const box = head?.closest<HTMLElement>(".page-head");
+  if (!head || !box) return;
+  const read = () => {
+    const text = head.textContent ?? "";
+    box.dataset.mood = text.startsWith("Checking") ? "checking" : text === "The agent is taking calls" ? "open" : "held";
+  };
+  new MutationObserver(read).observe(head, { childList: true, characterData: true, subtree: true });
+  read();
 }
 
 function toc() {
@@ -186,6 +203,7 @@ statement();
 board();
 scenes();
 reactions();
+mood();
 toc();
 
 /**

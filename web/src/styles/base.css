@@ -57,6 +57,8 @@
   --spring: cubic-bezier(0.2, 1.5, 0.4, 1);
   --hatch: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0 5px, transparent 5px 10px);
   --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3l2.4 2.4 4.7-5.2' fill='none' stroke='%2317140f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --hourglass: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.5 3v3.2c0 2.3 4.5 3.9 4.5 5.8s-4.5 3.5-4.5 5.8V21h9v-3.2c0-2.3-4.5-3.9-4.5-5.8s4.5-3.5 4.5-5.8V3z' fill='%23fffdf8' stroke='%2317140f' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M10.1 6.9h3.8c-.5 1.2-1.9 2-1.9 2.7 0-.7-1.4-1.5-1.9-2.7zM9 19.5c.4-1.8 1.8-2.7 3-3.2 1.2.5 2.6 1.4 3 3.2z' fill='%23c93a20'/%3E%3Cpath d='M5.5 3h13M5.5 21h13' stroke='%2317140f' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --holdsign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.8 5.5 9.5h13z' fill='none' stroke='%2317140f' stroke-width='1.5' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='2.8' r='1.5' fill='%2317140f'/%3E%3Crect x='2.5' y='9' width='19' height='12.5' rx='2.5' fill='%23f7c948' stroke='%2317140f' stroke-width='1.8'/%3E%3Cpath d='M9.7 12.8v4.9M14.3 12.8v4.9' stroke='%2317140f' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
   color-scheme: light;
 }
 
@@ -338,6 +340,34 @@ th,
   border: 1.5px dashed var(--ink);
   border-radius: 50%;
   animation: spin 1.4s linear infinite;
+}
+/* An hourglass that is turned over and over, and a sign that swings once when it is hung. */
+@keyframes flip {
+  0%,
+  34% {
+    transform: rotate(0);
+  }
+  50%,
+  84% {
+    transform: rotate(180deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+@keyframes swing {
+  0% {
+    transform: rotate(-16deg);
+  }
+  30% {
+    transform: rotate(10deg);
+  }
+  55% {
+    transform: rotate(-5deg);
+  }
+  80% {
+    transform: rotate(2deg);
+  }
 }
 @keyframes spin {
   to {
