@@ -40,6 +40,8 @@ const REFILL_END_MS = 55_000;
 /** Ready demo prices kept in the shared cache for new instances, and how many of each an instance keeps for itself. */
 const SHARED_DEPTH = 8;
 const KEEP_LOCAL = 4;
+/** With this many of every demo price in the shared cache, an instance that has made none of its own does not start. */
+const SHARED_ENOUGH = 4;
 const SHARED_TTL_S = 7 * 86_400;
 
 /** A paid call answers before the platform's limit of 60 s, whatever is still missing. */
@@ -192,6 +194,12 @@ export class VeilTabAgent {
     return shared ? { enc: shared, shared: true } : { enc: await this.pool.take(price), shared: false };
   }
 
+  /** Whether demo calls are served from the shared cache for now, so that nobody waits if this instance encrypts nothing. */
+  private async demoStocked(): Promise<boolean> {
+    const ready = await Promise.all(TRIAL_PRICES.map((price) => recall<EncryptedInput[]>(this.sharedPrices(price))));
+    return ready.every((list) => (list?.length ?? 0) >= SHARED_ENOUGH);
+  }
+
   private async shareSpare(): Promise<void> {
     for (const price of TRIAL_PRICES) {
       if (this.batches.left(price) <= KEEP_LOCAL) continue;
@@ -204,9 +212,11 @@ export class VeilTabAgent {
   /**
    * Top up the price pool on behalf of a request that started at `startedAt`. Hand the promise to
    * the platform's waitUntil: a serverless instance is suspended once nothing is pending, and a
-   * refill makes no progress while suspended.
+   * refill makes no progress while suspended. An instance that has made no batch yet makes one only when demo prices
+   * run low: one encryption is about 15 s of CPU, more than everything else in a demo call together.
    */
   async refill(startedAt: number): Promise<void> {
+    if (!this.stocked && !this.primed && (await this.demoStocked())) return;
     let timer: NodeJS.Timeout | undefined;
     const limit = new Promise<void>((r) => {
       timer = setTimeout(r, Math.max(0, startedAt + REFILL_END_MS - Date.now()));
@@ -222,11 +232,17 @@ export class VeilTabAgent {
   private primed: Promise<void> | null = null;
 
   /**
-   * Cold-start primer: encrypts the default price once, which loads the FHE public key. It waits for nothing else, so
+   * Cold-start primer. While the shared cache holds enough demo prices it encrypts nothing, unless `own` is set: a real
+   * client is about to pay, and its price must be made on this instance.
+   * Otherwise it encrypts the default price once, which loads the FHE public key. It waits for nothing else, so
    * neither the response nor its timing depends on the price book or on Zama's decryption; `refill` pre-encrypts the rest
    * and `decryption.recheck` signs the decryption permit.
    */
-  warm(): Promise<void> {
+  async warm(own = false): Promise<void> {
+    if (!own && !this.stocked && !this.primed && (await this.demoStocked())) {
+      this.ready = true;
+      return;
+    }
     this.primed ??= (async () => {
       const price = knownPrices()[0]!;
       this.pool.put(price, await this.pool.take(price));
@@ -240,6 +256,11 @@ export class VeilTabAgent {
 
   /** Whether this instance has finished its cold start. */
   ready = false;
+
+  /** Whether it has also made its own prices, which a real client's call needs. */
+  get stocked(): boolean {
+    return this.batches.made;
+  }
 
   /**
    * Charge one call with an encrypted price, then decrypt only the yes/no outcome.

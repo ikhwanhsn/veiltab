@@ -184,6 +184,7 @@ function setup(wc: WalletClient, acct: Account | Address, kind: "browser wallet"
   $("tab-owner").innerHTML = `Tab of <span class="mono">${shortHex(addr())}</span> with the VeilTab agent`;
   $("wallet-more").hidden = false;
   localStorage.setItem(REMEMBER, kind);
+  void warmAgent();
   hasTab = false;
   setStep("wallet", "done");
   showUnfinished();
@@ -659,21 +660,28 @@ async function withSpinner(id: string, fn: () => Promise<unknown>) {
 }
 $("refresh").onclick = () => withSpinner("refresh", loadEvents);
 
-/** Wake the serverless agent while the visitor is still reading, so their first paid call is a warm one. */
+let wakes = 0;
+/**
+ * Wake the serverless agent while the visitor is still reading. With a wallet connected, it also prepares the encrypted
+ * prices a real client's call needs, which takes the agent about 15 s, so it is not done for every visitor.
+ */
 async function warmAgent() {
+  const wake = ++wakes;
   const pill = $("agent-pill");
   const text = $("agent-pill-text");
   const started = performance.now();
   pill.dataset.state = "warming";
   text.textContent = "Waking up, up to 25 s…";
   try {
-    const res = await fetch("/veiltab/warm", { cache: "no-store" });
+    const res = await fetch(account ? "/veiltab/warm?for=wallet" : "/veiltab/warm", { cache: "no-store" });
     const body = (await res.json()) as { warm?: boolean; cold?: boolean };
+    if (wake !== wakes) return;
     if (!res.ok || !body.warm) throw new Error();
     const took = ((performance.now() - started) / 1000).toFixed(1);
     pill.dataset.state = "ready";
     text.textContent = body.cold ? `Ready, woken up in ${took} s` : "Ready";
   } catch {
+    if (wake !== wakes) return;
     pill.dataset.state = "down";
     text.textContent = "Slow to wake; the first call may take longer";
   }

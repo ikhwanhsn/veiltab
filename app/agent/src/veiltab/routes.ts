@@ -74,14 +74,15 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
    * agent's decryption permit, and pre-encrypts prices. The dApp pings it on page load. Public, so
    * it reports readiness only: nothing about prices, how many there are, or how many are ready.
    */
-  router.get("/warm", async (_req, res) => {
+  router.get("/warm", async (req, res) => {
     const started = Date.now();
-    const cold = !agent?.ready;
+    const own = req.query.for === "wallet";
+    const cold = !agent?.ready || (own && !agent.stocked);
     try {
       const a = getAgent();
       setUpAfter(res, refillAfter(res, a, started), started);
       waitUntil(a.decryption.recheck());
-      await a.warm();
+      await a.warm(own);
       const ms = Date.now() - started;
       waitUntil(recordWarmUp({ at: started, cold, ms }));
       res.set("cache-control", "no-store").json({ warm: true, cold, ms });

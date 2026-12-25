@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
+  "git": {
+    "deploymentEnabled": false
+  },
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "pnpm --filter @veiltab/seller build && pnpm --filter veiltab-web build",
   "outputDirectory": "web/dist",

@@ -1,22 +1,19 @@
-name: keep-warm
+name: agent-gas
 
-# A backup only: GitHub runs this schedule hours apart. The regular warm-up is an outside scheduler that opens
-# /veiltab/warm every 5 minutes (README, "Keeping the agent warm"). Warming spends no gas, except
-# that it carries on the agent's one-time first setup until that is finished.
-# The run fails when the agent's gas wallet is low, so GitHub e-mails the owner before calls stop.
+# Fails when the agent's gas wallet is low, so GitHub e-mails the owner before calls stop.
+# It does not warm the agent: the pages where someone can pay do that (docs/reference.md, "Keeping the agent warm").
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 jobs:
-  ping:
+  gas:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
       - run: echo "SITE=$(jq -r .url shared/site.json)" >> "$GITHUB_ENV"
-      - run: curl -fsS --max-time 60 "$SITE/veiltab/warm"
       - name: The agent has enough gas
         run: |
           curl -fsS --max-time 60 "$SITE/veiltab/status" > status.json

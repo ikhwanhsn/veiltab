@@ -99,7 +99,7 @@ The agent pays for every charge, including refused ones. It counts recent charge
 
 Each charge is bound to the client, the request id, the target and the service. A retry of the same request within a day is served again and charged once; the same request id with another target is a new charge.
 
-`/status` shows warm-ups, demo call times, gas left and the last closed period. Below 150 affordable charges it reports low gas, and the keep-warm workflow fails so that GitHub e-mails the owner.
+`/status` shows warm-ups, demo call times, gas left and the last closed period. Below 150 affordable charges it reports low gas, and the [agent-gas workflow](../.github/workflows/keep-warm.yml), which checks a few times a day, fails so that GitHub e-mails the owner.
 
 **What stays public (threat model):** client and agent addresses, the fact that a tab was funded, the number of charged calls per client, request ids, timing, and how much USDC a client shields into cUSDC. The shielded amount is an upper limit on its deposits, so the dApp and the buyer agent shield more than they deposit. Confidential tokens hide amounts, not identities; that is what keeps KYT/AML screening working. A client who wants unlinkability should fund the tab from a fresh address.
 
@@ -122,7 +122,7 @@ Each charge is bound to the client, the request id, the target and the service. 
 | Confidential token | cUSDCMock [`0xbD875FBC6048461f703691793049Da082CeF9e78`](https://testnet.bscscan.com/address/0xbD875FBC6048461f703691793049Da082CeF9e78) (Zama registry) |
 | Agent wallet (Studio keystore) | [`0x6b2027a8d303d6eDB45916338A41cbabaaefF84f`](https://testnet.bscscan.com/address/0x6b2027a8d303d6eDB45916338A41cbabaaefF84f) |
 | ERC-8004 agent id | 3319 (its record holds the address of the agent card) |
-| Hosted app + agent API | Vercel, auto-deploys from `main` |
+| Hosted app + agent API | Vercel, [deployed by hand](#deploying-a-new-version) from `main` |
 
 Version 2 of the contract changes only what an auditor receives. It was tested end to end on a [staging copy](https://testnet.bscscan.com/address/0x8b1D1C4788FebF286f4562cD4870834749A9B195) of the same code (22 Dec 2026):
 
@@ -241,7 +241,7 @@ Where the time went and what changed:
 - **Gas price**: BNB Chain's testnet nodes reject offers below 0.1 gwei, but the public node the agent asks sometimes suggests less. On 24 Dec three charges sent at 0.05 to 0.06 gwei waited about 18 s for a block. The agent, the seller package and the buyer SDK now never offer less than 0.1 gwei.
 - **Waiting for the receipt** (up to 4 s): viem's default polling interval; BSC testnet blocks land in under a second, so the agent polls every 250 ms. The separate `simulateContract` round-trip is gone (gas estimation still surfaces `RequestAlreadyCharged` before broadcast).
 - **KMS user-decryption of `covered`** (5 to 14 s in our runs, about 7 s on 22 Dec) is the floor and stays: the agent must learn the outcome before it serves.
-- **Cold start**: `GET /veiltab/warm` loads the wallet, the FHE public key and the agent's decryption permit, and encrypts the first batch of prices. It is public, so it reports only that the agent is ready, nothing about prices. Every site page calls it in the background, and the dApp shows its status. See [Keeping the agent warm](#keeping-the-agent-warm).
+- **Cold start**: `GET /veiltab/warm` loads the wallet and the agent's decryption permit. It encrypts a batch of prices only when the shared cache is short of demo prices, or when the dApp asks for it (`?for=wallet`) because a wallet is connected. It is public, so it reports only that the agent is ready, nothing about prices. The pages that can start a paid call and `/status` call it in the background, and the dApp shows its status. See [Keeping the agent warm](#keeping-the-agent-warm).
 - **When Zama is late**: a call answers within the 60 s limit of the function whatever happens. If the outcome is not decrypted after 25 s, the answer is 503 `decryption_pending` with the charge transaction, and the same request finishes the call later without a second charge, for a day. Until that value can be read, new calls get 503 `decryption_delayed` before anything is charged. `/veiltab/warm` checks in the background whether the delay is over and never waits for it. This happened on 24 Dec 2026, when Zama's coprocessor for BNB testnet [fell behind](https://status.zama.org/incident/1165879): values from before the delay were readable, new ones were not.
 - **Progress**: `POST /veiltab/call` with `Accept: application/x-ndjson` streams one line per real stage (`encrypting`, `charging`, `decrypting`, `serving`, then `done` with the usual status and body). The dApp turns it into a five-step tracker with per-step timings; plain JSON clients are unchanged and now also get a `timings` object.
 
@@ -301,6 +301,14 @@ Prices are cUSDC base units (6 decimals): 50000 = 0.05 cUSDC per call.
 
 The A2A / ERC-8183 faces of the Studio agent run only under `bag dev` / `bag deploy`; the hosted function serves the VeilTab HTTP API.
 
+### Deploying a new version
+
+A push or a merge deploys nothing: `git.deploymentEnabled` is `false` in [`vercel.json`](../vercel.json), so there are no preview deployments either. To put `main` live:
+
+1. In Vercel, open the **veiltab** project, then **Deployments**.
+2. Choose **Create Deployment**, enter `main` and confirm.
+3. When it is ready, open [/status](https://veiltab.vercel.app/status).
+
 ### First setup
 
 After a deploy the agent finishes its own setup, without a key or a terminal. It does each of these once, and only if the chain shows it hasn't been done:
@@ -309,7 +317,7 @@ After a deploy the agent finishes its own setup, without a key or a terminal. It
 - appoint the demo auditor, only while there is no auditor;
 - list itself in the directory, only while it has no listing. An expired listing is left alone.
 
-It runs as `continueSetup()` in [`app/agent/src/signing.ts`](../app/agent/src/signing.ts), after the response to a `GET /veiltab/warm`, which every page sends. Each run continues where the last one stopped. [/status](https://veiltab.vercel.app/status) shows the progress until it is finished. No request value, LLM or MCP tool reaches it.
+It runs as `continueSetup()` in [`app/agent/src/signing.ts`](../app/agent/src/signing.ts), after the response to a `GET /veiltab/warm`, which the home page, the dApp and `/status` send. Each run continues where the last one stopped. [/status](https://veiltab.vercel.app/status) shows the progress until it is finished. No request value, LLM or MCP tool reaches it.
 
 - **No double sends.** Each step is decided from one block and signed for the exact wallet nonce at that block. If two server instances try the same step, the network accepts one.
 - **A limit on gas.** A demo client is given 0.0005 tBNB once, and only while it has never sent a transaction. Appointing and listing get at most 3 tries each, counted on-chain. Setup waits when gas costs more than 0.3 gwei. In total it can spend at most about 0.0033 tBNB. A full run on a local copy of BSC testnet took 0.0025 tBNB, most of it the demo clients' gas money.
@@ -320,14 +328,16 @@ It never replaces an auditor, closes a period, withdraws, refills a demo tab or 
 ### Moving to another address
 
 1. Add the domain to the Vercel project and leave the old one attached, so that existing links keep working.
-2. Change `url` in [`shared/site.json`](../shared/site.json), then the links in the README and the **Live** line at the top of this file (`rg veiltab.vercel.app README.md docs`). Link previews, the directory listing, the example on the directory page, the command-line client, the admin commands and the keep-warm workflow all read `site.json`. The agent card names whatever address it was asked at.
+2. Change `url` in [`shared/site.json`](../shared/site.json), then the links in the README and the **Live** line at the top of this file (`rg veiltab.vercel.app README.md docs`). Link previews, the directory listing, the example on the directory page, the command-line client, the admin commands and the agent-gas workflow all read `site.json`. The agent card names whatever address it was asked at.
 3. After the deploy, update the two on-chain records. Both are signed by the agent's wallet and cost only gas:
    - the ERC-8004 record: `cd app/agent && bag erc8004 update-endpoint --endpoint <new address>`, on the machine with the Studio keystore;
    - the directory listing: `pnpm list-agent`, which writes the new endpoint.
 
 ### Keeping the agent warm
 
-An idle function is shut down, and the next caller waits about 22 s. A free outside scheduler such as [cron-job.org](https://cron-job.org) keeps an instance ready: one job, `GET /veiltab/warm` on the live address, every 5 minutes. It needs no key. It sends no transaction once the [first setup](#first-setup) is finished. Measured on production on 23 Dec 2026: after 5 minutes without a call the agent answered at once (6 of 6), after 10 minutes in 0 to 3 s (2 of 2), and after 15 minutes it had been shut down and took 22 s (2 of 2). [`keep-warm.yml`](../.github/workflows/keep-warm.yml) is only a backup, because GitHub runs its schedule hours apart. Vercel Hobby includes 4 CPU hours a month and a cold start uses many CPU seconds, so check Vercel's usage page after a few days.
+An idle function is shut down. The next demo call takes a ready price from the shared cache, so nothing has to keep the agent awake, and no scheduler should ping `/veiltab/warm`: that uses hosting quota when nobody is paying. The home page, the dApp and `/status` wake the agent when someone opens them.
+
+One encryption takes about 15 s of CPU, so an instance makes a batch only when fewer than four of a demo price are left in the shared cache, or when a real client is about to pay. The dApp asks for that batch when a wallet connects. A client that calls the API directly on an instance without a batch still waits about 25 to 30 s for its first call.
 
 ## Demo script (3 minutes)
 
