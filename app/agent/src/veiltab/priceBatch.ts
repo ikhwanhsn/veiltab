@@ -14,6 +14,8 @@ export const BATCH = 32;
  */
 export class PriceBatches {
   private readonly stock = new Map<bigint, EncryptedInput[]>();
+  /** Whether a batch was ever made here. */
+  made = false;
 
   constructor(
     private readonly encrypt: (values: bigint[]) => Promise<EncryptedInput[]>,
@@ -24,8 +26,9 @@ export class PriceBatches {
   async one(price: bigint): Promise<EncryptedInput> {
     if (!this.left(price)) {
       const values = layout(price, this.prices());
-      const made = await this.encrypt(values);
-      values.forEach((value, i) => this.stock.set(value, [...(this.stock.get(value) ?? []), made[i]!]));
+      const inputs = await this.encrypt(values);
+      this.made = true;
+      values.forEach((value, i) => this.stock.set(value, [...(this.stock.get(value) ?? []), inputs[i]!]));
     }
     return this.stock.get(price)!.shift()!;
   }

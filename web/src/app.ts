@@ -24,7 +24,7 @@ import {
   type WalletClient,
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { paidCall, remembered, secs, stageTracker } from "./paidCall.js";
+import { moveFocus, type Outcome, paidCall, remembered, secs, stageTracker } from "./paidCall.js";
 import { RUN } from "./recorded.js";
 import { esc, reportHtml } from "./report.js";
 import { connectAccount, FAUCET, forgetSite, injectedWallet, RPC, SCAN, switchToTestnet, walletProblem } from "./wallet.js";
@@ -66,7 +66,7 @@ const PRIVATE_CELLS = ["prv-credit", "prv-spent", "prv-ok", "prv-wallet"];
 
 type Scope = "wallet" | "fund" | "call" | "tab" | "close";
 type Tone = "" | "ok" | "bad" | "wait";
-type StepState = "locked" | "ready" | "busy" | "done" | "error" | "refused";
+type StepState = "locked" | "ready" | "busy" | "done" | "error" | "refused" | "uncharged";
 
 const msgEl = (scope: Scope) => document.querySelector<HTMLElement>(`[data-msg="${scope}"]`)!;
 
@@ -108,7 +108,7 @@ let gas = 0n;
 function openNext() {
   if (lockReason()) return openStep("wallet");
   if (hasTab) setStep("fund", "done");
-  openStep(hasTab ? "call" : gas < minGas() ? "wallet" : "fund");
+  openStep(hasTab || ownUnfinished() ? "call" : gas < minGas() ? "wallet" : "fund");
 }
 
 /** Why the steps after "connect" cannot run yet, or "" when they can. */
@@ -141,7 +141,7 @@ async function busy<T>(btn: string, scope: Scope, fn: () => Promise<T>): Promise
   setStep(scope, "busy");
   try {
     const out = await fn();
-    if (stepEl(scope).dataset.state === "busy") setStep(scope, before === "error" || before === "refused" ? "ready" : before);
+    if (stepEl(scope).dataset.state === "busy") setStep(scope, before === "error" || before === "refused" || before === "uncharged" ? "ready" : before);
     return out;
   } catch (e) {
     console.error(e);
@@ -152,6 +152,7 @@ async function busy<T>(btn: string, scope: Scope, fn: () => Promise<T>): Promise
     b.removeAttribute("aria-busy");
     b.disabled = false;
     refreshLocks();
+    if (scope === "call") moveFocus($("result").hasChildNodes() ? $("result") : msgEl("call"), $("call-receipt"));
   }
 }
 
@@ -183,8 +184,10 @@ function setup(wc: WalletClient, acct: Account | Address, kind: "browser wallet"
   $("tab-owner").innerHTML = `Tab of <span class="mono">${shortHex(addr())}</span> with the VeilTab agent`;
   $("wallet-more").hidden = false;
   localStorage.setItem(REMEMBER, kind);
+  void warmAgent();
   hasTab = false;
   setStep("wallet", "done");
+  showUnfinished();
   if (stepEl("fund").dataset.state === "done") setStep("fund", "ready");
   refreshLocks();
   return showWallet().then(openNext);
@@ -265,6 +268,7 @@ function disconnect(why: string) {
   status.dataset.state = "idle";
   $("tab-owner").textContent = "Connect a wallet to load it.";
   setStep("wallet", "ready");
+  showUnfinished();
   say("wallet", why);
   refreshLocks();
   openStep("wallet");
@@ -454,9 +458,13 @@ $("fund").onclick = () =>
   });
 
 /** The paid job's output, laid out for reading; the raw response stays one click away. */
-function renderResult(status: number, ms: number, body: Record<string, any>) {
+function renderResult(outcome: Outcome, status: number, ms: number, body: Record<string, any>) {
   const raw = `<details><summary>Raw response</summary><pre>${esc(`HTTP ${status} · ${Math.round(ms)} ms\n\n${JSON.stringify(body, null, 2)}`)}</pre></details>`;
   const charge = typeof body.chargeTx === "string" && /^0x[0-9a-f]{64}$/i.test(body.chargeTx) ? ` Charge transaction: ${tx(body.chargeTx as Hex)}.` : "";
+  if (outcome === "uncharged") {
+    $("result").innerHTML = `<div class="result__verdict" data-tone="wait"><b>Not charged</b>${esc(body.error ?? "The agent is not taking this call right now.")}${body.retryAfterSeconds ? ` Try again in about ${Math.ceil(body.retryAfterSeconds / 60)} min.` : ""}</div>${raw}`;
+    return;
+  }
   if (status !== 200) {
     $("result").innerHTML = `<div class="result__verdict" data-tone="bad">${refusalText(status, body, charge)}</div>${raw}`;
     return;
@@ -478,10 +486,25 @@ function refusalText(status: number, body: Record<string, any>, charge: string):
 /** A call that was charged while decryption was delayed: the signed request that finishes it, without a new charge. */
 type PaidRequest = { client: Address; target: Address; requestId: Hex; signature: Hex; service: string };
 const unfinished = remembered<PaidRequest>("veiltab-unfinished-call");
-if (unfinished.get()) $("result").innerHTML = `<div class="result__verdict"><b>A call is waiting for its result</b>It was charged while Zama's decryption was delayed. <button class="btn btn--sm" type="button" data-finish-call>Finish this call</button></div>`;
+function ownUnfinished(): PaidRequest | null {
+  const call = unfinished.get();
+  return call && account && call.client === addr() ? call : null;
+}
+
+/** Tells a visitor who has not connected the paying wallet that the call exists, and offers to finish it to one who has. */
+function showUnfinished() {
+  const call = unfinished.get();
+  $("unfinished-alert").hidden = !call || Boolean(ownUnfinished());
+  if (!call) return;
+  $("unfinished-text").textContent = `It was charged while Zama's decryption was delayed. ${account ? "This is another wallet: connect" : "Connect"} ${shortHex(call.client)}, the wallet that paid, to finish it. It is not charged twice.`;
+  if (!$("result").querySelector("[data-finish-call]"))
+    $("result").innerHTML = `<div class="result__verdict"><b>A call is waiting for its result</b>It was charged while Zama's decryption was delayed. <button class="btn btn--sm" type="button" data-finish-call>Finish this call</button></div>`;
+}
+showUnfinished();
 
 $("result").addEventListener("click", (e) => {
-  const earlier = unfinished.get();
+  const earlier = ownUnfinished();
+  if (unfinished.get() && !earlier) $("unfinished-alert").scrollIntoView({ block: "center" });
   if (earlier && (e.target as HTMLElement).closest("[data-finish-call]")) void busy("call", "call", () => sendPaid(earlier));
   if (!(e.target as HTMLElement).closest("[data-to-fund]")) return;
   e.preventDefault();
@@ -508,19 +531,21 @@ $("call").onclick = () =>
 async function sendPaid(request: PaidRequest | (() => Promise<PaidRequest>)) {
   const stages = stageTracker($("call-receipt"));
   $("result").innerHTML = "";
+  moveFocus($("call-receipt"), $("call"));
   stages.enter("signing");
-  let outcome: "served" | "refused" | "failed" = "failed";
+  let outcome: Outcome = "failed";
   try {
     const signed = typeof request === "function" ? await request() : request;
     const started = performance.now(); // the time you took to confirm is not the agent's
     say("call", "Request sent. The agent answers in about 8 s, or up to 30 s if it has just started.", "wait");
     const { status, body } = await paidCall("/veiltab/call", signed, (stage) => stages.enter(stage));
-    outcome = status === 200 ? "served" : status === 402 ? "refused" : "failed";
+    const held = typeof request === "function" && (status === 429 || status === 503) && body.code !== "decryption_pending";
+    outcome = status === 200 ? "served" : status === 402 ? "refused" : held ? "uncharged" : "failed";
     if (body.code === "decryption_pending") unfinished.set(signed);
     else if (signed.requestId === unfinished.get()?.requestId && status !== 503) unfinished.set(null);
-    renderResult(status, performance.now() - started, body);
+    renderResult(outcome, status, performance.now() - started, body);
     say("call", outcome === "served" ? "Now press Decrypt my tab: only you can read what this cost." : "", "ok");
-    setStep("call", outcome === "served" ? "done" : outcome === "refused" ? "refused" : "error");
+    setStep("call", outcome === "served" ? "done" : outcome === "failed" ? "error" : outcome);
   } finally {
     stages.finish(outcome);
     await showPublic().catch(() => {});
@@ -635,21 +660,28 @@ async function withSpinner(id: string, fn: () => Promise<unknown>) {
 }
 $("refresh").onclick = () => withSpinner("refresh", loadEvents);
 
-/** Wake the serverless agent while the visitor is still reading, so their first paid call is a warm one. */
+let wakes = 0;
+/**
+ * Wake the serverless agent while the visitor is still reading. With a wallet connected, it also prepares the encrypted
+ * prices a real client's call needs, which takes the agent about 15 s, so it is not done for every visitor.
+ */
 async function warmAgent() {
+  const wake = ++wakes;
   const pill = $("agent-pill");
   const text = $("agent-pill-text");
   const started = performance.now();
   pill.dataset.state = "warming";
   text.textContent = "Waking up, up to 25 s…";
   try {
-    const res = await fetch("/veiltab/warm", { cache: "no-store" });
+    const res = await fetch(account ? "/veiltab/warm?for=wallet" : "/veiltab/warm", { cache: "no-store" });
     const body = (await res.json()) as { warm?: boolean; cold?: boolean };
+    if (wake !== wakes) return;
     if (!res.ok || !body.warm) throw new Error();
     const took = ((performance.now() - started) / 1000).toFixed(1);
     pill.dataset.state = "ready";
     text.textContent = body.cold ? `Ready, woken up in ${took} s` : "Ready";
   } catch {
+    if (wake !== wakes) return;
     pill.dataset.state = "down";
     text.textContent = "Slow to wake; the first call may take longer";
   }

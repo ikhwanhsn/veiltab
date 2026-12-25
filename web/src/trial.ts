@@ -1,6 +1,6 @@
 import "./app.css";
 import "./trial.css";
-import { paidCall, remembered, secs, type Stage, STAGES, stageTracker } from "./paidCall.js";
+import { moveFocus, type Outcome, paidCall, remembered, secs, type Stage, STAGES, stageTracker } from "./paidCall.js";
 import { PREFLIGHT_EXAMPLE, RUN } from "./recorded.js";
 import { esc, reportDetails, reportHtml } from "./report.js";
 
@@ -66,17 +66,21 @@ function mount(root: HTMLElement) {
   });
 
   /** A live call is not possible: say why, and open the last real one instead of an empty box, or else the recorded run. */
-  async function fallBack(why: string) {
+  async function fallBack(why: string, from?: HTMLElement) {
+    if (from) from.hidden = true;
     if (unfinished.get()) {
       say(finishOffer(`${why} Your last demo call was charged and is waiting for its result.`), "wait");
+      if (from) moveFocus(part("msg"), from);
       return;
     }
     const last = info?.last;
     if (!last || !info) {
       showRecorded(why);
+      if (from) moveFocus(part("msg"), from);
       return;
     }
     say(`${why} Here is the last real demo call instead, made ${when(last.at)}. Your browser reads its values from the chain now.`, "wait");
+    if (from) moveFocus(part("msg"), from);
     part("out").hidden = false;
     part("receipt").hidden = true;
     part("report").innerHTML = "";
@@ -165,22 +169,24 @@ function mount(root: HTMLElement) {
     part("views").hidden = true;
     part("result").innerHTML = part("report").innerHTML = "";
     const stages = stageTracker(part("receipt"));
+    const receipt = part("receipt");
+    if (document.activeElement !== target) moveFocus(receipt, document.activeElement as HTMLElement);
     stages.enter("signing");
     const started = performance.now();
-    let outcome: "served" | "refused" | "failed" = "failed";
+    let outcome: Outcome = "failed";
     try {
       const { status, body } = await paidCall("/veiltab/trial", { target: address, refuse: refused, requestId: earlier?.requestId }, (stage) => stages.enter(stage));
       const took = performance.now() - started;
       if (body.code === "decryption_pending") {
         unfinished.set({ target: address, refuse: refused, requestId: body.requestId });
         say(finishOffer(`<b>Charged, result not here yet.</b> Zama's decryption service is delayed, so the agent does not know yet whether the payment was covered. Charge transaction: ${txLink(body.chargeTx)}. Try again in a few minutes, or come back within a day: this call is not charged twice.`), "wait");
+        moveFocus(part("msg"), receipt);
         return;
       }
       if (earlier && status !== 503) unfinished.set(null);
       if (body.code) {
-        part("receipt").hidden = true;
         await load().catch(() => {});
-        await fallBack(body.code === "visitor_limit" ? `${esc(body.error)} You can make another in about ${Math.ceil(body.retryAfterSeconds / 60)} min.` : (reason(body.code) ?? esc(body.error)));
+        await fallBack(body.code === "visitor_limit" ? `${esc(body.error)} You can make another in about ${Math.ceil(body.retryAfterSeconds / 60)} min.` : (reason(body.code) ?? esc(body.error)), receipt);
         return;
       }
       if (status !== 200 && status !== 402) throw new Error(body.error);
@@ -192,11 +198,13 @@ function mount(root: HTMLElement) {
           : `<div class="result__verdict" data-tone="bad"><b>Refused in ${secs(took)}, nothing deducted</b>This demo client's tab is empty, so the agent did no work (HTTP 402). Charge transaction: ${tx}. On-chain it looks the same as a paid one.</div>`;
       if (status === 200) part("report").innerHTML = reportDetails(body.result);
       stages.finish(outcome);
+      moveFocus(part("result"), receipt);
       const known = info ?? (await load());
       if (body.receipt) await showViews(known, body.receipt as Receipt, mine);
     } catch (e) {
       console.error(e);
       say("The call did not finish. Try again in a moment.", "bad");
+      moveFocus(part("msg"), receipt);
       await load().catch(() => {});
     } finally {
       stages.finish(outcome);
