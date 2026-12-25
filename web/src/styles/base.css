@@ -1,26 +1,33 @@
 /*
  * VeilTab design tokens and shared primitives.
- * The system is a statement: paper, ink, ruled tables, black bars over sealed figures,
- * and a yellow highlighter over whatever the current reader can decrypt.
+ * The system is a shop counter: warm paper, ink outlines, receipts that come out of a till,
+ * red tamper seals over whatever is encrypted, and a yellow marker over whatever the
+ * current reader can decrypt.
  */
 :root {
-  --paper: #f2f3f0;
-  --sheet: #ffffff;
-  --ink: #141412;
-  --ink-2: #44463f;
-  --ink-3: #666960;
-  --rule: #cdcfc6;
-  --rule-soft: #e1e2db;
-  --tint: #e8e9e3;
-  --hl: #f5c518;
-  --hl-soft: #fceca6;
-  --seal-text: #b4b7ad;
+  --paper: #f3ecdf;
+  --paper-2: #e9dfcc;
+  --sheet: #fffdf8;
+  --ink: #17140f;
+  --ink-2: #4b4539;
+  --ink-3: #5e5646;
+  --rule: rgba(23, 20, 15, 0.18);
+  --rule-soft: rgba(23, 20, 15, 0.1);
+  --tint: #ece3d2;
+  --seal: #c93a20;
+  --seal-2: #a52c17;
+  --green: #0f4a3a;
+  --green-2: #0a3529;
+  --green-3: #14604b;
+  --hl: #f7c948;
+  --hl-soft: #fde9a3;
   --ok: #17663a;
-  --ok-soft: #e2f1e6;
-  --bad: #ad2318;
-  --bad-soft: #fae7e4;
+  --ok-soft: #dcecd8;
+  --bad: #a3271a;
+  --bad-soft: #f9e1d9;
   --focus: #1746d1;
 
+  --serif: "Besley Variable", Georgia, "Times New Roman", serif;
   --sans: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
@@ -28,9 +35,9 @@
   --fs-sm: 0.875rem;
   --fs-md: 1rem;
   --fs-lg: 1.125rem;
-  --fs-h3: 1.0625rem;
-  --fs-h2: clamp(1.45rem, 1.1rem + 1.2vw, 1.85rem);
-  --fs-h1: clamp(2rem, 1.2rem + 3.3vw, 3.25rem);
+  --fs-h3: 1.125rem;
+  --fs-h2: clamp(1.6rem, 1.15rem + 1.7vw, 2.35rem);
+  --fs-h1: clamp(2.1rem, 1.2rem + 3.3vw, 3.4rem);
 
   --s-1: 4px;
   --s-2: 8px;
@@ -41,9 +48,17 @@
   --s-7: 48px;
   --s-8: 72px;
 
-  --max: 1160px;
+  --max: 1180px;
   --gutter: 24px;
-  --radius: 2px;
+  --radius: 10px;
+  --shadow: 0 1px 1px rgba(23, 20, 15, 0.05), 0 6px 14px -4px rgba(23, 20, 15, 0.12), 0 22px 40px -18px rgba(23, 20, 15, 0.22);
+  --shadow-sm: 0 1px 1px rgba(23, 20, 15, 0.06), 0 5px 12px -5px rgba(23, 20, 15, 0.18);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --spring: cubic-bezier(0.2, 1.5, 0.4, 1);
+  --hatch: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0 5px, transparent 5px 10px);
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.3l2.4 2.4 4.7-5.2' fill='none' stroke='%2317140f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --hourglass: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.5 3v3.2c0 2.3 4.5 3.9 4.5 5.8s-4.5 3.5-4.5 5.8V21h9v-3.2c0-2.3-4.5-3.9-4.5-5.8s4.5-3.5 4.5-5.8V3z' fill='%23fffdf8' stroke='%2317140f' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M10.1 6.9h3.8c-.5 1.2-1.9 2-1.9 2.7 0-.7-1.4-1.5-1.9-2.7zM9 19.5c.4-1.8 1.8-2.7 3-3.2 1.2.5 2.6 1.4 3 3.2z' fill='%23c93a20'/%3E%3Cpath d='M5.5 3h13M5.5 21h13' stroke='%2317140f' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --holdsign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.8 5.5 9.5h13z' fill='none' stroke='%2317140f' stroke-width='1.5' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='2.8' r='1.5' fill='%2317140f'/%3E%3Crect x='2.5' y='9' width='19' height='12.5' rx='2.5' fill='%23f7c948' stroke='%2317140f' stroke-width='1.8'/%3E%3Cpath d='M9.7 12.8v4.9M14.3 12.8v4.9' stroke='%2317140f' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
   color-scheme: light;
 }
 
@@ -60,7 +75,8 @@ html {
 
 body {
   margin: 0;
-  background: var(--paper);
+  background: var(--paper)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .09 0 0 0 0 .08 0 0 0 0 .06 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
   color: var(--ink);
   font-family: var(--sans);
   font-size: var(--fs-md);
@@ -95,23 +111,25 @@ blockquote {
 h1,
 h2,
 h3 {
-  font-weight: 650;
-  line-height: 1.12;
-  letter-spacing: -0.015em;
+  font-family: var(--serif);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 h1 {
   font-size: var(--fs-h1);
-  letter-spacing: -0.025em;
-  line-height: 1.04;
+  font-weight: 720;
+  letter-spacing: -0.028em;
+  line-height: 1.03;
 }
 h2 {
   font-size: var(--fs-h2);
 }
 h3 {
   font-size: var(--fs-h3);
-  letter-spacing: 0;
-  line-height: 1.3;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
 }
 
 a {
@@ -121,8 +139,13 @@ a {
   text-underline-offset: 3px;
 }
 a:hover {
-  background: var(--hl);
-  text-decoration-color: transparent;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--seal);
+}
+
+button {
+  font: inherit;
+  color: inherit;
 }
 
 ::selection {
@@ -133,6 +156,7 @@ a:hover {
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .skip {
@@ -143,6 +167,7 @@ a:hover {
   background: var(--ink);
   color: var(--sheet);
   padding: 10px 14px;
+  border-radius: 8px;
   font-weight: 600;
 }
 .skip:focus {
@@ -167,7 +192,8 @@ a:hover {
 code,
 kbd,
 pre,
-.fig {
+.fig,
+:is(.art, .scene, .tally) text {
   font-family: var(--mono);
   font-feature-settings: "zero" 1;
   font-variant-numeric: tabular-nums;
@@ -176,7 +202,8 @@ pre,
 code {
   font-size: 0.875em;
   background: var(--tint);
-  padding: 0.1em 0.3em;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
   overflow-wrap: anywhere;
 }
 
@@ -184,9 +211,10 @@ pre {
   margin: 0;
   background: var(--sheet);
   border: 1px solid var(--rule);
+  border-radius: 0 0 var(--radius) var(--radius);
   padding: var(--s-4);
   font-size: var(--fs-sm);
-  line-height: 1.6;
+  line-height: 1.65;
   overflow-x: auto;
 }
 pre code {
@@ -216,16 +244,21 @@ pre code {
   white-space: nowrap;
 }
 
-/* Column labels on tables and forms: condensed capitals, as on a printed statement. */
+/* Column labels on tables and forms: small typewriter capitals, as on a printed receipt. */
 .label,
-th {
-  font-family: var(--sans);
-  font-stretch: 78%;
-  font-size: var(--fs-xs);
+th,
+.kicker {
+  font-family: var(--mono);
+  font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-3);
+}
+.kicker {
+  font-size: 0.78rem;
+  color: var(--seal-2);
+  margin-bottom: 12px;
 }
 
 /* Buttons */
@@ -234,25 +267,32 @@ th {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 0 18px;
-  border: 1px solid var(--ink);
+  min-height: 46px;
+  padding: 10px 18px;
+  border: 1.5px solid var(--ink);
   border-radius: var(--radius);
-  background: transparent;
+  background: var(--sheet);
   color: var(--ink);
   font: inherit;
-  font-weight: 600;
+  font-weight: 640;
+  font-size: 0.95rem;
   line-height: 1.2;
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
-  white-space: nowrap;
-  transition: transform 80ms;
+  transition:
+    transform 160ms var(--ease),
+    box-shadow 160ms var(--ease),
+    background-color 160ms;
 }
 .btn:hover {
   background: var(--hl);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 -3px rgba(23, 20, 15, 0.25);
 }
 .btn:active:not(:disabled, [aria-disabled="true"], .is-busy) {
   transform: translateY(1px);
+  box-shadow: none;
 }
 .btn--primary {
   background: var(--ink);
@@ -262,10 +302,19 @@ th {
   background: var(--hl);
   color: var(--ink);
 }
+.btn--seal {
+  background: var(--seal-2);
+  color: #fff;
+}
+.btn--seal:hover {
+  background: var(--hl);
+  color: var(--ink);
+}
 .btn--sm {
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 38px;
+  padding: 6px 14px;
   font-size: var(--fs-sm);
+  border-radius: 9px;
 }
 .btn:disabled,
 .btn[aria-disabled="true"] {
@@ -273,21 +322,52 @@ th {
   background: var(--tint);
   color: var(--ink-3);
   cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 .btn.is-busy {
   border-color: var(--ink);
   background: var(--sheet);
   color: var(--ink);
   cursor: progress;
+  transform: none;
+  box-shadow: none;
 }
 .btn.is-busy::before {
   content: "";
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--ink);
-  border-right-color: transparent;
+  width: 14px;
+  height: 14px;
+  border: 1.5px dashed var(--ink);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: spin 1.4s linear infinite;
+}
+/* An hourglass that is turned over and over, and a sign that swings once when it is hung. */
+@keyframes flip {
+  0%,
+  34% {
+    transform: rotate(0);
+  }
+  50%,
+  84% {
+    transform: rotate(180deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+@keyframes swing {
+  0% {
+    transform: rotate(-16deg);
+  }
+  30% {
+    transform: rotate(10deg);
+  }
+  55% {
+    transform: rotate(-5deg);
+  }
+  80% {
+    transform: rotate(2deg);
+  }
 }
 @keyframes spin {
   to {
@@ -307,63 +387,73 @@ th {
   font-size: var(--fs-xs);
   font-weight: 600;
   border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  border-radius: 99px;
   background: var(--sheet);
   color: var(--ink-2);
-  padding: 2px 8px;
+  padding: 3px 11px;
   cursor: pointer;
+  transition:
+    background-color 150ms,
+    transform 150ms;
 }
-.copy:hover {
+.copy:hover:not(:disabled) {
   border-color: var(--ink);
-  background: var(--hl);
+  background: var(--hl-soft);
   color: var(--ink);
+  transform: translateY(-1px);
+}
+.copy:disabled {
+  color: var(--ink-3);
+  cursor: not-allowed;
 }
 
-/* Figures: a sealed value is a black bar that still carries its on-chain handle; a value the
-   reader may decrypt is marked with the highlighter. */
+/* Figures: a sealed value sits under a red tamper seal that still carries its on-chain handle;
+   a value the reader may decrypt is run over with the yellow marker. */
 .fig {
   display: inline-block;
   font-size: 0.8125rem;
   line-height: 1.5;
-  padding: 0 6px;
+  padding: 0 7px;
   white-space: nowrap;
 }
 .fig.is-sealed,
 .seal {
-  background: var(--ink);
-  color: var(--seal-text);
+  background: var(--seal-2) var(--hatch);
+  color: #fff;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  font-weight: 500;
 }
 .fig.is-clear,
 .clear {
-  background: var(--hl);
+  background: linear-gradient(transparent 10%, var(--hl) 10% 92%, transparent 92%) no-repeat 0 0 / 100% 100%;
   color: var(--ink);
-  font-weight: 500;
+  font-weight: 600;
 }
 .seal,
 .clear {
   font-family: var(--mono);
   font-size: 0.8125rem;
-  padding: 0 6px;
+  padding: 0 7px;
   display: inline-block;
 }
 
-/* The bar pulls off to the right and the figure comes through from halfway. */
+/* The marker runs across a figure the moment it is decrypted. */
 .lift,
 .fig.is-clear.lift {
-  background: linear-gradient(var(--ink), var(--ink)) right / 0% 100% no-repeat var(--hl);
-  animation: lift 620ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: lift 620ms var(--ease) both;
   animation-delay: var(--lift-delay, 0ms);
 }
 @keyframes lift {
   from {
-    background-size: 100% 100%;
+    background-size: 0% 100%;
     color: transparent;
   }
-  45% {
+  40% {
     color: transparent;
   }
   to {
-    background-size: 0% 100%;
+    background-size: 100% 100%;
     color: var(--ink);
   }
 }
@@ -381,14 +471,14 @@ table {
 th {
   text-align: left;
   vertical-align: bottom;
-  padding: 0 12px 6px 0;
-  border-bottom: 1px solid var(--ink);
+  padding: 0 12px 8px 0;
+  border-bottom: 1.5px solid var(--ink);
 }
 td {
   text-align: left;
   vertical-align: top;
   padding: 10px 12px 10px 0;
-  border-bottom: 1px solid var(--rule-soft);
+  border-bottom: 1.5px dashed var(--rule);
 }
 th:last-child,
 td:last-child {
@@ -398,23 +488,22 @@ td.num,
 th.num {
   text-align: right;
 }
-tbody tr:last-child td {
-  border-bottom-color: var(--rule);
-}
 
-/* Sheet: a statement, receipt or terminal, the only boxed things on the site. */
+/* Sheet: a statement, receipt or slip. Paper lying on the counter. */
 .sheet {
   background: var(--sheet);
-  border: 1px solid var(--ink);
+  border: 1px solid var(--rule-soft);
+  border-radius: 4px;
+  box-shadow: var(--shadow);
 }
 
 /* Site frame */
 .notice {
   background: var(--ink);
-  color: var(--sheet);
-  font-size: var(--fs-xs);
+  color: #e9e2d2;
+  font-size: 0.8125rem;
   line-height: 1.4;
-  padding: 6px 0;
+  padding: 7px 0;
 }
 .notice b {
   font-weight: 600;
@@ -422,59 +511,56 @@ tbody tr:last-child td {
 }
 
 .nav {
-  border-bottom: 1px solid var(--ink);
-  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
 }
 .nav__inner {
   width: min(var(--max), 100% - 2 * var(--gutter));
   margin-inline: auto;
-  min-height: 60px;
+  min-height: 64px;
   display: flex;
   align-items: center;
-  gap: var(--s-5);
+  gap: var(--s-4);
 }
 .brand {
   display: inline-flex;
   align-items: center;
-  font-size: 1.1875rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  gap: 9px;
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  font-weight: 560;
+  letter-spacing: -0.02em;
   text-decoration: none;
   margin-right: auto;
 }
-.brand:hover {
-  background: none;
+.brand b {
+  font-weight: 800;
 }
-.brand__veil {
-  background: var(--ink);
-  color: var(--sheet);
-  padding: 1px 5px 1px 6px;
+.brand__mark {
+  width: 22px;
+  height: 25px;
+  transition: transform 300ms var(--ease);
 }
-.brand:hover .brand__veil {
-  background: var(--hl);
-  color: var(--ink);
-}
-.brand__tab {
-  padding-left: 3px;
+.brand:hover .brand__mark {
+  transform: rotate(-8deg) translateY(-1px);
 }
 .nav__links {
   display: flex;
   align-items: center;
-  gap: var(--s-5);
-  font-size: 0.9375rem;
+  gap: 4px;
+  font-size: 0.95rem;
+  font-weight: 540;
 }
 .nav__links a {
   text-decoration: none;
-  padding: 6px 0;
-  border-bottom: 2px solid transparent;
+  padding: 8px 12px;
+  border-radius: 8px;
 }
 .nav__links a:hover {
-  background: none;
-  border-bottom-color: var(--ink);
+  background: rgba(23, 20, 15, 0.07);
 }
-.nav__links a[aria-current="page"] {
-  border-bottom-color: var(--hl);
-  font-weight: 600;
+.nav__links a:is([aria-current="page"], [aria-current="true"]) {
+  font-weight: 680;
+  background: linear-gradient(var(--hl), var(--hl)) no-repeat 12px calc(100% - 5px) / calc(100% - 24px) 3px;
 }
 .nav__toggle {
   display: none;
@@ -483,7 +569,7 @@ tbody tr:last-child td {
 @media (max-width: 900px) {
   .nav__inner {
     flex-wrap: wrap;
-    gap: var(--s-3);
+    gap: 10px;
     padding-block: 10px;
   }
   .nav__toggle {
@@ -496,33 +582,44 @@ tbody tr:last-child td {
     flex-direction: column;
     align-items: stretch;
     gap: 0;
-    border-top: 1px solid var(--rule);
   }
   .nav.is-open .nav__links {
     display: flex;
   }
   .nav__links a {
-    padding: 12px 0;
-    border-bottom: 1px solid var(--rule-soft);
+    padding: 13px 8px;
+    border-top: 1px solid var(--rule);
+    border-radius: 0;
   }
-  .nav__links a[aria-current="page"] {
-    border-bottom-color: var(--rule-soft);
-    box-shadow: inset 3px 0 0 var(--hl);
-    padding-left: 10px;
+  .nav__links a:is([aria-current="page"], [aria-current="true"]) {
+    background: none;
+    box-shadow: inset 4px 0 0 var(--hl);
+    padding-left: 14px;
   }
 }
 
+/* The footer is the end of the receipt roll: torn off along the top. */
 .footer {
+  position: relative;
   margin-top: var(--s-8);
-  border-top: 1px solid var(--ink);
-  font-size: var(--fs-sm);
+  background: var(--sheet);
+  font-size: 0.9rem;
+}
+.footer::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 10px;
+  background: conic-gradient(from -45deg at 50% 100%, var(--sheet) 90deg, transparent 0) 0 0 / 18px 100%;
 }
 .footer__inner {
   width: min(var(--max), 100% - 2 * var(--gutter));
   margin-inline: auto;
-  padding-block: var(--s-6);
+  padding-block: var(--s-7) var(--s-6);
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
   gap: var(--s-6);
 }
 .footer__about p {
@@ -531,13 +628,13 @@ tbody tr:last-child td {
   max-width: 34ch;
 }
 .footer h2 {
-  font-size: var(--fs-xs);
-  font-stretch: 78%;
+  font-family: var(--mono);
+  font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--ink-3);
-  margin-bottom: var(--s-2);
+  margin-bottom: var(--s-3);
 }
 .footer ul {
   list-style: none;
@@ -554,18 +651,19 @@ tbody tr:last-child td {
 .footer__base {
   width: min(var(--max), 100% - 2 * var(--gutter));
   margin-inline: auto;
-  border-top: 1px solid var(--rule);
-  padding-block: var(--s-4) var(--s-6);
+  border-top: 1.5px dashed var(--rule);
+  padding-block: var(--s-4) var(--s-7);
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-2) var(--s-5);
   justify-content: space-between;
-  color: var(--ink-2);
+  color: var(--ink-3);
+  font-size: 0.82rem;
 }
 
 @media (max-width: 760px) {
   :root {
-    --gutter: 16px;
+    --gutter: 18px;
   }
   .footer__inner {
     grid-template-columns: 1fr 1fr;
@@ -573,6 +671,11 @@ tbody tr:last-child td {
   .footer__about {
     grid-column: 1 / -1;
   }
+}
+
+/* Drawn scenes move only while they are on screen (site.ts sets .is-live). */
+[data-live]:not(.is-live) * {
+  animation-play-state: paused !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -588,7 +691,5 @@ tbody tr:last-child td {
   }
   .btn.is-busy::before {
     animation: none;
-    border-right-color: var(--ink);
-    border-style: dotted;
   }
 }

@@ -14,79 +14,196 @@
     <!--@nav-->
     <main id="main">
       <section class="hero">
-        <div class="wrap">
-          <div class="hero__top">
-            <h1>One of these clients paid 40% less. Which one?</h1>
-            <p class="lede">Two clients bought the same service from the same AI agent, one second apart. Below is what BNB Chain shows. <b>VeilTab lets agents charge per call without publishing the price.</b></p>
+        <div class="wrap hero__grid">
+          <div class="hero__copy">
+            <p class="eyebrow"><i></i>Confidential prepaid billing for AI agents</p>
+            <h1>One of these clients paid 40% less. <span class="h1__q">Which one?<svg viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 9c38-6 70-6 104-2s66 5 96 1 60-5 94-1" /></svg></span></h1>
+            <p class="lede">Two clients bought the same service from the same AI agent, one second apart. This is all that BNB Chain shows. <b>VeilTab lets agents charge per call without publishing the price.</b></p>
+            <p class="hero__legend" aria-hidden="true">
+              <span><i class="lg lg--seal"></i>Sealed: encrypted on-chain</span>
+              <span><i class="lg lg--clear"></i>Readable to whoever holds the key</span>
+            </p>
           </div>
 
-          <section class="sheet pair" data-pair data-reader="public" aria-labelledby="pair-title">
-            <header class="st__head">
-              <div>
-                <h2 class="st__title" id="pair-title">Two payments on BSC testnet</h2>
-                <p class="st__sub">Recorded on 23 Dec 2026, times in UTC</p>
-              </div>
-              <div class="readers" role="group" aria-label="Read as">
-                <button type="button" data-who="public" aria-pressed="true">Read as public</button>
-                <button type="button" data-who="seller" aria-pressed="false">Read as the seller</button>
-              </div>
+          <section class="till" data-pair data-reader="public" aria-labelledby="pair-title">
+            <header class="till__head">
+              <h2 id="pair-title">Two payments on BSC testnet</h2>
+              <p>Recorded on 23 Dec 2026, times in UTC</p>
             </header>
-            <div class="pair__cards">
-              <article class="pay">
-                <h3>Client A <a class="mono" href="https://testnet.bscscan.com/address/0x97314c088d7e009c4af5e3ce8bf23d542f0859b8" target="_blank" rel="noopener">0x9731…59b8</a></h3>
-                <p class="pay__price"><span class="label">Price paid</span><span class="fig is-sealed" data-clear="0.012 cUSDC" data-handle="0xac6dfb9e…" title="Encrypted price in the transaction: 0xac6dfb9e359cfb2599a404754aad96e073830db6d30000000000000000610500">0xac6dfb9e…</span> <span class="pay__less" data-less hidden>40% less</span></p>
-                <dl>
-                  <div><dt>Time</dt><dd>00:38:44</dd></div>
-                  <div><dt>Gas used</dt><dd>968,606</dd></div>
-                  <div><dt>Transaction</dt><dd><a href="https://testnet.bscscan.com/tx/0xc0d375d5a3a47bdbb12c719e3c75fd80821d6ad23baae9b6933bedb33476dede" target="_blank" rel="noopener">0xc0d375d5…dede</a></dd></div>
-                </dl>
-                <button class="btn" type="button" data-pick="a">Client A paid less</button>
-                <p class="pay__after" data-after hidden>A private price for this payment.</p>
-              </article>
-              <article class="pay">
-                <h3>Client B <a class="mono" href="https://testnet.bscscan.com/address/0xe1efb8041327a9fbbb5839d16f82e735cecfdfe5" target="_blank" rel="noopener">0xe1ef…dfe5</a></h3>
-                <p class="pay__price"><span class="label">Price paid</span><span class="fig is-sealed" data-clear="0.020 cUSDC" data-handle="0x5591752e…" title="Encrypted price in the transaction: 0x5591752effcb88a20a60140f20b9dd7871c3aafd1d0000000000000000610500">0x5591752e…</span></p>
-                <dl>
-                  <div><dt>Time</dt><dd>00:38:45</dd></div>
-                  <div><dt>Gas used</dt><dd>968,606</dd></div>
-                  <div><dt>Transaction</dt><dd><a href="https://testnet.bscscan.com/tx/0x6343f50e94aa4a880670aab3c4555fb0e2accec78837a0bec05523acaf8ca635" target="_blank" rel="noopener">0x6343f50e…a635</a></dd></div>
-                </dl>
-                <button class="btn" type="button" data-pick="b">Client B paid less</button>
-                <p class="pay__after" data-after hidden>The seller's list price.</p>
-              </article>
+            <div class="till__machine">
+              <span class="till__led" aria-hidden="true"></span>
+              <span class="till__label" id="dial-label">Read as</span>
+              <div class="dial" role="group" aria-labelledby="dial-label">
+                <button type="button" data-who="public" aria-pressed="true">Public</button>
+                <button type="button" data-who="clientA" aria-pressed="false">Client A</button>
+                <button type="button" data-who="clientB" aria-pressed="false">Client B</button>
+                <button type="button" data-who="seller" aria-pressed="false">Seller</button>
+                <button type="button" data-who="auditor" aria-pressed="false">Auditor</button>
+              </div>
+              <span class="till__slot" aria-hidden="true"></span>
             </div>
-            <div class="pair__say">
+            <div class="till__paper">
+          <article class="rcpt" data-client="a">
+            <div class="rcpt__feed">
+              <header><h3>Client A</h3><a class="mono" href="https://testnet.bscscan.com/address/0x97314c088d7e009c4af5e3ce8bf23d542f0859b8" target="_blank" rel="noopener">0x9731…59b8</a></header>
+              <dl>
+                <div><dt>Time</dt><dd>00:38:44</dd></div>
+                <div><dt>Gas used</dt><dd>968,606</dd></div>
+                <div><dt>Transaction</dt><dd><a href="https://testnet.bscscan.com/tx/0xc0d375d5a3a47bdbb12c719e3c75fd80821d6ad23baae9b6933bedb33476dede" target="_blank" rel="noopener">0xc0d375d5…dede</a></dd></div>
+              </dl>
+              <div class="rcpt__price">
+                <span class="label">Price paid</span>
+                <div class="sealbox">
+                  <span class="amt"><b>0.012</b> cUSDC</span>
+                  <button class="tseal" type="button" data-seal aria-label="Encrypted price of Client A, 0xac6dfb9e…. Sealed." title="Encrypted price in the transaction: 0xac6dfb9e359cfb2599a404754aad96e073830db6d30000000000000000610500"><span class="tseal__cap">sealed · euint64</span><span class="tseal__hex">0xac6dfb9e…</span></button>
+                </div>
+                <span class="stamp" aria-hidden="true">paid 40% less</span>
+              </div>
+              <p class="rcpt__own" data-own="clientA" hidden><span class="label">Its own spend rose by</span><b class="clear lift">0.012 cUSDC</b></p>
+              <p class="rcpt__after" data-after hidden>A private price for this payment.</p>
+              <button class="btn rcpt__pick" type="button" data-pick="a">Client A paid less</button>
+            </div>
+          </article>
+          <article class="rcpt" data-client="b">
+            <div class="rcpt__feed">
+              <header><h3>Client B</h3><a class="mono" href="https://testnet.bscscan.com/address/0xe1efb8041327a9fbbb5839d16f82e735cecfdfe5" target="_blank" rel="noopener">0xe1ef…dfe5</a></header>
+              <dl>
+                <div><dt>Time</dt><dd>00:38:45</dd></div>
+                <div><dt>Gas used</dt><dd>968,606</dd></div>
+                <div><dt>Transaction</dt><dd><a href="https://testnet.bscscan.com/tx/0x6343f50e94aa4a880670aab3c4555fb0e2accec78837a0bec05523acaf8ca635" target="_blank" rel="noopener">0x6343f50e…a635</a></dd></div>
+              </dl>
+              <div class="rcpt__price">
+                <span class="label">Price paid</span>
+                <div class="sealbox">
+                  <span class="amt"><b>0.020</b> cUSDC</span>
+                  <button class="tseal" type="button" data-seal aria-label="Encrypted price of Client B, 0x5591752e…. Sealed." title="Encrypted price in the transaction: 0x5591752effcb88a20a60140f20b9dd7871c3aafd1d0000000000000000610500"><span class="tseal__cap">sealed · euint64</span><span class="tseal__hex">0x5591752e…</span></button>
+                </div>
+              </div>
+              <p class="rcpt__own" data-own="clientB" hidden><span class="label">Its own spend rose by</span><b class="clear lift">0.020 cUSDC</b></p>
+              <p class="rcpt__after" data-after hidden>The seller's list price.</p>
+              <button class="btn rcpt__pick" type="button" data-pick="b">Client B paid less</button>
+            </div>
+          </article>
+            </div>
+            <div class="till__say">
               <p role="status" data-say>Take a guess. The price is encrypted, and both payments used the same gas.</p>
-              <a class="btn btn--primary" href="#trial" data-trial-link hidden>See a payment step by step</a>
+              <a class="btn btn--seal" href="#trial" data-trial-link hidden>See a payment step by step</a>
             </div>
-            <p class="st__foot">Our own test: the seller and both clients are ours. VeilTab also encrypts balances and revenue. Who paid, when and how often stays public. <a href="./security.html">What is hidden and what is not</a></p>
+            <p class="fine">Our own test: the seller and both clients are ours. VeilTab also encrypts balances and revenue. Who paid, when and how often stays public. <a href="./security.html">What is hidden and what is not</a></p>
           </section>
+        </div>
+      </section>
 
+      <section class="sec trialsec">
+        <div class="wrap">
           <!--@trial-->
         </div>
       </section>
 
-      <section class="sec" id="how">
-        <div class="wrap stack">
-          <h2>How a paid call works</h2>
-          <ol class="trio">
-            <li><h3>The client opens a tab</h3><p>It deposits test USDC in encrypted form. Only the client can read what is left on it.</p></li>
-            <li><h3>Your agent charges it</h3><p>Each call carries a price you set for that client. The contract takes it only if the tab covers it, without decrypting either number.</p></li>
-            <li><h3>The answer is released</h3><p>Your agent learns one thing, covered or not, and hands over the work. If not, nothing is deducted, and nobody watching the chain can tell.</p></li>
+      <section class="sec how" id="how" aria-labelledby="how-title">
+        <div class="wrap">
+          <p class="kicker">How a paid call works</p>
+          <h2 id="how-title">Three moves, and the price never reaches the chain in clear</h2>
+          <ol class="scenes" data-live>
+            <li class="scene">
+              <svg viewBox="0 0 320 220" role="img" aria-label="A coin goes into an envelope, the envelope is sealed and dropped into a box marked tab.">
+            <ellipse cx="226" cy="197" rx="92" ry="9" fill="#17140f" opacity=".12"/>
+            <g class="s1-coin"><circle cx="46" cy="150" r="17" fill="#f7c948" stroke="#17140f" stroke-width="2.2"/><circle cx="46" cy="150" r="10.5" fill="none" stroke="#17140f" stroke-width="1.6" stroke-dasharray="2.4 3.2"/></g>
+            <clipPath id="s1clip"><rect x="0" y="-60" width="320" height="165"/></clipPath>
+            <g clip-path="url(#s1clip)"><g class="s1-env">
+              <rect x="66" y="38" width="92" height="60" rx="5" fill="#fffdf8" stroke="#17140f" stroke-width="2.2"/>
+              <path d="M66 43l46 31 46-31" fill="none" stroke="#17140f" stroke-width="2.2" stroke-linejoin="round"/>
+              <g class="s1-seal"><circle cx="112" cy="74" r="12" fill="#c93a20" stroke="#17140f" stroke-width="2.2"/><path d="M107 74l4 4 7-8" fill="none" stroke="#fffdf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+            </g></g>
+            <path d="M150 112h152v76a8 8 0 0 1-8 8H158a8 8 0 0 1-8-8z" fill="#0f4a3a" stroke="#17140f" stroke-width="2.2" stroke-linejoin="round"/>
+            <path d="M142 100h168a4 4 0 0 1 4 4v10H138v-10a4 4 0 0 1 4-4z" fill="#14604b" stroke="#17140f" stroke-width="2.2" stroke-linejoin="round"/>
+            <rect x="186" y="104" width="80" height="5" rx="2.5" fill="#17140f"/>
+            <rect x="192" y="138" width="68" height="30" rx="4" fill="#f3ecdf" stroke="#17140f" stroke-width="2"/>
+            <text x="226" y="159" text-anchor="middle" font-size="15" font-weight="600" fill="#17140f">TAB</text>
+          </svg>
+              <div class="scene__txt"><span class="scene__n" aria-hidden="true">1</span><h3>The client opens a tab</h3><p>It deposits test USDC in encrypted form. Only the client can read what is left on it.</p></div>
+            </li>
+            <li class="scene">
+              <svg viewBox="0 0 320 220" role="img" aria-label="A balance weighs a sealed price against a sealed credit. A flag says covered. Neither envelope is opened.">
+            <ellipse cx="160" cy="199" rx="70" ry="8" fill="#17140f" opacity=".12"/>
+            <path d="M160 62v128" stroke="#17140f" stroke-width="5" stroke-linecap="round"/>
+            <path d="M124 196h72l-8-12h-56z" fill="#0f4a3a" stroke="#17140f" stroke-width="2.2" stroke-linejoin="round"/>
+            <g class="s2-flag"><path d="M160 30v30" stroke="#17140f" stroke-width="2.2"/><path d="M161 28h66l-9 11 9 11h-66z" fill="#f7c948" stroke="#17140f" stroke-width="2.2" stroke-linejoin="round"/><text x="188" y="44" text-anchor="middle" font-size="11.5" font-weight="600" fill="#17140f">covered</text></g>
+            <g class="s2-beam"><path d="M62 66h196" stroke="#17140f" stroke-width="5" stroke-linecap="round"/><circle cx="160" cy="66" r="7.5" fill="#f3ecdf" stroke="#17140f" stroke-width="2.2"/></g>
+            <g class="s2-left">
+              <path d="M62 66l-26 62M62 66l26 62" stroke="#17140f" stroke-width="1.8"/>
+              <path d="M28 128h68a34 14 0 0 1-68 0z" fill="#f3ecdf" stroke="#17140f" stroke-width="2.2" stroke-linejoin="round"/>
+              <g class="s2-envl"><rect x="38" y="92" width="48" height="33" rx="3.5" fill="#fffdf8" stroke="#17140f" stroke-width="2"/><path d="M38 95l24 16 24-16" fill="none" stroke="#17140f" stroke-width="2"/><circle cx="62" cy="112" r="6.5" fill="#c93a20" stroke="#17140f" stroke-width="1.8"/></g>
+              <text x="62" y="164" text-anchor="middle" font-size="12" fill="#4b4539">price</text>
+            </g>
+            <g class="s2-right">
+              <path d="M258 66l-26 62M258 66l26 62" stroke="#17140f" stroke-width="1.8"/>
+              <path d="M224 128h68a34 14 0 0 1-68 0z" fill="#f3ecdf" stroke="#17140f" stroke-width="2.2" stroke-linejoin="round"/>
+              <g class="s2-envr"><rect x="228" y="84" width="60" height="41" rx="3.5" fill="#fffdf8" stroke="#17140f" stroke-width="2"/><path d="M228 87l30 20 30-20" fill="none" stroke="#17140f" stroke-width="2"/><circle cx="258" cy="108" r="7.5" fill="#c93a20" stroke="#17140f" stroke-width="1.8"/></g>
+              <text x="258" y="164" text-anchor="middle" font-size="12" fill="#4b4539">credit</text>
+            </g>
+          </svg>
+              <div class="scene__txt"><span class="scene__n" aria-hidden="true">2</span><h3>Your agent charges it</h3><p>Each call carries a price you set for that client. The contract takes it only if the tab covers it, without decrypting either number.</p></div>
+            </li>
+            <li class="scene">
+              <svg viewBox="0 0 320 220" role="img" aria-label="A shutter opens and the finished report slides out across the counter.">
+            <ellipse cx="160" cy="203" rx="120" ry="8" fill="#17140f" opacity=".12"/>
+            <rect x="52" y="22" width="216" height="140" rx="10" fill="#0f4a3a" stroke="#17140f" stroke-width="2.2"/>
+            <rect x="78" y="44" width="164" height="100" rx="5" fill="#0a3529" stroke="#17140f" stroke-width="2.2"/>
+            <path d="M30 162h260l12 34H18z" fill="#f3ecdf" stroke="#17140f" stroke-width="2.2" stroke-linejoin="round"/>
+            <clipPath id="s3clip"><rect x="79" y="45" width="162" height="150" rx="4"/></clipPath>
+            <g clip-path="url(#s3clip)">
+              <g class="s3-doc"><rect x="118" y="62" width="84" height="106" rx="4" fill="#fffdf8" stroke="#17140f" stroke-width="2.2"/><path d="M130 82h60M130 96h60M130 110h38" stroke="#17140f" stroke-width="2.2" stroke-linecap="round" opacity=".55"/><circle cx="160" cy="140" r="13" fill="#f7c948" stroke="#17140f" stroke-width="2.2"/><path class="s3-tick" d="M153.5 140l4.8 5 8.4-10" fill="none" stroke="#17140f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></g>
+              <g class="s3-shutter"><rect x="79" y="45" width="162" height="98" fill="#14604b"/><path d="M79 61h162M79 77h162M79 93h162M79 109h162M79 125h162" stroke="#17140f" stroke-width="1.6" opacity=".55"/><rect x="146" y="130" width="28" height="6" rx="3" fill="#f3ecdf" stroke="#17140f" stroke-width="1.4"/></g>
+            </g>
+          </svg>
+              <div class="scene__txt"><span class="scene__n" aria-hidden="true">3</span><h3>The answer is released</h3><p>Your agent learns one thing, covered or not, and hands over the work. If not, nothing is deducted, and nobody watching the chain can tell.</p></div>
+            </li>
           </ol>
-          <p>A call takes about 8 seconds, or up to half a minute when the agent has just started. <a href="./how-it-works.html">How it works in detail</a></p>
+          <p class="how__more">A call takes about 8 seconds, or up to half a minute when the agent has just started. <a href="./how-it-works.html">How it works in detail</a></p>
         </div>
       </section>
 
-      <section class="band" id="sell">
+      <section class="sec whosec" id="readers" aria-labelledby="readers-title">
+        <div class="wrap whosec__grid">
+          <div class="whosec__copy">
+            <p class="kicker">Who can read what</p>
+            <h2 id="readers-title">Same receipt, four readers</h2>
+            <p>Every paid call leaves the same record on-chain. What you can open depends on the key you hold. Pick a reader and watch which seals come off.</p>
+            <div class="who" role="group" aria-label="Read the receipt as" data-who-keys>
+              <button type="button" data-as="public" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Public</button>
+              <button type="button" data-as="client" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>Client</button>
+              <button type="button" data-as="agent" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12v2M15 12v2"/></svg>Agent</button>
+              <button type="button" data-as="auditor" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>Auditor</button>
+            </div>
+            <p class="whosec__say" role="status" data-who-say>Anyone watching the chain learns who paid whom and when. Every amount stays sealed.</p>
+          </div>
+          <div class="board" data-board data-as="public">
+            <div class="board__clip" aria-hidden="true"></div>
+            <h3>Record of one paid call</h3>
+            <ul>
+            <li data-can="public client agent auditor"><span>Who paid whom, and when<small>public by design</small></span><em class="board__cell"><i class="board__clear">readable</i><i class="board__seal">sealed</i></em></li>
+            <li data-can="agent"><span>Price of this call<small>never on-chain in clear; a client works out its own from its spend</small></span><em class="board__cell"><i class="board__clear">readable</i><i class="board__seal">sealed</i></em></li>
+            <li data-can="client agent"><span>Was it covered?<small>one encrypted yes or no</small></span><em class="board__cell"><i class="board__clear">readable</i><i class="board__seal">sealed</i></em></li>
+            <li data-can="client"><span>Credit left in the tab</span><em class="board__cell"><i class="board__clear">readable</i><i class="board__seal">sealed</i></em></li>
+            <li data-can="client agent"><span>Client's total spend</span><em class="board__cell"><i class="board__clear">readable</i><i class="board__seal">sealed</i></em></li>
+            <li data-can="agent auditor"><span>Revenue of a closed period<small>one total, if at least three clients paid</small></span><em class="board__cell"><i class="board__clear">readable</i><i class="board__seal">sealed</i></em></li>
+            </ul>
+            <p class="board__count"><b data-who-n>1</b> of 6 readable. <a href="./security.html#encrypted">The full list</a></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="sell" aria-labelledby="sell-title">
         <div class="wrap band__grid">
-          <div class="stack">
-            <h2>Put your own agent behind a tab</h2>
+          <div class="band__copy">
+            <p class="kicker">For agent builders</p>
+            <h2 id="sell-title">Put your own agent behind a tab</h2>
             <ul class="band__list">
-              <li><b>A private price for each client.</b> They get it as a signed quote only they can open.</li>
-              <li><b>One charge per request.</b> A retry never bills twice.</li>
-              <li><b>Books only you can read.</b> See your revenue, pay yourself out, and give an auditor one total per period.</li>
-              <li><b>A public directory.</b> List your agent so that buyers and other agents find it.</li>
+              <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v11H4zM4 8l8 6 8-6"/></svg><div><b>A private price for each client.</b> They get it as a signed quote only they can open.</div></li>
+              <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg><div><b>One charge per request.</b> A retry never bills twice.</div></li>
+              <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM9 10h6M9 14h6"/></svg><div><b>Books only you can read.</b> See your revenue, pay yourself out, and give an auditor one total per period.</div></li>
+              <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><div><b>A public directory.</b> List your agent so that buyers and other agents find it.</div></li>
             </ul>
             <div class="actions">
               <a class="btn btn--primary" href="./console.html">Open the seller console</a>
@@ -95,18 +212,46 @@
             </div>
             <p class="band__fine">Works on BSC testnet today. An agent can charge up to the credit in a tab, so clients deposit only what they are ready to spend. <a href="./security.html#trust">What each side relies on</a></p>
           </div>
-          <pre tabindex="0" aria-label="A seller in one file"><code>import { accountFromKey, createSeller } from "@veiltab/seller";
+          <div class="codecard">
+            <div class="codecard__tab" aria-hidden="true"><i></i>seller.ts</div>
+            <pre tabindex="0" aria-label="A seller in one file"><code><span class="kw">import</span> { accountFromKey, createSeller } <span class="kw">from</span> <span class="st">"@veiltab/seller"</span>;
 
-const seller = createSeller({
+<span class="kw">const</span> seller = createSeller({
   signer: accountFromKey(process.env.SELLER_PRIVATE_KEY),
-  tab: "0x…", <span class="cm">// created in the seller console</span>
-  name: "Gas desk",
-  service: "Gas prices of the latest blocks",
-  price: ({ client }) =&gt; prices.get(client) ?? 50_000n,
+  tab: <span class="st">"0x…"</span>, <span class="cm">// created in the seller console</span>
+  name: <span class="st">"Gas desk"</span>,
+  service: <span class="st">"Gas prices of the latest blocks"</span>,
+  <mark>price: ({ client }) =&gt; prices.get(client) ?? 50_000n,</mark>
   handler: ({ job }) =&gt; doTheWork(job),
 });
 
 createServer(seller.handler).listen(8787);</code></pre>
+            <p class="codecard__note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5M19 5h-9M19 5v9"/></svg>The marked line sets one private price per client.</p>
+          </div>
+        </div>
+        <div class="wrap tally" data-live>
+          <svg viewBox="0 0 560 170" role="img" aria-label="Sealed charges slide into an adding machine. Its total stays sealed too.">
+          <path d="M14 108h320" stroke="#fffdf8" stroke-width="2" stroke-dasharray="2 9" stroke-linecap="round" opacity=".45"/>
+          <clipPath id="tclip"><rect x="0" y="0" width="338" height="170"/></clipPath>
+          <g clip-path="url(#tclip)">
+            <g class="t-slip"><rect x="-64" y="84" width="60" height="40" rx="4" fill="#fffdf8" stroke="#17140f" stroke-width="2"/><rect x="-56" y="97" width="44" height="14" rx="3" fill="#c93a20" stroke="#17140f" stroke-width="1.5"/></g>
+            <g class="t-slip t-slip--2"><rect x="-64" y="84" width="60" height="40" rx="4" fill="#fffdf8" stroke="#17140f" stroke-width="2"/><rect x="-56" y="97" width="44" height="14" rx="3" fill="#c93a20" stroke="#17140f" stroke-width="1.5"/></g>
+            <g class="t-slip t-slip--3"><rect x="-64" y="84" width="60" height="40" rx="4" fill="#fffdf8" stroke="#17140f" stroke-width="2"/><rect x="-56" y="97" width="44" height="14" rx="3" fill="#c93a20" stroke="#17140f" stroke-width="1.5"/></g>
+          </g>
+          <clipPath id="tclip2"><rect x="380" y="0" width="80" height="50"/></clipPath>
+          <g clip-path="url(#tclip2)"><g class="t-tape"><path d="M394 8l6-6 6 6 6-6 6 6 6-6 6 6 6-6 6 6v70h-48z" fill="#fffdf8" stroke="#17140f" stroke-width="2" stroke-linejoin="round"/><path d="M402 22h20M402 32h26M402 42h16M402 52h24M402 62h18" stroke="#c93a20" stroke-width="4" stroke-linecap="round"/></g></g>
+          <rect x="336" y="48" width="170" height="112" rx="14" fill="#f3ecdf" stroke="#17140f" stroke-width="2.2"/>
+          <rect x="336" y="88" width="8" height="40" rx="3" fill="#17140f"/>
+          <rect x="354" y="62" width="134" height="40" rx="7" fill="#17140f"/>
+          <text x="364" y="78" font-size="9" fill="#fffdf8" opacity=".7" letter-spacing="1.5">TOTAL</text>
+          <g class="t-total"><rect x="364" y="82" width="114" height="14" rx="3" fill="#c93a20"/><path d="M370 89h8M384 89h8M398 89h8M412 89h8M426 89h8M440 89h8M454 89h8" stroke="#fffdf8" stroke-width="3" stroke-linecap="round" opacity=".85"/></g>
+          <g fill="#17140f" opacity=".8"><circle cx="366" cy="122" r="5"/><circle cx="386" cy="122" r="5"/><circle cx="406" cy="122" r="5"/><circle cx="426" cy="122" r="5"/><circle cx="366" cy="142" r="5"/><circle cx="386" cy="142" r="5"/><circle cx="406" cy="142" r="5"/><circle cx="426" cy="142" r="5"/></g>
+          <rect x="446" y="114" width="42" height="34" rx="7" fill="#f7c948" stroke="#17140f" stroke-width="2"/><path d="M459 131h16M467 123v16" stroke="#17140f" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+          <div>
+            <h3>Tallied without being seen</h3>
+            <p>Every charge is added to your revenue while it is still sealed. You open the total with your key. An auditor gets one total per closed period, and nothing else.</p>
+          </div>
         </div>
       </section>
 

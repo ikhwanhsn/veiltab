@@ -50,7 +50,7 @@ let clear = new Map<Hex, Clear>();
 /** Raised on every change of wallet or tab, so that answers for the previous one are dropped. */
 let generation = 0;
 
-/** While true, each opened value lifts its black bar, one after the other. Later renders show the values without motion. */
+/** While true, the marker runs over each opened value, one after the other. Later renders show the values without motion. */
 let lifting = false;
 let lifted = 0;
 const open = (text: string) => `<span class="clear${lifting ? " lift" : ""}"${lifting ? ` style="--lift-delay:${lifted++ * 160}ms"` : ""}>${text}</span>`;

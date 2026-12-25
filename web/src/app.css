@@ -1,67 +1,110 @@
-/* dApp and auditor view: a procedure on the left, the tab's statement on the right. */
+/* dApp, console and auditor view: a procedure on the left, the tab's bill on its spike on the right. */
 
 .dapp {
-  padding-top: clamp(28px, 4vw, 48px);
+  padding-top: clamp(28px, 4vw, 52px);
 }
 .dapp__head h1 {
-  font-size: clamp(1.75rem, 1.1rem + 2.4vw, 2.5rem);
+  font-size: clamp(1.9rem, 1.2rem + 2.6vw, 3rem);
 }
 .dapp__head {
   display: grid;
-  gap: var(--s-4);
-  margin-bottom: var(--s-5);
+  gap: var(--s-4) clamp(28px, 4vw, 56px);
+  margin-bottom: var(--s-6);
+}
+.dapp__head:has(.art) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+  align-items: center;
+}
+.dapp__head:has(.art) > * {
+  grid-column: 1 / -1;
+}
+.dapp__head:has(.art) > :is(h1, .lede) {
+  grid-column: 1;
+}
+.dapp__head .art {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.dapp__head:has(.art) > h1 {
+  align-self: end;
+}
+.dapp__head:has(.art) > .lede {
+  align-self: start;
 }
 
+/* Status: three ticket stubs torn along their perforations. */
 .statusbar {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   margin-top: var(--s-3);
-  border-block: 1px solid var(--ink);
+  background: var(--sheet);
+  border: 1px solid var(--rule-soft);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
 }
 .dapp__head > .alert {
-  margin-top: calc(-1 * var(--s-4) - 1px);
+  margin-top: calc(-1 * var(--s-2));
 }
 .statusbar > div {
-  padding: 10px var(--s-5) 12px 0;
+  position: relative;
+  padding: 12px var(--s-5) 13px var(--s-5);
   min-width: 0;
 }
 .statusbar > div + div {
-  padding-left: var(--s-5);
-  border-left: 1px solid var(--rule);
+  border-left: 2px dashed var(--rule);
 }
-.statusbar > div:last-child {
-  padding-right: 0;
+.statusbar > div + div::before,
+.statusbar > div + div::after {
+  content: "";
+  position: absolute;
+  left: -8px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--paper);
+}
+.statusbar > div + div::before {
+  top: -8px;
+}
+.statusbar > div + div::after {
+  bottom: -8px;
 }
 .statusbar dd {
   position: relative;
   padding-left: 18px;
+  margin-top: 2px;
   font-size: 0.9375rem;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .statusbar dd::before {
   content: "";
   position: absolute;
   left: 0;
-  top: 0.45em;
-  width: 10px;
-  height: 10px;
-  background: var(--rule);
-  outline: 1px solid var(--ink);
+  top: 0.48em;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #b9b19f;
 }
 .statusbar dd[data-state="ready"]::before {
-  background: var(--ok);
+  background: #1f9d57;
+  box-shadow: 0 0 0 3px rgba(31, 157, 87, 0.2);
 }
 .statusbar dd[data-state="warming"]::before {
   background: var(--hl);
-  animation: blink 1s steps(2, jump-none) infinite;
+  box-shadow: 0 0 0 3px rgba(247, 201, 72, 0.3);
+  animation: pulse 1.2s ease-in-out infinite;
 }
 .statusbar dd[data-state="down"]::before,
 .statusbar dd[data-state="bad"]::before {
   background: var(--bad);
+  box-shadow: 0 0 0 3px rgba(163, 39, 26, 0.18);
 }
-@keyframes blink {
-  to {
-    background: var(--sheet);
+@keyframes pulse {
+  50% {
+    transform: scale(0.6);
+    opacity: 0.6;
   }
 }
 
@@ -72,8 +115,9 @@
   justify-content: space-between;
   gap: var(--s-3) var(--s-5);
   padding: var(--s-3) var(--s-4);
-  border: 1px solid var(--bad);
+  border: 1.5px solid var(--bad);
   border-left-width: 6px;
+  border-radius: var(--radius);
   background: var(--bad-soft);
   font-size: 0.9375rem;
 }
@@ -82,12 +126,6 @@
 }
 .alert p {
   flex: 1 1 300px;
-}
-.alert .btn {
-  background: var(--sheet);
-}
-.alert .btn:hover {
-  background: var(--hl);
 }
 
 .dapp__grid {
@@ -103,28 +141,25 @@
   grid-column: 2;
   grid-row: 1 / span 4;
   position: sticky;
-  top: 16px;
+  top: 28px;
+  margin-top: 18px;
 }
 
 .step {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  border-top: 1px solid var(--ink);
+  grid-template-columns: 54px minmax(0, 1fr);
+  border-top: 1.5px solid var(--ink);
   padding-block: var(--s-5) var(--s-6);
 }
-.dapp__grid > .step:first-child {
-  border-top: 0;
-  padding-top: var(--s-2);
-}
 .step__n {
-  font-family: var(--mono);
-  font-size: 1.5rem;
-  font-weight: 500;
-  line-height: 1.15;
+  font-family: var(--serif);
+  font-size: 2.1rem;
+  font-weight: 720;
+  line-height: 1;
+  transition: color 300ms;
 }
 .step[data-state="done"] .step__n {
-  background: linear-gradient(var(--hl), var(--hl)) left 2px / 22px 28px no-repeat;
-  padding-left: 4px;
+  color: var(--ok);
 }
 .step__main {
   display: grid;
@@ -139,13 +174,13 @@
   gap: var(--s-3);
 }
 .step__title h2 {
-  font-size: 1.375rem;
+  font-size: 1.4rem;
 }
 .step__state {
-  font-size: var(--fs-xs);
-  font-stretch: 78%;
+  font-family: var(--mono);
+  font-size: 0.7rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-3);
   white-space: nowrap;
@@ -153,29 +188,51 @@
 .step__aux {
   justify-self: start;
 }
+/* A finished step is stamped, not just ticked. */
+.step__state::after {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 5px;
+  color: #fff;
+  transform: rotate(-3deg);
+}
 [data-state="busy"] .step__state::after {
   content: "Working";
+  background: var(--hl);
   color: var(--ink);
+  transform: none;
 }
 [data-state="done"] .step__state::after {
   content: "Done";
-  color: var(--ok);
+  background: var(--ok);
+  animation: stampin 300ms var(--spring);
 }
 [data-state="error"] .step__state::after {
   content: "Failed";
-  color: var(--bad);
+  background: var(--bad);
+  animation: stampin 300ms var(--spring);
 }
 [data-state="refused"] .step__state::after {
   content: "Refused";
-  color: var(--bad);
+  background: var(--bad);
+  animation: stampin 300ms var(--spring);
+}
+@keyframes stampin {
+  from {
+    transform: rotate(-3deg) scale(2);
+    opacity: 0;
+  }
 }
 .step__what {
   color: var(--ink-2);
   font-size: 0.9375rem;
   max-width: 66ch;
 }
-.step[data-state="locked"] :is(.step__n, h2, .step__what) {
+.step[data-state="locked"] :is(h2, .step__what) {
   color: var(--ink-3);
+}
+.step[data-state="locked"] .step__n {
+  color: #8a8271;
 }
 
 .lock {
@@ -204,7 +261,7 @@
 }
 .field {
   display: grid;
-  gap: 4px;
+  gap: 6px;
 }
 .field--grow {
   flex: 1 1 260px;
@@ -212,10 +269,11 @@
 .field__box {
   display: flex;
   align-items: center;
-  height: 44px;
-  background: var(--sheet);
-  border: 1px solid var(--ink);
+  height: 46px;
+  background: #fff;
+  border: 1.5px solid var(--ink);
   border-radius: var(--radius);
+  transition: box-shadow 160ms;
 }
 .field__box:focus-within {
   outline: 3px solid var(--focus);
@@ -230,7 +288,7 @@
   background: none;
   padding: 0 12px;
   font-family: var(--mono);
-  font-size: 0.9375rem;
+  font-size: 0.9rem;
   color: var(--ink);
   outline: none;
 }
@@ -248,15 +306,16 @@
   color: var(--ink-3);
   padding-right: 12px;
 }
-.field__box:has(input:disabled) {
+.field__box:has(:is(input, select):disabled) {
   border-color: var(--rule);
   background: var(--tint);
 }
 
 .msg {
   font-size: 0.9375rem;
-  padding: 10px 12px;
+  padding: 10px 14px;
   border-left: 4px solid var(--ink);
+  border-radius: 0 8px 8px 0;
   background: var(--tint);
   overflow-wrap: anywhere;
 }
@@ -284,7 +343,7 @@
 .kv dt,
 .kv dd {
   padding: 8px 0;
-  border-bottom: 1px solid var(--rule-soft);
+  border-bottom: 1.5px dashed var(--rule);
 }
 .kv dt {
   padding-right: var(--s-5);
@@ -296,91 +355,109 @@
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
-.kv dt:first-of-type,
-.kv dd:first-of-type {
-  border-top: 1px solid var(--rule);
-}
 
-.substeps {
+/* Progress lists: a ring that turns while a step runs and takes the yellow tick when it is done. */
+.substeps,
+.stages {
   list-style: none;
   padding: 0;
-  counter-reset: sub;
-  border-top: 1px solid var(--rule);
+}
+.substeps {
   font-size: 0.9375rem;
 }
 .substeps li {
-  counter-increment: sub;
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 2px var(--s-4);
-  padding: 8px 0 8px 30px;
-  border-bottom: 1px solid var(--rule-soft);
-  position: relative;
+  padding: 8px 0 8px 32px;
+  border-bottom: 1.5px dashed var(--rule);
   color: var(--ink-3);
 }
+.substeps li::before,
+.stages li::before {
+  content: "";
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 50%;
+  background: var(--sheet) center / 12px no-repeat;
+  transition:
+    background-color 250ms,
+    transform 300ms var(--spring);
+}
 .substeps li::before {
-  content: counter(sub);
   position: absolute;
   left: 0;
-  width: 20px;
-  text-align: center;
-  font-family: var(--mono);
-  font-size: var(--fs-sm);
+  top: 9px;
 }
 .substeps li em {
   font-style: normal;
   font-size: var(--fs-sm);
 }
-.substeps li[data-state="active"] {
+.substeps li[data-state="active"],
+.stages li.is-active {
   color: var(--ink);
+}
+.substeps li[data-state="active"] {
   font-weight: 600;
-  background: linear-gradient(var(--hl), var(--hl)) left / 20px 100% no-repeat;
 }
 .substeps li[data-state="active"] em {
   font-weight: 400;
 }
-.substeps li[data-state="done"] {
+.substeps li[data-state="active"]::before,
+.stages li.is-active::before {
+  border-color: var(--ink);
+  border-style: dashed;
+  background-color: var(--hl-soft);
+  animation: spin 1.4s linear infinite;
+}
+.substeps li[data-state="done"],
+.stages li.is-done {
   color: var(--ink);
 }
-.substeps li[data-state="done"]::before {
-  content: "✓";
-  color: var(--ok);
-  font-weight: 600;
+.substeps li[data-state="done"]::before,
+.stages li.is-done::before {
+  border-color: var(--ink);
+  background-color: var(--hl);
+  background-image: var(--check);
+  animation: tick 350ms var(--spring);
 }
-.substeps li[data-state="failed"] {
+@keyframes tick {
+  from {
+    transform: scale(0.4);
+  }
+}
+.substeps li[data-state="failed"],
+.stages li.is-failed {
   color: var(--bad);
 }
-.substeps li[data-state="failed"]::before {
-  content: "✕";
+.substeps li[data-state="failed"]::before,
+.stages li.is-failed::before {
+  border-color: var(--bad);
+  background-color: var(--bad);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 3l6 6M9 3l-6 6' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
 /* The call receipt: one line per real stage, with its own time. */
 .receipt {
-  padding: 4px var(--s-4) 0;
-}
-.stages {
-  list-style: none;
-  padding: 0;
+  padding: 6px var(--s-4) 0;
 }
 .stages li {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
-  column-gap: 8px;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  column-gap: 10px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--rule-soft);
+  border-bottom: 1.5px dashed var(--rule);
   color: var(--ink-3);
 }
 .stages li::before {
-  content: "";
   grid-row: 1 / span 2;
-  width: 12px;
-  height: 12px;
-  margin-top: 5px;
-  border: 1px solid var(--ink-3);
+  margin-top: 1px;
 }
 .stages li b {
-  font-weight: 600;
+  font-weight: 650;
 }
 .stages li span {
   grid-column: 2;
@@ -393,41 +470,19 @@
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
-.stages li.is-active {
-  color: var(--ink);
-}
-.stages li.is-active::before {
-  border-color: var(--ink);
-  background: var(--hl);
-  animation: blink 0.8s steps(2, jump-none) infinite;
-}
-.stages li.is-done {
-  color: var(--ink);
-}
 .stages li.is-done span {
   color: var(--ink-2);
 }
-.stages li.is-done::before {
-  border-color: var(--ink);
-  background: var(--ink);
-}
 .stages li.is-skipped time {
   font-family: var(--sans);
-}
-.stages li.is-failed {
-  color: var(--bad);
-}
-.stages li.is-failed::before {
-  border-color: var(--bad);
-  background: var(--bad);
 }
 .receipt__total {
   display: flex;
   justify-content: space-between;
   padding: 10px 0 12px;
-  border-top: 1px solid var(--ink);
-  margin-top: -1px;
-  font-weight: 600;
+  border-top: 1.5px solid var(--ink);
+  margin-top: -1.5px;
+  font-weight: 650;
 }
 .receipt__total time {
   font-family: var(--mono);
@@ -441,25 +496,54 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s-4);
 }
+/* The verdict lands like a stamped slip: it pops in, and a roundel is pressed onto its corner. */
 .result__verdict {
+  position: relative;
   overflow-wrap: anywhere;
-  padding: 12px 14px;
-  border-left: 6px solid var(--ok);
-  background: var(--ok-soft);
+  padding: 14px 58px 14px 16px;
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  background: var(--hl-soft);
+  animation: pop 400ms var(--spring);
+}
+.result__verdict::after {
+  content: "";
+  position: absolute;
+  right: 14px;
+  top: 12px;
+  width: 30px;
+  height: 30px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--hl) var(--check) center / 16px no-repeat;
+  animation: stampin 300ms 250ms var(--spring) backwards;
 }
 .result__verdict[data-tone="bad"] {
-  border-left-color: var(--bad);
   background: var(--bad-soft);
+}
+.result__verdict[data-tone="bad"]::after {
+  background: var(--bad)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 3l6 6M9 3l-6 6' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / 16px no-repeat;
 }
 .result__verdict b {
   display: block;
-  font-size: var(--fs-lg);
+  font-family: var(--serif);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+@keyframes pop {
+  from {
+    transform: scale(0.96);
+    opacity: 0;
+  }
 }
 .report {
   padding: var(--s-4);
 }
 .report h3 {
-  font-size: var(--fs-md);
+  font-size: var(--fs-lg);
   overflow-wrap: anywhere;
 }
 .report__score {
@@ -475,14 +559,18 @@
   line-height: 1;
 }
 .meter {
-  height: 10px;
-  border: 1px solid var(--ink);
+  height: 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 99px;
   background: var(--sheet);
+  overflow: hidden;
 }
 .meter span {
   display: block;
   height: 100%;
   background: var(--ink);
+  transform-origin: 0 50%;
+  animation: grow 700ms var(--ease) backwards;
 }
 .report h4 {
   margin: var(--s-4) 0 var(--s-1);
@@ -490,10 +578,6 @@
 .report ul {
   padding-left: 1.1em;
   font-size: 0.9375rem;
-}
-.report .kv dt:first-of-type,
-.report .kv dd:first-of-type {
-  border-top: 0;
 }
 details {
   font-size: var(--fs-sm);
@@ -507,18 +591,45 @@ summary {
 details pre {
   margin-top: var(--s-2);
   max-height: 360px;
+  border-radius: var(--radius);
   font-size: var(--fs-xs);
 }
 
-/* Tab sheet */
+/* The tab's bill, pushed onto the counter's spike. */
+.tabsheet {
+  position: relative;
+  padding-top: 14px;
+  transform: rotate(-0.5deg);
+}
+.tabsheet::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -18px;
+  width: 14px;
+  height: 40px;
+  margin-left: -7px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, #8a8271, #d9d2c2 45%, #6d6553);
+  box-shadow: 0 3px 5px rgba(23, 20, 15, 0.3);
+}
+/* A payment or a refresh landed: the bill takes the knock (fx.ts sets .is-hit). */
+.tabsheet.is-hit {
+  animation: knock 450ms var(--ease);
+}
+@keyframes knock {
+  25% {
+    transform: rotate(-0.5deg) translateY(5px);
+  }
+  60% {
+    transform: rotate(0.3deg) translateY(-2px);
+  }
+}
 .tabsheet .st__body {
   display: block;
 }
 .tabsheet .st__table th:first-child {
   width: 30%;
-}
-.tabsheet .st__table tbody th {
-  font-weight: 600;
 }
 .tabsheet .actions {
   margin-top: var(--s-4);
@@ -530,11 +641,20 @@ details pre {
 .tabsheet td {
   overflow-wrap: anywhere;
 }
+/* Seals are slapped on as the public column loads. */
+.tabsheet td > .seal,
+#events .seal {
+  animation: slap 300ms var(--spring) backwards;
+}
+@keyframes slap {
+  from {
+    transform: scale(1.5) rotate(-6deg);
+    opacity: 0;
+  }
+}
 
 .feed {
-  margin-top: var(--s-6);
-  border-top: 1px solid var(--ink);
-  padding-top: var(--s-5);
+  margin-top: var(--s-8);
 }
 .feed__head {
   display: flex;
@@ -544,8 +664,15 @@ details pre {
   margin-bottom: var(--s-4);
 }
 .feed__head h2 {
-  font-size: 1.375rem;
+  font-size: 1.7rem;
   margin-bottom: var(--s-2);
+}
+.feed > .scroll-x {
+  background: var(--sheet);
+  border: 1px solid var(--rule-soft);
+  border-radius: 4px;
+  box-shadow: var(--shadow);
+  padding: 14px 18px 6px;
 }
 #events {
   min-width: 640px;
@@ -559,6 +686,15 @@ details pre {
   font-family: var(--sans);
   font-size: var(--fs-sm);
 }
+/* A row that was not there a moment ago is marked for a second and a half. */
+tr.is-new td {
+  animation: newrow 1.6s var(--ease);
+}
+@keyframes newrow {
+  from {
+    background: var(--hl);
+  }
+}
 
 @media (max-width: 980px) {
   .dapp__grid {
@@ -567,11 +703,25 @@ details pre {
   .dapp__grid > .tabsheet {
     grid-column: 1;
     grid-row: auto;
-    position: static;
+    position: relative;
+    top: 0;
     margin-bottom: var(--s-6);
   }
 }
 
+@media (max-width: 720px) {
+  .dapp__head:has(.art) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dapp__head .art {
+    grid-column: 1;
+    grid-row: auto;
+    max-width: 220px;
+  }
+  .tabsheet {
+    transform: none;
+  }
+}
 @media (max-width: 640px) {
   .statusbar {
     grid-template-columns: 1fr;
@@ -579,19 +729,32 @@ details pre {
   .statusbar > div,
   .statusbar > div + div {
     display: grid;
-    grid-template-columns: 76px minmax(0, 1fr);
+    grid-template-columns: 84px minmax(0, 1fr);
     align-items: baseline;
-    padding: 8px 0;
+    padding: 9px 16px;
     border-left: 0;
   }
   .statusbar > div + div {
-    border-top: 1px solid var(--rule-soft);
+    border-top: 2px dashed var(--rule);
+  }
+  .statusbar > div + div::before,
+  .statusbar > div + div::after {
+    display: none;
+  }
+  .statusbar dd {
+    margin-top: 0;
   }
   .step {
-    grid-template-columns: 30px minmax(0, 1fr);
+    grid-template-columns: 40px minmax(0, 1fr);
   }
   .step__n {
-    font-size: 1.25rem;
+    font-size: 1.7rem;
+  }
+  .step__title {
+    flex-wrap: wrap;
+  }
+  .step__state {
+    white-space: normal;
   }
   .row .btn {
     flex: 1 1 100%;
@@ -615,9 +778,6 @@ details pre {
   .kv dd {
     padding-top: 0;
   }
-  .kv dt:first-of-type ~ dd:first-of-type {
-    border-top: 0;
-  }
 }
 
 /* The dApp's steps: one open at a time. */
@@ -635,7 +795,7 @@ details pre {
   cursor: default;
 }
 .flow .step__toggle:not(:disabled):hover {
-  background: var(--hl);
+  background: linear-gradient(transparent 62%, var(--hl) 62% 92%, transparent 92%);
 }
 .flow .step__main {
   gap: 0;
@@ -645,6 +805,13 @@ details pre {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s-4);
+  animation: unfold 450ms var(--ease);
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
 }
 .flow .step {
   padding-block: var(--s-5);
@@ -653,7 +820,7 @@ details pre {
   padding-bottom: var(--s-6);
 }
 .flow .step:not(:has(.step__body:not([hidden]))) h2 {
-  font-size: 1.125rem;
+  font-size: 1.2rem;
 }
 
 .calls td:not([colspan]) {
@@ -661,4 +828,83 @@ details pre {
 }
 .calls {
   min-width: 36rem;
+}
+
+/*
+ * Charged, but Zama's answer is late. This is a claim ticket, not a refusal: a yellow stub with an hourglass that keeps
+ * turning, and one dark button that finishes the same call. The styles read what the page renders and change no logic.
+ */
+.result__verdict:has([data-finish-call]) {
+  padding: 14px 16px 14px 84px;
+  background: var(--hl-soft);
+}
+.result__verdict:has([data-finish-call])::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 66px;
+  border-right: 2px dashed var(--ink);
+  border-radius: 10px 0 0 10px;
+  background: var(--hl);
+}
+.result__verdict:has([data-finish-call])::after {
+  left: 19px;
+  right: auto;
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  margin-top: -14px;
+  border: 0;
+  border-radius: 0;
+  background: var(--hourglass) center / contain no-repeat;
+  animation: flip 3.6s var(--spring) infinite;
+}
+.result__verdict [data-finish-call] {
+  display: flex;
+  margin-top: 12px;
+}
+.btn[data-finish-call],
+.btn[data-trial-finish] {
+  background: var(--ink);
+  color: var(--sheet);
+}
+.btn[data-finish-call]:hover,
+.btn[data-trial-finish]:hover {
+  background: var(--hl);
+  color: var(--ink);
+}
+/* The step is stamped as waiting, also while it is closed, so that a call left unfinished is seen on arrival. */
+.step:has([data-finish-call]) .step__state::after {
+  content: "Result pending";
+  background: var(--hl);
+  color: var(--ink);
+  transform: rotate(-3deg);
+  animation: stampin 300ms var(--spring);
+}
+/* The stage that was cut short is late, not failed. */
+:is(.trial, .step):has([data-trial-finish], [data-finish-call]) .stages li.is-failed {
+  color: var(--ink);
+}
+:is(.trial, .step):has([data-trial-finish], [data-finish-call]) .stages li.is-failed::before {
+  border-color: var(--ink);
+  background-color: var(--hl);
+  background-image: var(--hourglass);
+  background-size: 13px;
+}
+@media (max-width: 640px) {
+  .result__verdict:has([data-finish-call]) {
+    padding-left: 62px;
+  }
+  .result__verdict:has([data-finish-call])::before {
+    width: 46px;
+  }
+  .result__verdict:has([data-finish-call])::after {
+    left: 11px;
+    width: 24px;
+    height: 24px;
+    margin-top: -12px;
+  }
+  .result__verdict [data-finish-call] {
+    width: 100%;
+  }
 }

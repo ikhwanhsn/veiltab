@@ -18,12 +18,14 @@
   text-transform: none;
   color: var(--ink);
   padding: 10px 12px 10px 0;
-  border-bottom: 1px solid var(--rule-soft);
+  border-bottom: 1.5px dashed var(--rule);
 }
 .matrix td.is-checked {
   outline: 2px solid var(--ink);
   outline-offset: -2px;
+  border-radius: 6px;
   padding-left: 8px;
+  animation: pop 400ms var(--spring);
 }
 .matrix .bad {
   font-weight: 600;
@@ -34,6 +36,6 @@
     grid-template-columns: 1fr;
   }
   .statusbar--even > div {
-    grid-template-columns: 96px minmax(0, 1fr) !important;
+    grid-template-columns: 124px minmax(0, 1fr) !important;
   }
 }

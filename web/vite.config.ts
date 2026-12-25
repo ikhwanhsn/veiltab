@@ -51,6 +51,7 @@ function partials(): Plugin {
           .replace("<!--@footer-->", read("footer"))
           .replace("<!--@trial-->", read("trial"))
           .replace("<!--@docs-nav-->", read("docs-nav"))
+          .replace(/<!--@art:([\w-]+)-->/g, (_, name: string) => read(`art/${name}`))
           .replaceAll("%VEILTAB%", veilTab)
           .replaceAll("%SITE%", site)
           .replaceAll("%PAGE%", page === "index" ? "" : page)

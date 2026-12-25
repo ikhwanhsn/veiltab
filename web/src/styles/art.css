@@ -1,0 +1,667 @@
+/*
+ * Drawn scenes on the inner pages. Each element's own style is where its story ends, and the keyframes
+ * run up to it, so a scene with motion switched off rests on its last frame.
+ */
+.art [class] {
+  animation-duration: 7s;
+  animation-iteration-count: infinite;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+}
+
+/* dApp: ring the bell, a sealed receipt comes out of the tab. */
+.ab-knob {
+  animation-name: ab-knob;
+}
+.ab-dome {
+  transform-origin: 50% 100%;
+  animation-name: ab-dome;
+}
+.ab-ring {
+  opacity: 0;
+  animation-name: ab-ring;
+}
+.ab-rcpt {
+  animation-name: ab-rcpt;
+}
+@keyframes ab-knob {
+  0%,
+  4%,
+  12%,
+  100% {
+    transform: none;
+  }
+  7% {
+    transform: translateY(7px);
+  }
+}
+@keyframes ab-dome {
+  0%,
+  6%,
+  18%,
+  100% {
+    transform: none;
+  }
+  9% {
+    transform: rotate(-3deg);
+  }
+  13% {
+    transform: rotate(2.5deg);
+  }
+}
+@keyframes ab-ring {
+  0%,
+  6%,
+  30%,
+  100% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  10%,
+  22% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ab-rcpt {
+  0%,
+  16% {
+    transform: translateY(96px);
+  }
+  22%,
+  26% {
+    transform: translateY(64px);
+  }
+  32%,
+  36% {
+    transform: translateY(32px);
+  }
+  42%,
+  92% {
+    transform: none;
+  }
+  100% {
+    transform: translateY(96px);
+  }
+}
+
+/* Console: the seller's key opens the seller's books, line by line. */
+.ac-key {
+  transform-origin: 0 50%;
+  animation-name: ac-key;
+}
+.ac-open {
+  transform-origin: 0 50%;
+  animation-name: ac-open;
+  animation-fill-mode: backwards;
+}
+.ac-open--2 {
+  animation-delay: 0.25s;
+}
+.ac-open--3 {
+  animation-delay: 0.5s;
+}
+.ac-open--4 {
+  animation-delay: 0.75s;
+}
+.ac-open--5 {
+  animation-delay: 1.1s;
+}
+@keyframes ac-key {
+  0%,
+  4% {
+    transform: translateX(46px);
+  }
+  14%,
+  88% {
+    transform: none;
+  }
+  100% {
+    transform: translateX(46px);
+  }
+}
+@keyframes ac-open {
+  0%,
+  20% {
+    transform: scaleX(0);
+  }
+  27%,
+  78% {
+    transform: none;
+  }
+  82%,
+  100% {
+    transform: scaleX(0);
+  }
+}
+
+/* Auditor: the glass goes down the sealed lines and only the period total opens under it. */
+.ad-glass {
+  animation-name: ad-glass;
+  animation-duration: 9s;
+}
+.ad-seal {
+  opacity: 0;
+  animation-name: ad-seal;
+  animation-duration: 9s;
+}
+@keyframes ad-glass {
+  0%,
+  6% {
+    transform: translateY(-115px);
+  }
+  14%,
+  20% {
+    transform: translateY(-91px);
+  }
+  28%,
+  34% {
+    transform: translateY(-67px);
+  }
+  42%,
+  48% {
+    transform: translateY(-43px);
+  }
+  58%,
+  90% {
+    transform: none;
+  }
+  100% {
+    transform: translateY(-115px);
+  }
+}
+@keyframes ad-seal {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  66%,
+  92% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Directory: the street opens for business, one shutter after the other. */
+.ag-shut {
+  transform: translateY(-60px);
+  animation-name: ag-shut;
+  animation-fill-mode: backwards;
+}
+.ag-sign {
+  transform-origin: center;
+  animation-name: ag-sign;
+  animation-fill-mode: backwards;
+}
+.ag-shut--2,
+.ag-sign--2 {
+  animation-delay: 0.6s;
+}
+.ag-shut--3,
+.ag-sign--3 {
+  animation-delay: 1.2s;
+}
+@keyframes ag-shut {
+  0%,
+  8% {
+    transform: none;
+  }
+  20%,
+  76% {
+    transform: translateY(-60px);
+  }
+  84%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes ag-sign {
+  0%,
+  18% {
+    transform: scale(0);
+  }
+  23% {
+    transform: scale(1.25);
+  }
+  26%,
+  76% {
+    transform: none;
+  }
+  82%,
+  100% {
+    transform: scale(0);
+  }
+}
+
+/* Security: a watcher can read the address window. The seal does not give. */
+.as-iris {
+  animation-name: as-iris;
+}
+.as-ray--2 {
+  opacity: 0;
+  animation-name: as-ray2;
+}
+.as-ray--1 {
+  animation-name: as-ray1;
+}
+.as-mark {
+  transform-origin: 0 50%;
+  animation-name: as-mark;
+}
+.as-seal {
+  transform-origin: center;
+  animation-name: as-seal;
+}
+@keyframes as-iris {
+  0%,
+  42%,
+  88%,
+  100% {
+    transform: none;
+  }
+  50%,
+  80% {
+    transform: translate(5px, -3px);
+  }
+}
+@keyframes as-ray1 {
+  0%,
+  4% {
+    opacity: 0;
+  }
+  10%,
+  40% {
+    opacity: 1;
+  }
+  46%,
+  84% {
+    opacity: 0;
+  }
+  92%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes as-ray2 {
+  0%,
+  48%,
+  84%,
+  100% {
+    opacity: 0;
+  }
+  54%,
+  78% {
+    opacity: 1;
+  }
+}
+@keyframes as-mark {
+  0%,
+  8% {
+    transform: scaleX(0);
+  }
+  20%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes as-seal {
+  0%,
+  56%,
+  70%,
+  100% {
+    transform: none;
+  }
+  59% {
+    transform: translateX(-5px) rotate(-5deg);
+  }
+  63% {
+    transform: translateX(5px) rotate(4deg);
+  }
+  67% {
+    transform: translateX(-2px);
+  }
+}
+
+/* How it works: sealed under the press, then weighed, and the flag goes up. */
+.ah-env {
+  animation-name: ah-env;
+}
+.ah-seal {
+  transform-origin: center;
+  animation-name: ah-seal;
+}
+.ah-press {
+  animation-name: ah-press;
+}
+.ah-flag {
+  transform-origin: 100% 100%;
+  animation-name: ah-flag;
+}
+.ah-roll {
+  animation: ah-roll 0.6s linear infinite;
+}
+@keyframes ah-env {
+  0% {
+    transform: translateX(-260px);
+  }
+  24%,
+  46% {
+    transform: translateX(-92px);
+  }
+  66%,
+  94% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+@keyframes ah-seal {
+  0%,
+  33% {
+    transform: scale(0);
+  }
+  37% {
+    transform: scale(1.3);
+  }
+  41%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes ah-press {
+  0%,
+  27%,
+  44%,
+  100% {
+    transform: none;
+  }
+  33%,
+  37% {
+    transform: translateY(26px);
+  }
+}
+@keyframes ah-flag {
+  0%,
+  66% {
+    transform: scale(0) rotate(20deg);
+  }
+  71% {
+    transform: scale(1.12) rotate(-3deg);
+  }
+  75%,
+  94% {
+    transform: none;
+  }
+  100% {
+    transform: scale(0) rotate(20deg);
+  }
+}
+@keyframes ah-roll {
+  to {
+    transform: translateX(50px);
+  }
+}
+
+/* Docs: the pencil marks the one line you came for. */
+.do-line {
+  stroke-dasharray: 1;
+  animation-name: do-line;
+}
+.do-pen {
+  animation-name: do-pen;
+}
+.do-tab {
+  animation-name: do-tab;
+  animation-fill-mode: backwards;
+}
+.do-tab--2 {
+  animation-delay: 0.15s;
+}
+.do-tab--3 {
+  animation-delay: 0.3s;
+}
+.do-tab--4 {
+  animation-delay: 0.45s;
+}
+@keyframes do-line {
+  0%,
+  12% {
+    stroke-dashoffset: 1;
+  }
+  38%,
+  92% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes do-pen {
+  0%,
+  12% {
+    transform: translateX(-118px);
+  }
+  38%,
+  92% {
+    transform: none;
+  }
+  100% {
+    transform: translateX(-118px);
+  }
+}
+@keyframes do-tab {
+  0%,
+  44%,
+  56%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: translateX(7px);
+  }
+}
+
+/* Demo: one agent pays, the other hands over the work. Nobody else is at the counter. */
+.de-env {
+  animation-name: de-env;
+}
+.de-doc {
+  animation-name: de-doc;
+}
+.de-eyes {
+  transform-origin: center;
+  animation-name: de-blink;
+}
+.de-eyes--2 {
+  animation-delay: 0.4s;
+}
+@keyframes de-env {
+  0%,
+  8% {
+    transform: translateX(-84px);
+  }
+  30%,
+  92% {
+    transform: none;
+  }
+  100% {
+    transform: translateX(-84px);
+  }
+}
+@keyframes de-doc {
+  0%,
+  40% {
+    transform: translateX(90px);
+    opacity: 0;
+  }
+  44% {
+    transform: translateX(90px);
+    opacity: 1;
+  }
+  64%,
+  92% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+@keyframes de-blink {
+  0%,
+  33%,
+  37%,
+  100% {
+    transform: none;
+  }
+  35% {
+    transform: scaleY(0.1);
+  }
+}
+
+/* Roadmap: what is done is ticked; the phase in progress keeps pulsing. */
+.rm-tick {
+  stroke-dasharray: 1;
+  animation: rm-tick 700ms 500ms var(--ease) backwards;
+  animation-iteration-count: 1 !important;
+}
+.rm-pulse {
+  transform-origin: center;
+  opacity: 0;
+  animation: rm-pulse 2.2s ease-out infinite;
+}
+.rm-roll {
+  transform-origin: center;
+  animation: rm-roll 1.2s var(--ease) backwards;
+  animation-iteration-count: 1 !important;
+}
+@keyframes rm-tick {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes rm-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+@keyframes rm-roll {
+  from {
+    transform: translateX(120px) rotate(200deg);
+  }
+}
+
+/* Status: the meter takes a reading and the tape prints it. */
+.st-wave {
+  animation: st-wave 2.4s steps(4) infinite;
+}
+.st-needle {
+  transform-origin: 50% 100%;
+  transform: rotate(24deg);
+  animation: st-needle 4.8s ease-in-out infinite;
+}
+.st-led {
+  animation: led 2.4s ease-in-out infinite;
+}
+@keyframes st-wave {
+  from {
+    transform: translateX(-48px);
+  }
+}
+@keyframes st-needle {
+  0%,
+  100% {
+    transform: rotate(24deg);
+  }
+  30% {
+    transform: rotate(-38deg);
+  }
+  60% {
+    transform: rotate(44deg);
+  }
+  80% {
+    transform: rotate(10deg);
+  }
+}
+
+/* 404: no sale. The flag jumps up and the empty drawer slides out. */
+.nf-flag {
+  transform-origin: 50% 100%;
+  animation: nf-flag 5s var(--ease) infinite;
+}
+.nf-drawer {
+  animation: nf-drawer 5s var(--ease) infinite;
+}
+@keyframes nf-flag {
+  0%,
+  6% {
+    transform: translateY(52px);
+  }
+  12% {
+    transform: translateY(-5px);
+  }
+  16%,
+  90% {
+    transform: none;
+  }
+  100% {
+    transform: translateY(52px);
+  }
+}
+@keyframes nf-drawer {
+  0%,
+  10% {
+    transform: translateY(-24px);
+  }
+  22%,
+  88% {
+    transform: none;
+  }
+  100% {
+    transform: translateY(-24px);
+  }
+}
+
+/* Status, when calls are held: the needle drops, the tape stops, the lamp turns red and the headline hangs a sign. */
+.page-head[data-mood="held"] .st-needle {
+  animation: none;
+  transform: rotate(-58deg);
+  transition: transform 700ms var(--spring);
+}
+.page-head[data-mood="held"] .st-wave {
+  animation-play-state: paused;
+  opacity: 0.3;
+}
+.page-head[data-mood="held"] .st-led {
+  fill: var(--seal);
+  animation-duration: 1.2s;
+}
+.page-head[data-mood="held"] h1::before {
+  content: "";
+  display: inline-block;
+  width: 0.82em;
+  height: 0.82em;
+  margin-right: 0.22em;
+  vertical-align: -0.06em;
+  background: var(--holdsign) center / contain no-repeat;
+  transform-origin: 50% 10%;
+  animation: swing 1.6s var(--ease) 1;
+}
+.page-head[data-mood="held"] .lede {
+  margin-top: var(--s-4);
+  padding: 10px 14px;
+  border-left: 4px solid var(--hl);
+  border-radius: 0 8px 8px 0;
+  background: var(--hl-soft);
+  color: var(--ink);
+}
