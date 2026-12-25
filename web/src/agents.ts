@@ -13,6 +13,10 @@ const REGISTRY = getAddress(registryRecord.registry);
 /** Listings are free to create, so only this many endpoints are asked without a click. */
 const AUTO_CHECKS = 24;
 
+/** A page opened from this computer asks the local agent instead of the hosted one, which would start up for it. */
+const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+const asked = (l: Listing): Listing => (LOCAL && l.endpoint.startsWith(`${site.url}/`) ? { ...l, endpoint: l.endpoint.replace(site.url, location.origin) } : l);
+
 type Row = { listing: Listing; check: EndpointCheck | null };
 let rows: Row[] = [];
 
@@ -79,9 +83,9 @@ async function load() {
   try {
     const listings = await readListings(publicClient as never, REGISTRY);
     rows = listings.sort((a, b) => Number(a.expired) - Number(b.expired) || Number(b.identityHeld) - Number(a.identityHeld) || a.listedAt.getTime() - b.listedAt.getTime()).map((listing) => ({ listing, check: null }));
-    const asked = rows.filter((r) => !r.listing.expired).slice(0, AUTO_CHECKS);
-    status.textContent = `Asking ${asked.length} ${asked.length === 1 ? "endpoint" : "endpoints"} which tab they serve…`;
-    await Promise.all(asked.map(async (row) => (row.check = await checkEndpoint(row.listing))));
+    const first = rows.filter((r) => !r.listing.expired).slice(0, AUTO_CHECKS);
+    status.textContent = `Asking ${first.length} ${first.length === 1 ? "endpoint" : "endpoints"} which tab they serve…`;
+    await Promise.all(first.map(async (row) => (row.check = await checkEndpoint(asked(row.listing)))));
     status.hidden = true;
     render();
   } catch (e) {

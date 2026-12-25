@@ -8,7 +8,9 @@ VeilTab lets agents on BNB Chain charge per call, with prices, balances and reve
 
 One of these clients paid 40% less. Look for yourself: [Client A](https://testnet.bscscan.com/tx/0xc0d375d5a3a47bdbb12c719e3c75fd80821d6ad23baae9b6933bedb33476dede), [Client B](https://testnet.bscscan.com/tx/0x6343f50e94aa4a880670aab3c4555fb0e2accec78837a0bec05523acaf8ca635). They bought the same service one second apart, with the same gas (968,606).
 
-<details><summary>Answer</summary>Client A paid 0.012 cUSDC and Client B paid 0.020. Only the seller knows both prices. We checked them by decrypting, with the seller's key, what each client had spent right after this first charge. This was our own test: the seller and both clients are ours.</details>
+<details><summary>Answer</summary>Client A paid 0.012 cUSDC and Client B paid 0.020. Only the seller knows both prices. We checked them by decrypting, with the seller's key, what each client had spent right after this first charge. </details>
+
+This was our own test: the seller and both clients are ours. They used [a separate contract](https://repo.sourcify.dev/97/0x241BfD19961B63D03395313EEE290e2f4324B700) made by our public registry, not the live agent's.
 
 **[Open VeilTab](https://veiltab.vercel.app)** · [Docs](https://veiltab.vercel.app/docs) · [Technical reference](docs/reference.md)
 

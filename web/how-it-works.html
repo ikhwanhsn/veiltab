@@ -95,7 +95,7 @@
               </svg>
             </div>
             <p class="scroll-hint">The diagram scrolls sideways on a narrow screen.</p>
-            <p class="note"><b>Design rule:</b> encrypted conditions never revert. The contract picks between outcomes with <code>FHE.select</code>, so a failed charge is indistinguishable from a successful one on-chain.</p>
+            <p class="note"><b>Design rule:</b> encrypted conditions never revert. The contract picks between outcomes with <code>FHE.select</code>, so once a tab has had a deposit, a refused charge looks the same on-chain as a paid one. <a href="./security.html">What we measured</a></p>
           </section>
 
           <section id="lifecycle">
@@ -153,7 +153,7 @@
                     <tr><th scope="row">Charges counted</th><td colspan="2"><span class="mono st__plain">10</span> <span class="muted">public by design</span></td></tr>
                   </tbody>
                 </table>
-                <p class="st__note" data-statement-note aria-live="polite">Anyone with a block explorer. Six transactions, who sent them and when are public. Every amount and every outcome is a ciphertext handle, and the refused charge looks the same as the paid ones. Not on this statement: the buyer's mint and shield just before the deposit show 0.20 USDC in clear, so the size of the deposit can be guessed.</p>
+                <p class="st__note" data-statement-note aria-live="polite">Anyone with a block explorer. Six transactions, who sent them and when are public. Every amount and every outcome is a ciphertext handle, and the refused charge looks the same as the paid ones, because this tab had a deposit. Not on this statement: the buyer's mint and shield just before the deposit show 0.20 USDC in clear, so the size of the deposit can be guessed.</p>
                 </div>
               </div>
               <p class="st__foot">Real transactions from our own <a href="./demo.html">recorded run</a>, on the first VeilTab contract, <a class="mono" href="https://testnet.bscscan.com/address/0x8fae508e2211df38b969afb9809082fd8bb2488e" target="_blank" rel="noopener">0x8fae…488e</a>. The current contract keeps tabs the same way and changes what an auditor gets. The revenue handle is a running total for all clients.</p>

@@ -195,7 +195,7 @@ function mount(root: HTMLElement) {
       part("result").innerHTML =
         status === 200
           ? `<div class="result__verdict"><b>Paid and served in ${secs(took)}</b>Charge transaction: ${tx}. Open it: there is no amount in it.</div>`
-          : `<div class="result__verdict" data-tone="bad"><b>Refused in ${secs(took)}, nothing deducted</b>This demo client's tab is empty, so the agent did no work (HTTP 402). Charge transaction: ${tx}. On-chain it looks the same as a paid one.</div>`;
+          : `<div class="result__verdict" data-tone="bad"><b>Refused in ${secs(took)}, nothing deducted</b>This demo client has no credit, so the agent did no work (HTTP 402). Charge transaction: ${tx}. It never made a deposit, and anyone can see that. Once a tab has had a deposit, a refused charge looks the same on-chain as a paid one.</div>`;
       if (status === 200) part("report").innerHTML = reportDetails(body.result);
       stages.finish(outcome);
       moveFocus(part("result"), receipt);

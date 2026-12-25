@@ -62,7 +62,7 @@ The home page and the dApp make a real paid call for a visitor who has no wallet
 
 - **The demo clients' keys never leave the server.** They are derived from a signature of the agent's wallet. If they were public, anyone could close a demo tab and take its credit.
 - **The client view is decrypted in the visitor's browser.** Each demo client has delegated its decryption rights on the tab to a public viewer key, through Zama's on-chain access list. That key can read, and cannot sign calls or move money.
-- **Four demo clients have credit and pay one of two prices; the fifth has an empty tab** and shows a refused call. Demo prices are public.
+- **Four demo clients have credit and pay one of two prices; the fifth never made a deposit** and shows a refused call. Demo prices are public.
 - **When a live call is not possible**, the page says why and opens the last real demo call from the chain, or a recorded one if there is none.
 - **The agent sets the trial up itself after a deploy**, see [First setup](#first-setup). Topping up is a command, `pnpm trial-setup`: it refills demo tabs below 100 cUSDC, opens any that are missing and changes nothing else.
 
@@ -106,11 +106,26 @@ Each charge is bound to the client, the request id, the target and the service. 
 **Safety properties**
 
 - Only the agent can charge; each `requestId` can be charged once (`RequestAlreadyCharged`).
-- A charge the tab cannot cover deducts an encrypted zero; nothing reverts on encrypted state, so an observer cannot tell a refusal from a paid call.
+- A charge the tab cannot cover deducts an encrypted zero; nothing reverts on encrypted state. Once a tab has had a deposit, a refused charge looks the same on-chain as a paid one. See [What a refused charge shows](#what-a-refused-charge-shows).
 - The agent only serves after decrypting `ok == true` for that exact charge; retries with the same signed request reuse the existing charge instead of charging again.
 - Requests are signed by the client (EIP-191), so no other client can spend from a tab. The contract does not check that signature: a dishonest agent could charge up to a tab's credit, and the client would see it in its own total.
 - Real custody: deposits, withdrawals and refunds move cUSDC with `confidentialTransferFrom` / `confidentialTransfer`, crediting the amount actually transferred.
 - The agent's Studio wallet signing policy is widened only for Zama's user-decryption permit (`UserDecryptRequestVerification` on the Zama Decryption contract); token approvals stay blocked.
+
+### What a refused charge shows
+
+Measured on 25 Dec 2026 on a local copy of BSC testnet with real Zama inputs. Each pair started from the same chain state with the same request id, once with a price the tab covers and once with one it does not:
+
+| Tab | Covered | Not covered | Events |
+| --- | --- | --- | --- |
+| Has a deposit, first charge | 1,005,268 gas | 1,005,268 gas | the same 30 |
+| Has a deposit, later charge | 965,745 gas | 965,733 to 965,745 gas | the same 31 |
+| Never had a deposit, first charge | not possible | 1,030,375 to 1,030,387 gas | 31 |
+
+- The 12 gas steps come from the calldata: each zero byte in the random ciphertext costs 12 gas less. They don't depend on the outcome.
+- On the first contract, a [paid call](https://testnet.bscscan.com/tx/0x7986517cafe6e3f58de3e3c455bbe5032e3a191a7fdbd7a1de155a84a8ae17a8) and a [refused one](https://testnet.bscscan.com/tx/0xc4d85f1b2d10fd7cc0ac5f42980f76bf9e6fb492bd798fa01bbd56454c3125c7) used the same 718,210 gas.
+- A client without a deposit, or one that closed its tab, is visible from its events alone, so everyone knows its charges were refused. The trial's refused call is such a client.
+- Behaviour can still give a refusal away, for example a deposit right after a charge.
 
 ## Live on BSC testnet
 
@@ -129,6 +144,8 @@ Version 2 of the contract changes only what an auditor receives. It was tested e
 | Step | Tx |
 | --- | --- |
 | Deploy the current contract | [0x852b4af6…](https://testnet.bscscan.com/tx/0x852b4af64247d1e50d8317f6a27f1a5b912022a75f743ddac538fbad7de2e09c) |
+| Paid call by a demo client (24 Dec) | [0x29eff189…](https://testnet.bscscan.com/tx/0x29eff1899ca234e018e1abd04b9bcdd1d5fde302f514cdffe81b325772788661) |
+| Refused call by the demo client that never made a deposit (24 Dec) | [0x8004525e…](https://testnet.bscscan.com/tx/0x8004525e72e30507492dcdcb5d9f94208504f8ec99d09de09030c56a948fe984) |
 | Staging: auditor appointed after the first charge; it can decrypt nothing | [0x7730f4fb…](https://testnet.bscscan.com/tx/0x7730f4fb7f604d8de3995a9662ba0b7639fabc9f4a731f116259da8024971e64) |
 | Staging: period closed after 3 clients paid; the auditor decrypts one total | [0x37370e72…](https://testnet.bscscan.com/tx/0x37370e7288d8583c7b815a086d3038b3ec090f0a02ff614e4495d64b870a0ecc) |
 | Staging: period with 2 paying clients closed; the auditor decrypts 0 and "not released" | [0x603c6f95…](https://testnet.bscscan.com/tx/0x603c6f95944552c0fb4c17d9a6f9b87dde5bfe04ab53a581b451fa214d9ebb53) |
@@ -365,7 +382,7 @@ pnpm veiltab close        # refund the rest
 ## Path to mainnet
 
 - Zama Protocol mainnet on BSC is planned for Q1 2027; `ZamaMultiChainConfig` already resolves chain 56, so the current contract can be deployed against cUSDT/cUSDC wrappers. Some planned features below need a new version of it.
-- Swap the throwaway-key flows for the Zama React SDK permit UX, and move the agent behind `bag deploy`.
+- Move the agent behind `bag deploy`.
 - Next: batch charges per block to cut gas, encrypted usage caps per client, and an ERC-8183 job adapter so Agent Studio buyers can pay through VeilTab natively.
 
 ## Tests

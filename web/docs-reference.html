@@ -156,7 +156,7 @@
               </tbody>
             </table>
           </div>
-          <p>Events: <code>TabFunded</code>, <code>Charged</code>, <code>TabClosed</code>, <code>RevenueWithdrawn</code>, <code>AuditorSet</code>, <code>PeriodClosed</code>. A refused charge emits the same <code>Charged</code> event as a paid one.</p>
+          <p>Events: <code>TabFunded</code>, <code>Charged</code>, <code>TabClosed</code>, <code>RevenueWithdrawn</code>, <code>AuditorSet</code>, <code>PeriodClosed</code>. A refused charge emits the same <code>Charged</code> event as a paid one, with an encrypted outcome.</p>
           <p class="note">The contract does not check a client's signature and does not know a highest price. It trusts the agent to charge what was asked for, up to the credit on the tab.</p>
           </section>
 
