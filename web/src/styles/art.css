@@ -658,6 +658,7 @@
   animation: swing 1.6s var(--ease) 1;
 }
 .page-head[data-mood="held"] .lede {
+  margin-top: var(--s-4);
   padding: 10px 14px;
   border-left: 4px solid var(--hl);
   border-radius: 0 8px 8px 0;
