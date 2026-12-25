@@ -373,4 +373,7 @@
   .trial > .msg:has([data-trial-finish]) .btn {
     width: 100%;
   }
+  .trial__form[hidden] ~ .msg[data-tone="wait"] > span:first-child {
+    flex-basis: calc(100% - 46px);
+  }
 }
