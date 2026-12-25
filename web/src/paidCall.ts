@@ -3,6 +3,17 @@ export const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 export type Stage = "signing" | "encrypting" | "charging" | "decrypting" | "serving";
 export const STAGES: Stage[] = ["signing", "encrypting", "charging", "decrypting", "serving"];
 
+export type Outcome = "served" | "refused" | "failed" | "uncharged";
+
+/** Focus for keyboard and screen reader users whose button was just disabled or replaced. Leaves it alone once they moved on. */
+export function moveFocus(to: HTMLElement, from?: HTMLElement) {
+  const now = document.activeElement;
+  if (now && now !== document.body && now !== from) return;
+  to.tabIndex = -1;
+  to.focus({ preventScroll: true });
+  if (to.matches(":focus-visible")) to.scrollIntoView({ block: "nearest" });
+}
+
 /** Drives the five-step tracker from the agent's streamed stage lines; each step shows its own duration. */
 export function stageTracker(receipt: HTMLElement) {
   const list = receipt.querySelector<HTMLElement>(".stages")!;
@@ -42,15 +53,19 @@ export function stageTracker(receipt: HTMLElement) {
       li.setAttribute("aria-current", "step");
       if (note) li.title = note;
     },
-    /** A refused charge is a completed decryption with the answer "no": the job is skipped, nothing failed. */
-    finish(outcome: "served" | "refused" | "failed") {
+    /**
+     * A refused charge is a completed decryption with the answer "no": the job is skipped, nothing failed. When the agent
+     * did not take the call, every step after the current one is skipped.
+     */
+    finish(outcome: Outcome) {
       if (finished) return;
       finished = true;
+      const skipped = outcome === "refused" ? ["serving" as const] : outcome === "uncharged" && current ? STAGES.slice(STAGES.indexOf(current) + 1) : [];
       close(outcome === "failed" ? "is-failed" : "is-done");
-      if (outcome === "refused") {
-        const serve = items.get("serving")!;
-        serve.classList.add("is-skipped");
-        serve.querySelector("time")!.textContent = "not run";
+      for (const stage of skipped) {
+        const li = items.get(stage)!;
+        li.classList.add("is-skipped");
+        li.querySelector("time")!.textContent = "not run";
       }
       current = null;
       clearInterval(tick);

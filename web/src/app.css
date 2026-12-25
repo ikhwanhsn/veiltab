@@ -121,6 +121,11 @@
   background: var(--bad-soft);
   font-size: 0.9375rem;
 }
+/* Good news to act on, not an error. */
+#unfinished-alert {
+  border-color: var(--ink);
+  background: var(--hl-soft);
+}
 .alert[hidden] {
   display: none;
 }
@@ -215,6 +220,12 @@
 [data-state="refused"] .step__state::after {
   content: "Refused";
   background: var(--bad);
+  animation: stampin 300ms var(--spring);
+}
+[data-state="uncharged"] .step__state::after {
+  content: "Not charged";
+  background: var(--hl);
+  color: var(--ink);
   animation: stampin 300ms var(--spring);
 }
 @keyframes stampin {
@@ -525,6 +536,11 @@
   background: var(--bad)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 3l6 6M9 3l-6 6' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E")
     center / 16px no-repeat;
+}
+.result__verdict[data-tone="wait"]::after {
+  border: 0;
+  border-radius: 0;
+  background: var(--holdsign) center / contain no-repeat;
 }
 .result__verdict b {
   display: block;
