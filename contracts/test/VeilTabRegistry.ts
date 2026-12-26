@@ -223,4 +223,83 @@ void describe('VeilTabRegistry', async function () {
     await assert.rejects(s.registry.write.createTab([BigInt(367 * DAY)], from(seller)), /MinPeriodTooLong/);
     await s.create(seller, BigInt(366 * DAY));
   });
+
+  void it('lists a contract that takes the whole wallet of a client who deposits: only createdHere says the code is safe', async function () {
+    const s = await setup();
+    const fake = await viem.deployContract('MockDrainingTab', [rival.account.address, s.cusdc.address]);
+    await s.list(rival, fake.address, 'VeilTab');
+    const { listing, createdHere } = await s.registry.read.listingOf([fake.address]);
+    assert.deepEqual([listing.name, listing.agent, createdHere], ['VeilTab', getAddress(rival.account.address), false]);
+
+    const { account } = client;
+    await s.usdc.write.mint([account.address, 5_000_000n]);
+    await s.usdc.write.approve([s.cusdc.address, 5_000_000n], { account });
+    await s.cusdc.write.wrap([account.address, 5_000_000n], { account });
+    const now = (await publicClient.getBlock()).timestamp;
+    await s.cusdc.write.setOperator([fake.address, Number(now) + 3600], { account });
+    const one = await fhevm.helpers.encryptUint64({
+      value: 1_000_000n,
+      contractAddress: fake.address,
+      userAddress: account.address,
+    });
+    await fake.write.deposit([one.externalEuint64, one.inputProof], { account });
+    for (let bit = 20; bit > 0; bit -= 4) await fake.write.take([account.address, bit, bit - 4], from(rival));
+
+    const balance = (who: Address) =>
+      s.cusdc.read.confidentialBalanceOf([who]).then((euint64) => fhevm.cleartextDb.readUint64({ euint64 }));
+    assert.equal(await balance(account.address), 0n);
+    assert.equal(await balance(rival.account.address), 5_000_000n);
+  });
+
+  void it('keeps every listing findable and owned through random listing, renewing and removing', async function () {
+    const s = await setup();
+    const sellers = [seller, rival, client];
+    const tabs: { address: Address; owner: Wallet }[] = [];
+    for (const owner of sellers) {
+      for (let i = 0; i < 3; i++) tabs.push({ address: (await s.create(owner)).address, owner });
+    }
+    const listed = new Map<Address, { name: string; listedAt: bigint }>();
+    let state = 20261226;
+    const below = (n: number) => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return Math.floor((state / 4294967296) * n);
+    };
+
+    for (let step = 0; step < 150; step++) {
+      const tab = tabs[below(tabs.length)];
+      const action = ['list', 'list', 'renew', 'unlist', 'unlist as a stranger'][below(5)];
+      const other = sellers[(sellers.indexOf(tab.owner) + 1) % sellers.length];
+      if (action === 'list') {
+        const name = `seller ${String(step)}`;
+        await s.list(tab.owner, tab.address, name);
+        const { timestamp } = await publicClient.getBlock();
+        listed.set(tab.address, { name, listedAt: listed.get(tab.address)?.listedAt ?? timestamp });
+      } else if (action === 'renew') {
+        const renewed = s.registry.write.renew([tab.address], from(tab.owner));
+        if (listed.has(tab.address)) await renewed;
+        else await assert.rejects(renewed, /NotListed/);
+      } else if (action === 'unlist') {
+        const removed = s.registry.write.unlist([tab.address], from(tab.owner));
+        if (listed.has(tab.address)) await removed;
+        else await assert.rejects(removed, /NotListed/);
+        listed.delete(tab.address);
+      } else {
+        const refused = listed.has(tab.address) ? /NotTheAgent/ : /NotListed/;
+        await assert.rejects(s.registry.write.unlist([tab.address], from(other)), refused);
+      }
+
+      assert.equal(await s.registry.read.listingCount(), BigInt(listed.size));
+      const all = await s.registry.read.listings([0n, 100n]);
+      assert.deepEqual(all.map((x) => x.listing.tab).sort(), [...listed.keys()].sort());
+      for (const { listing, createdHere } of all) {
+        const expected = listed.get(listing.tab);
+        const owner = tabs.find((t) => t.address === listing.tab)?.owner.account.address;
+        assert.deepEqual(
+          [listing.name, listing.listedAt, listing.agent.toLowerCase(), createdHere],
+          [expected?.name, expected?.listedAt, owner, true],
+        );
+        assert.deepEqual((await s.registry.read.listingOf([listing.tab])).listing, listing);
+      }
+    }
+  });
 });

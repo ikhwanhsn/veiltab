@@ -4,11 +4,13 @@
 One client sees another's discount, and competitors copy the price list.
 VeilTab lets agents on BNB Chain charge per call, with prices, balances and revenue encrypted by Zama FHE.
 
-![Two payments with black bars over the price. Read as the seller, the bars lift and show 0.012 and 0.020 cUSDC.](docs/moment.gif)
+![Two receipts for real testnet payments, prices under red seals. Read as Client A, only its own spend appears. Read as the seller, the seals come off and show 0.012 and 0.020 cUSDC.](docs/moment.gif)
 
 One of these clients paid 40% less. Look for yourself: [Client A](https://testnet.bscscan.com/tx/0xc0d375d5a3a47bdbb12c719e3c75fd80821d6ad23baae9b6933bedb33476dede), [Client B](https://testnet.bscscan.com/tx/0x6343f50e94aa4a880670aab3c4555fb0e2accec78837a0bec05523acaf8ca635). They bought the same service one second apart, with the same gas (968,606).
 
-<details><summary>Answer</summary>Client A paid 0.012 cUSDC and Client B paid 0.020. Only the seller knows both prices. We checked them by decrypting, with the seller's key, what each client had spent right after this first charge. This was our own test: the seller and both clients are ours.</details>
+<details><summary>Answer</summary>Client A paid 0.012 cUSDC and Client B paid 0.020. Only the seller knows both prices. We checked them by decrypting, with the seller's key, what each client had spent right after this first charge. </details>
+
+This was our own test: the seller and both clients are ours. They used [a separate contract](https://repo.sourcify.dev/97/0x241BfD19961B63D03395313EEE290e2f4324B700) made by our public registry, not the live agent's.
 
 **[Open VeilTab](https://veiltab.vercel.app)** · [Docs](https://veiltab.vercel.app/docs) · [Technical reference](docs/reference.md)
 
@@ -51,7 +53,7 @@ The auditor's total is released only if at least three clients paid in that peri
 | --- | --- |
 | **Zama FHE** | The contract could not compare a price with a balance it can't read. Every private price would be public. |
 | **ERC-7984 cUSDC** | Deposits, payouts and refunds would show their amounts. |
-| **Zama's access list** | No way to let the seller read revenue but not a client's credit. |
+| **Zama's access list** | No way to let the seller read revenue but not a client's exact credit. |
 | **BNB Agent Studio** | It runs our seller agent and holds its wallet and signing rules. |
 | **ERC-8004 on BNB Chain** | Buyers find our agent through its on-chain identity, [#3319](https://testnet.bscscan.com/address/0x6b2027a8d303d6eDB45916338A41cbabaaefF84f). |
 
@@ -67,9 +69,11 @@ The auditor's total is released only if at least three clients paid in that peri
 ## Limits
 
 - **You trust the seller up to your credit.** The contract doesn't enforce your maximum price; the seller package does. You can see an overcharge in your own total. Keep the tab small.
+- **The seller can narrow down your credit.** It can't read the amount, but a refused charge costs you nothing and tells it that your credit is below that price.
+- **cUSDC is Zama's token, not ours.** Deposits, refunds and payouts depend on it: its owner can upgrade it, have it paused or block an address. The owner can also let others read cUSDC balances and transfer amounts.
 - **Addresses, timing and call counts are public.** So is the amount of USDC you wrap.
 - **An auditor can learn more over time.** With the same few clients, several reports can be enough to work out prices.
-- **A call takes about 8 seconds, or up to half a minute when the agent has just started.** Zama's decryption is about 7 of them.
+- **How long a call takes depends on Zama's testnet.** The charge takes about a second. Most of the rest is Zama's testnet decrypting one yes or no, which takes longer on some days. It was 5 to 16 seconds in our December runs, and hours during an outage on 24 December.
 
 More in [Security](https://veiltab.vercel.app/security).
 
@@ -100,7 +104,7 @@ git clone https://github.com/ikhwanhsn/veiltab && cd veiltab && pnpm install
 pnpm --filter @veiltab/seller test
 ```
 
-153 automated tests run on every pull request.
+229 automated tests run on every pull request.
 
 | Folder | What |
 | --- | --- |

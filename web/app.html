@@ -28,7 +28,7 @@
           <button class="btn btn--sm" id="net-switch" type="button">Switch to BSC testnet</button>
         </div>
         <div class="alert" id="unfinished-alert" role="status" hidden>
-          <p><b>A call you paid for is waiting for its result.</b> <span id="unfinished-text"></span></p>
+          <p><b>A call is waiting for its result.</b> <span id="unfinished-text"></span></p>
         </div>
       </header>
 
@@ -78,19 +78,19 @@
           <div class="step__main">
             <div class="step__title"><h2 id="h-call"><button class="step__toggle" type="button" data-open-step="call" aria-expanded="false" aria-controls="body-call">Buy a check</button></h2><span class="step__state"><span class="lock">Connect a wallet first</span></span></div>
             <div class="step__body" id="body-call" hidden>
-            <p class="step__what">Before you trade a token or pay an address, our agent checks it on BNB Chain mainnet: can it be sold again, what is taken on the way, who controls it. You sign the request; the agent charges your tab at a price that stays encrypted.</p>
+            <p class="step__what">Before you trade a token or pay an address, our agent checks it on BNB Chain mainnet: can it be sold again, what is taken on the way, who controls it. You sign the request; the agent charges your tab at a price that stays encrypted. It gives no quote: you see what you paid afterwards, in <b>Total spent</b>, and it can never be more than the credit on your tab.</p>
             <div class="row">
               <label class="field field--grow"><span class="label">Token, contract or wallet to check</span><span class="field__box"><input id="target" value="0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82" placeholder="0x…" autocomplete="off" spellcheck="false" disabled /></span></label>
               <button class="btn btn--primary" id="call" type="button" disabled>Pay for a check</button>
             </div>
-            <p class="hint">A call takes about 8 s, most of it waiting for the decryption, or up to 30 s when the agent has just started.</p>
+            <p class="hint">The charge takes about a second. Most of the rest is Zama's testnet decrypting one yes or no, which takes longer on some days.</p>
             <p class="msg" data-msg="call" role="status" hidden></p>
             <div class="sheet receipt" id="call-receipt" hidden>
               <ol class="stages" id="stages" aria-label="Paid call progress">
                 <li data-stage="signing"><b>Sign request</b><span>Your wallet signs the request id (EIP-191). No gas.</span><time></time></li>
                 <li data-stage="encrypting"><b>Encrypt price</b><span>The agent picks a one-time FHE ciphertext of your private price.</span><time></time></li>
                 <li data-stage="charging"><b>Charge on-chain</b><span><code>credit −= select(price ≤ credit, price, 0)</code></span><time></time></li>
-                <li data-stage="decrypting"><b>Decrypt outcome</b><span>The Zama KMS reveals only covered: yes or no, to the agent. Usually 5 to 14 s.</span><time></time></li>
+                <li data-stage="decrypting"><b>Decrypt outcome</b><span>The Zama KMS reveals only covered: yes or no, to the agent. Most of the wait.</span><time></time></li>
                 <li data-stage="serving"><b>Serve result</b><span>The answer is released only if the charge was covered.</span><time></time></li>
               </ol>
               <p class="receipt__total"><span>Total</span><time id="call-total"></time></p>

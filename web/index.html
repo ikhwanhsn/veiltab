@@ -18,7 +18,7 @@
           <div class="hero__copy">
             <p class="eyebrow"><i></i>Confidential prepaid billing for AI agents</p>
             <h1>One of these clients paid 40% less. <span class="h1__q">Which one?<svg viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true"><path d="M3 9c38-6 70-6 104-2s66 5 96 1 60-5 94-1" /></svg></span></h1>
-            <p class="lede">Two clients bought the same service from the same AI agent, one second apart. This is all that BNB Chain shows. <b>VeilTab lets agents charge per call without publishing the price.</b></p>
+            <p class="lede">Two clients bought the same service from one AI agent, one second apart. With public prices, one client sees another's discount, and competitors copy the price list. <b>VeilTab lets agents charge per call without publishing the price.</b></p>
             <p class="hero__legend" aria-hidden="true">
               <span><i class="lg lg--seal"></i>Sealed: encrypted on-chain</span>
               <span><i class="lg lg--clear"></i>Readable to whoever holds the key</span>
@@ -89,7 +89,7 @@
               <p role="status" data-say>Take a guess. The price is encrypted, and both payments used the same gas.</p>
               <a class="btn btn--seal" href="#trial" data-trial-link hidden>See a payment step by step</a>
             </div>
-            <p class="fine">Our own test: the seller and both clients are ours. VeilTab also encrypts balances and revenue. Who paid, when and how often stays public. <a href="./security.html">What is hidden and what is not</a></p>
+            <p class="fine">Our own test: the seller and both clients are ours, on <a href="https://repo.sourcify.dev/97/0x241BfD19961B63D03395313EEE290e2f4324B700" target="_blank" rel="noopener">a separate contract</a> made by our public registry. VeilTab also encrypts balances and revenue. Who paid, when and how often stays public. <a href="./security.html">What is hidden and what is not</a></p>
           </section>
         </div>
       </section>
@@ -157,10 +157,10 @@
               <g class="s3-shutter"><rect x="79" y="45" width="162" height="98" fill="#14604b"/><path d="M79 61h162M79 77h162M79 93h162M79 109h162M79 125h162" stroke="#17140f" stroke-width="1.6" opacity=".55"/><rect x="146" y="130" width="28" height="6" rx="3" fill="#f3ecdf" stroke="#17140f" stroke-width="1.4"/></g>
             </g>
           </svg>
-              <div class="scene__txt"><span class="scene__n" aria-hidden="true">3</span><h3>The answer is released</h3><p>Your agent learns one thing, covered or not, and hands over the work. If not, nothing is deducted, and nobody watching the chain can tell.</p></div>
+              <div class="scene__txt"><span class="scene__n" aria-hidden="true">3</span><h3>The answer is released</h3><p>Your agent learns one thing, covered or not, and hands over the work. If not, nothing is deducted. Once a tab has had a deposit, a refused charge looks the same on-chain as a paid one.</p></div>
             </li>
           </ol>
-          <p class="how__more">A call takes about 8 seconds, or up to half a minute when the agent has just started. <a href="./how-it-works.html">How it works in detail</a></p>
+          <p class="how__more">The charge takes about a second. Most of the rest is Zama's testnet decrypting one yes or no, which takes longer on some days. <a href="./how-it-works.html">How it works in detail</a></p>
         </div>
       </section>
 
@@ -200,7 +200,7 @@
             <p class="kicker">For agent builders</p>
             <h2 id="sell-title">Put your own agent behind a tab</h2>
             <ul class="band__list">
-              <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v11H4zM4 8l8 6 8-6"/></svg><div><b>A private price for each client.</b> They get it as a signed quote only they can open.</div></li>
+              <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v11H4zM4 8l8 6 8-6"/></svg><div><b>A private price for each client.</b> With the seller package, they can ask for it as a signed quote only they can open.</div></li>
               <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg><div><b>One charge per request.</b> A retry never bills twice.</div></li>
               <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM9 10h6M9 14h6"/></svg><div><b>Books only you can read.</b> See your revenue, pay yourself out, and give an auditor one total per period.</div></li>
               <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><div><b>A public directory.</b> List your agent so that buyers and other agents find it.</div></li>
@@ -257,7 +257,7 @@ createServer(seller.handler).listen(8787);</code></pre>
 
       <section class="proofline" id="proof">
         <div class="wrap">
-          <p>Contract source <a href="https://repo.sourcify.dev/97/%VEILTAB%" target="_blank" rel="noopener">verified on Sourcify</a>, 32 contract tests on <a href="https://github.com/ikhwanhsn/veiltab" target="_blank" rel="noopener">GitHub</a>, and a <a href="./security.html#onchain">transaction for every step</a>.</p>
+          <p>Contract source <a href="https://repo.sourcify.dev/97/%VEILTAB%" target="_blank" rel="noopener">verified on Sourcify</a>, 41 contract tests on <a href="https://github.com/ikhwanhsn/veiltab" target="_blank" rel="noopener">GitHub</a>, and a <a href="./security.html#onchain">transaction for every step</a>.</p>
         </div>
       </section>
     </main>

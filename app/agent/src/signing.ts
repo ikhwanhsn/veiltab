@@ -567,7 +567,11 @@ export async function closeVeilTabPeriod(
   if (block.timestamp < closableAt) {
     throw new PeriodNotClosableError(`the period can be closed from ${new Date(Number(closableAt) * 1000).toISOString()}`);
   }
-  const clear = await withRetry("decrypt paying clients", () => decryptHandles(agent.sdk, agent.tab, [payers]), 10, 1000);
+  const patience = AbortSignal.timeout(25_000);
+  const clear = await withRetry("decrypt paying clients", () => decryptHandles(agent.sdk, agent.tab, [payers], patience), 10, 1000).catch((e) => {
+    console.error("[veiltab] paying clients not decrypted:", (e as Error).message);
+    throw new PeriodNotClosableError("Zama has not decrypted the number of paying clients; nothing was sent and the period stays open, so try again later");
+  });
   const paid = Number(clear[payers]);
   if (!(paid >= minClients)) {
     throw new PeriodNotClosableError(`${paid} client(s) paid in this period and the contract needs ${minClients}; the period stays open`);

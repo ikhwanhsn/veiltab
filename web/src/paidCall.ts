@@ -104,7 +104,9 @@ export async function paidCall(path: "/veiltab/call" | "/veiltab/trial", payload
     body: JSON.stringify(payload),
   });
   if (!res.headers.get("content-type")?.includes("ndjson") || !res.body) {
-    return { status: res.status, body: (await res.json()) as Record<string, any> };
+    const body = (await res.json().catch(() => null)) as Record<string, any> | null;
+    if (!body) throw new Error(`The agent gave no usable answer (HTTP ${res.status}).`);
+    return { status: res.status, body };
   }
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buf = "";
@@ -118,6 +120,6 @@ export async function paidCall(path: "/veiltab/call" | "/veiltab/trial", payload
       if (line.stage === "done") return { status: line.status as number, body: line.body as Record<string, any> };
       onStage(line.stage as Stage, line);
     }
-    if (done) throw new Error("The agent closed the stream before the call finished. Call again: a request is never charged twice.");
+    if (done) throw new Error("The agent closed the connection before the call finished.");
   }
 }

@@ -152,7 +152,10 @@ export class Tab implements TabPort {
   }
 
   async wasCovered(okHandle: Hex): Promise<boolean> {
-    return (await this.decrypt([okHandle]))[0] === true;
+    const [covered] = await this.decrypt([okHandle]);
+    // Anything else read as "not covered" would tell a client that paid that nothing was deducted.
+    if (typeof covered !== "boolean") throw new Error(`the outcome ${okHandle} did not decrypt to a boolean`);
+    return covered;
   }
 
   async prime(): Promise<void> {

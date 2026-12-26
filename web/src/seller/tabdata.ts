@@ -7,6 +7,8 @@ const LOG_RANGE = 9_999n;
 const PARALLEL = 8;
 /** Blocks on BSC testnet take 0.45 s; assuming less makes the search start a little before the tab existed. */
 const SECONDS_PER_BLOCK = 0.4;
+/** Nodes behind one RPC address can lag each other, and one that lags answers "no events". So the newest blocks are searched again. */
+const OVERLAP = 500n;
 /** One decryption request may cover 2048 bits, which is 32 amounts. */
 const MAX_HANDLES = 32;
 
@@ -29,7 +31,7 @@ export async function findClients(tab: Address, onProgress: (percent: number) =>
   const known = JSON.parse(localStorage.getItem(slot) ?? "null") as Scan | null;
   const clients = new Set<Address>(known?.clients);
   const latest = await publicClient.getBlock();
-  let from = known ? BigInt(known.upTo) + 1n : await creationBlock(tab, latest);
+  let from = known ? BigInt(known.upTo) - OVERLAP : await creationBlock(tab, latest);
   const start = from;
   while (from <= latest.number) {
     const ranges = [];

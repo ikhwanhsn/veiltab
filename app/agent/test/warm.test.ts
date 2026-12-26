@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PriceBatches } from "../src/veiltab/priceBatch.js";
 import { type EncryptedInput, PricePool } from "../src/veiltab/pricePool.js";
-import { VeilTabAgent } from "../src/veiltab/service.js";
+import { knownPrices, VeilTabAgent } from "../src/veiltab/service.js";
 import { remember } from "../src/veiltab/store.js";
 import { TRIAL_PRICES } from "../src/veiltab/trial.js";
 
@@ -41,4 +41,24 @@ test("a warm-up makes new prices when demo prices run low", async () => {
   const { a, runs } = await agent("low", 3);
   await a.warm();
   assert.deepEqual([a.ready, runs.length], [true, 1]);
+});
+
+test("a shared demo price that was not needed is dropped, because another instance may use it too", async () => {
+  const { a } = await agent("unused", 4);
+  const price = TRIAL_PRICES[0]!;
+  const client = "0x55d398326f99059fF775485246999027B3197955";
+  Object.assign(a, { charging: new Map(), read: async () => client, findCharge: async () => ({ txHash: "0x1", okHandle: "0x2", block: 1n }), decryption: { read: async () => true }, refill: async () => {} });
+  assert.equal((await a.charge(client, `0x${"01".repeat(32)}`, () => {}, price)).resumed, true);
+  assert.equal(a.priceReady(price), false);
+});
+
+test("a broken price book is reported without quoting it", () => {
+  for (const book of ['{"default":"50000","0xabc":"31337"', '{"default":"0.31337"}']) {
+    process.env.VEILTAB_PRICEBOOK_JSON = book;
+    try {
+      assert.throws(knownPrices, (e: Error) => /price book/.test(e.message) && !e.message.includes("31337"));
+    } finally {
+      delete process.env.VEILTAB_PRICEBOOK_JSON;
+    }
+  }
 });

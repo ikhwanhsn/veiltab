@@ -69,7 +69,7 @@ function mount(root: HTMLElement) {
   async function fallBack(why: string, from?: HTMLElement) {
     if (from) from.hidden = true;
     if (unfinished.get()) {
-      say(finishOffer(`${why} Your last demo call was charged and is waiting for its result.`), "wait");
+      say(finishOffer(`${why} Your last demo call is waiting for its result.`), "wait");
       if (from) moveFocus(part("msg"), from);
       return;
     }
@@ -183,7 +183,13 @@ function mount(root: HTMLElement) {
         moveFocus(part("msg"), receipt);
         return;
       }
-      if (earlier && status !== 503) unfinished.set(null);
+      if (status === 500 && body.requestId) {
+        unfinished.set({ target: address, refuse: refused, requestId: body.requestId });
+        say(finishOffer(`<b>${body.chargeTx ? "Charged, but the check did not finish" : "The call did not finish, and may have been charged"}.</b>${body.chargeTx ? ` Charge transaction: ${txLink(body.chargeTx)}.` : ""} Finish it here within a day: this call is not charged twice.`), "bad");
+        moveFocus(part("msg"), receipt);
+        return;
+      }
+      if (earlier && status < 500 && status !== 429) unfinished.set(null);
       if (body.code) {
         await load().catch(() => {});
         await fallBack(body.code === "visitor_limit" ? `${esc(body.error)} You can make another in about ${Math.ceil(body.retryAfterSeconds / 60)} min.` : (reason(body.code) ?? esc(body.error)), receipt);
@@ -195,7 +201,7 @@ function mount(root: HTMLElement) {
       part("result").innerHTML =
         status === 200
           ? `<div class="result__verdict"><b>Paid and served in ${secs(took)}</b>Charge transaction: ${tx}. Open it: there is no amount in it.</div>`
-          : `<div class="result__verdict" data-tone="bad"><b>Refused in ${secs(took)}, nothing deducted</b>This demo client's tab is empty, so the agent did no work (HTTP 402). Charge transaction: ${tx}. On-chain it looks the same as a paid one.</div>`;
+          : `<div class="result__verdict" data-tone="bad"><b>Refused in ${secs(took)}, nothing deducted</b>This demo client has no credit, so the agent did no work (HTTP 402). Charge transaction: ${tx}. It never made a deposit, and anyone can see that. Once a tab has had a deposit, a refused charge looks the same on-chain as a paid one.</div>`;
       if (status === 200) part("report").innerHTML = reportDetails(body.result);
       stages.finish(outcome);
       moveFocus(part("result"), receipt);
@@ -297,7 +303,7 @@ function mount(root: HTMLElement) {
       run.disabled = refuse.disabled = false;
       part("live").hidden = false;
       offer("Now make your own payment", "Make your own payment, no wallet");
-      if (unfinished.get()) say(finishOffer("Your last demo call was charged and is waiting for its result."), "wait");
+      if (unfinished.get()) say(finishOffer("Your last demo call is waiting for its result."), "wait");
       setState((await warm.catch(() => false)) ? "ready" : "bad", (await warm.catch(() => false)) ? "Agent ready" : "Agent slow to wake; a call may take longer");
     },
     () => {

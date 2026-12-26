@@ -69,7 +69,7 @@ export function createServer({ reader, authorized, seller: configured, canPay = 
     known.catch(() => sellers.delete(key));
     return known;
   };
-  const describe = (s: Seller) => ({ agentId: s.agentId?.toString() ?? null, api: s.api, tabContract: s.tab, agentAddress: s.agent, unmodifiedContract: s.codeVerified || "unknown", sellerSays: { name: quote(s.name), service: quote(s.service) } });
+  const describe = (s: Seller) => ({ agentId: s.agentId?.toString() ?? null, api: s.api, tabContract: s.tab, agentAddress: s.agent, unmodifiedContract: s.codeVerified, sellerSays: { name: quote(s.name), service: quote(s.service) } });
 
   const myTab = async (ref?: string) => {
     if (!authorized) throw new VeilTabError("NO_READ_PERMIT", "the owner has not allowed this server to read a tab yet; they can run `veiltab-mcp authorize` in a terminal");
@@ -95,7 +95,7 @@ export function createServer({ reader, authorized, seller: configured, canPay = 
         sellers: (await reader.listSellers()).slice(0, 100).map((l) => ({
           tabContract: l.tab,
           agentId: l.identityHeld ? (l.agentId?.toString() ?? null) : null,
-          unmodifiedContract: l.createdHere,
+          unmodifiedContract: l.createdHere || "unknown",
           sellerSays: { name: quote(l.name), endpoint: quote(l.endpoint) },
         })),
       })),

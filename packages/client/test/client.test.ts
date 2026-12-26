@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { VeilTabError, type VeilTabErrorCode } from "../src/index.js";
-import { AGENT, fakeWorld, TAB, TARGET } from "./fake.js";
+import type { Hex } from "viem";
+import { AGENT, fakeWorld, TAB, TAB_CODE, TARGET } from "./fake.js";
 
 const open: { close(): Promise<unknown> }[] = [];
 afterEach(async () => {
@@ -238,4 +239,72 @@ test("refusals before any charge are told apart from failures", async () => {
   assert.equal(world.requests.length, 3);
   world.faults.push({ answer: { status: 503, body: { code: "busy", retryAfterSeconds: 0.01 } } });
   await tab.call(TARGET, fast);
+});
+
+test("a deposit that was cancelled in the wallet is not reported as done", async () => {
+  const { world, tab } = await setup();
+  world.wallet = 300_000n;
+  world.replaceNext = "cancelled";
+  await assert.rejects(tab.fund({ deposit: "0.3" }), fails("TRANSACTION_FAILED", (e) => assert.match(e.message, /cancelled/)));
+  assert.equal(world.credit, 0n);
+});
+
+test("a transaction that is not confirmed in time is not called failed", async () => {
+  const { world, veiltab, tab } = await setup();
+  world.wallet = 300_000n;
+  world.operatorUntil = 2 ** 40;
+  veiltab.publicClient.waitForTransactionReceipt = async () => {
+    throw new Error("Timed out while waiting for transaction");
+  };
+  await assert.rejects(tab.fund({ deposit: "0.3" }), fails("TRANSACTION_FAILED", (e) => assert.match(e.message, /may still go through/)));
+});
+
+test("a refund that went through is reported as done when the check after it fails", async () => {
+  const { veiltab, tab } = await setup({ budget: "0.5" });
+  await tab.fund({ deposit: "0.3" });
+  (veiltab.sdk.decryption as { decryptValues: unknown }).decryptValues = async () => {
+    throw Object.assign(new Error("no"), { name: "SigningRejectedError" });
+  };
+  assert.match(await tab.close(), /^0x/);
+});
+
+test("a deposit that was never sent does not use up the budget", async () => {
+  const { world, veiltab, tab } = await setup({ budget: "0.5" });
+  world.wallet = 1_000_000n;
+  world.operatorUntil = 2 ** 40;
+  world.sendError = "insufficient funds for gas * price + value";
+  await assert.rejects(tab.fund({ deposit: "0.3" }), fails("INSUFFICIENT_GAS"));
+  assert.equal(await veiltab.budgetLeft(), 500_000n);
+  world.sendError = "";
+  await tab.fund({ deposit: "0.5" });
+  assert.equal(await veiltab.budgetLeft(), 0n);
+});
+
+test("a contract that is not a VeilTab never gets to pull cUSDC, unless the caller asks for it", async () => {
+  const { world, veiltab, seller } = await setup();
+  world.wallet = 500_000n;
+  world.code = `${TAB_CODE.slice(0, -2)}00` as Hex;
+  const found = await seller();
+  assert.equal(found.codeVerified, false);
+  for (const tab of [veiltab.tab(found), veiltab.tab(TAB)]) await assert.rejects(tab.fund({ deposit: "0.3", shield: "1" }), fails("SELLER_INVALID"));
+  assert.deepEqual(world.sent, []);
+  await veiltab.tab(found).fund({ deposit: "0.3", allowUnknownContract: true });
+  assert.deepEqual(world.sent, ["setOperator", "deposit"]);
+});
+
+test("a top-up refuses such a contract too", async () => {
+  const { world, tab } = await setup();
+  world.wallet = 500_000n;
+  world.code = "0x6000";
+  await assert.rejects(tab.call(TARGET, { ...fast, topUp: { deposit: "0.3" } }), fails("SELLER_INVALID"));
+  assert.deepEqual(world.sent, []);
+});
+
+test("a real VeilTab is recognised whoever deployed it and whatever its agent, token and minimum period are", async () => {
+  const { world, seller } = await setup();
+  const word = (hex: string) => hex.padStart(64, "0");
+  let code = TAB_CODE.slice(2);
+  for (const at of [905, 944]) code = code.slice(0, at * 2) + word(AGENT.slice(2).toLowerCase()) + code.slice(at * 2 + 64);
+  world.code = `0x${code}`;
+  assert.equal((await seller()).codeVerified, true);
 });

@@ -1857,19 +1857,23 @@ li.is-open .board__seal {
 }
 
 @media (max-width: 720px) {
+  .hero {
+    padding-top: 16px;
+  }
   .hero__grid {
-    gap: 26px;
+    gap: 18px;
   }
   .hero__legend {
     display: none;
   }
   .eyebrow {
-    margin-bottom: 14px;
+    margin-bottom: 10px;
     font-size: 0.68rem;
   }
   .hero .lede {
-    margin-top: 22px;
-    font-size: 1.05rem;
+    margin-top: 16px;
+    font-size: 1rem;
+    line-height: 1.45;
   }
   /* On a phone the keys stay stuck to the top of the receipts they change. */
   .till__machine {
@@ -1909,9 +1913,19 @@ li.is-open .board__seal {
     font-size: 1.1rem;
     flex-basis: 100%;
   }
+  .rcpt dl {
+    padding: 6px 0;
+  }
   .rcpt dl div {
-    flex-direction: column;
-    padding: 4px 0;
+    padding: 1px 0;
+  }
+  /* The hash is a link and speaks for itself; its label would take a line of its own. */
+  .rcpt dl div:last-child dt {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .sealbox {
     height: 52px;

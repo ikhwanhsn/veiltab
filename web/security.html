@@ -26,13 +26,13 @@
             <table class="deflist">
               <thead><tr><th scope="col">Value</th><th scope="col">Who can decrypt it</th></tr></thead>
               <tbody>
-                <tr><th scope="row">Each client's tab credit</th><td>Only that client.</td></tr>
+                <tr><th scope="row">Each client's tab credit</th><td>Only that client. The agent can still narrow it down: a refused charge costs the client nothing and tells the agent that the credit is below that price. Each try adds to the client's public charge count.</td></tr>
                 <tr><th scope="row">The price of every call, including per-client negotiated rates</th><td>Only the agent, which sets it. Prices never reach the chain in clear. A client can work out its own price from its spend.</td></tr>
                 <tr><th scope="row">Each client's total spend</th><td>The client and the agent.</td></tr>
                 <tr><th scope="row">Whether a given charge was covered</th><td>The client and the agent.</td></tr>
                 <tr><th scope="row">The agent's revenue, unwithdrawn and lifetime</th><td>Only the agent.</td></tr>
                 <tr><th scope="row">The revenue of a closed reporting period</th><td>The agent, and the auditor appointed when it was closed, if at least three clients paid in it. Try it on the <a href="./auditor.html">auditor view</a>.</td></tr>
-                <tr><th scope="row">Deposit, payout and refund amounts</th><td>Sender and receiver. These are ERC-7984 transfers. Shielding public USDC into cUSDC beforehand, and unshielding it afterwards, are in clear.</td></tr>
+                <tr><th scope="row">Deposit, payout and refund amounts</th><td>Sender and receiver, unless the owner of cUSDC <a href="#trust">lets others read them</a>. These are ERC-7984 transfers. Shielding public USDC into cUSDC beforehand, and unshielding it afterwards, are in clear.</td></tr>
               </tbody>
             </table>
           </div>
@@ -66,7 +66,7 @@
                 <tr><th scope="row">Private per-client pricing</th><td>Prices arrive encrypted and are never stored in clear. Two clients can pay different prices and neither can tell from the chain.</td></tr>
                 <tr><th scope="row">Only the agent charges</th><td><code>charge</code> is restricted to the agent address set at deployment; everyone else reverts with <code>NotAgent</code>.</td></tr>
                 <tr><th scope="row">One charge per request</th><td>Each <code>requestId</code> is recorded on first use; a second attempt reverts with <code>RequestAlreadyCharged</code>.</td></tr>
-                <tr><th scope="row">No overdraft</th><td>The debit is <code>select(price ≤ credit, price, 0)</code>. Credit can never go negative, and nothing reverts, so an observer cannot tell a refusal from a paid call.</td></tr>
+                <tr><th scope="row">No overdraft</th><td>The debit is <code>select(price ≤ credit, price, 0)</code>. Credit can never go negative, and nothing reverts. Once a tab has had a deposit, a refused charge looks the same on-chain as a paid one. The events are the same and so is the gas, apart from 12 gas for each zero byte in the random ciphertext. A client that never made a deposit, or closed its tab, is different: that is public. A first charge without any deposit also uses about 25,000 gas more.</td></tr>
                 <tr><th scope="row">No running totals for the auditor</th><td><code>closePeriod</code> grants the auditor one total per period. If fewer than three different clients paid, it grants an encrypted zero and the revenue moves to the next period. Refused charges do not count as paying. <code>withdrawRevenue</code> cannot pay the auditor, because the receiver of a transfer can read its amount.</td></tr>
                 <tr><th scope="row">Client consent</th><td>The agent serves and charges only requests the client signed with its own key over the tab, request id and job. This is a rule of the agent's code: the contract does not check it, so a dishonest agent could charge up to the credit on the tab.</td></tr>
                 <tr><th scope="row">Real custody</th><td>Funds sit in the contract as cUSDC. Credits use the amount actually transferred, never the amount requested.</td></tr>
@@ -103,6 +103,7 @@
               <li>Zama's threshold KMS releases cleartexts only to addresses on a handle's ACL; no single operator can decrypt.</li>
               <li><b>The agent charges what it agreed to.</b> The contract checks neither the client's signature nor the price, so a dishonest agent could charge up to the credit on a tab. The client sees that in its own spend and can close the tab. Deposit only what you are ready to spend.</li>
               <li><b>The seller's own code respects the highest price.</b> The seller package never charges above the price a client set. The contract doesn't know that price, so an agent running other code can ignore it.</li>
+              <li><b>The owner of cUSDC leaves it alone.</b> Deposits, refunds and payouts depend on it: cUSDC is Zama's contract, not ours, and its owner can upgrade it, have it paused or block an address. The owner can also let others read cUSDC balances and transfer amounts. On 26 Dec 2026 it was not paused, and nobody had that access.</li>
               <li><b>The agent delivers.</b> Like any service, delivery is off-chain. The client sees every charge and can close the tab.</li>
               <li><b>A directory listing is not a recommendation.</b> It doesn't prove who runs an agent or that it is honest.</li>
               <li>The agent keeps its private price book secret. Prices never reach the chain in clear.</li>
@@ -118,7 +119,7 @@
             <ul>
               <li>Testnet only. Not audited. Uses mock USDC from Zama's test registry.</li>
               <li>Call counts and timing are public and could hint at usage patterns.</li>
-              <li>A paid call takes about 8 seconds (25 to 30 when the server has just started and has no encrypted price ready), mostly because the outcome is decrypted per call; batching is on the <a href="./roadmap.html">roadmap</a>.</li>
+              <li>The charge takes about a second. Most of the rest is Zama's testnet decrypting one yes or no, which takes longer on some days. We don't control that part. Batching is on the <a href="./roadmap.html">roadmap</a>.</li>
               <li>The throwaway key of the dApp and the seller console lives in browser storage. Use it only for test funds.</li>
               <li>Preflight, the check our agent sells, says "proceed" when it found no red flag. That is not a guarantee. <a href="./how-it-works.html#preflight">What it doesn't check</a>.</li>
             </ul>
@@ -130,7 +131,7 @@
         <div class="wrap sec__grid">
           <h2>How it was checked</h2>
           <div class="prose">
-            <p>32 Hardhat tests run the contracts on Zama's FHEVM mock, 20 for the tab and 12 for the directory registry: encrypted deposits, charging, refusal without deduction, replay and access control, payouts with refunds, many clients, reopened tabs, and what an auditor can and cannot decrypt before and after a period closes. They run on every pull request. The flows were also run on BSC testnet; the transactions are <a href="#onchain">listed below</a>.</p>
+            <p>41 Hardhat tests run the contracts on Zama's FHEVM mock, 27 for the tab and 14 for the directory registry: encrypted deposits, charging, refusal without deduction, replay and access control, payouts with refunds, many clients, reopened tabs, and what an auditor can and cannot decrypt before and after a period closes. They run on every pull request. The flows were also run on BSC testnet; the transactions are <a href="#onchain">listed below</a>.</p>
             <p>Found an issue? Open one on <a href="https://github.com/ikhwanhsn/veiltab/issues" target="_blank" rel="noopener">GitHub</a>.</p>
           </div>
         </div>
@@ -158,14 +159,16 @@
               <thead><tr><th scope="col">Verified step</th><th scope="col" class="num">Transaction</th></tr></thead>
               <tbody>
                 <tr><td>Current contract deployed</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x852b4af64247d1e50d8317f6a27f1a5b912022a75f743ddac538fbad7de2e09c" target="_blank" rel="noopener">0x852b4af6…e09c</a></td></tr>
+                <tr><td>Paid call on the current contract, 24 Dec</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x29eff1899ca234e018e1abd04b9bcdd1d5fde302f514cdffe81b325772788661" target="_blank" rel="noopener">0x29eff189…8661</a></td></tr>
+                <tr><td>Refused call on the current contract, 24 Dec, nothing deducted. This demo client never made a deposit</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x8004525e72e30507492dcdcb5d9f94208504f8ec99d09de09030c56a948fe984" target="_blank" rel="noopener">0x8004525e…e984</a></td></tr>
                 <tr><td>Reporting period closed for an auditor, on the staging copy</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x37370e7288d8583c7b815a086d3038b3ec090f0a02ff614e4495d64b870a0ecc" target="_blank" rel="noopener">0x37370e72…0ecc</a></td></tr>
-                <tr><td>First contract deployed; the steps below ran on it</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x9a4b3b7bddf3a1b47bf6ede36f2adfd4c9663579ec597399216116fedd6b5539" target="_blank" rel="noopener">0x9a4b3b7b…5539</a></td></tr>
-                <tr><td>Encrypted 2 cUSDC deposit</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x4a2ef40bb5fb51cc8a45ad4f4627830d6ae69304b2eb8aa28093a44de61bdcc7" target="_blank" rel="noopener">0x4a2ef40b…dcc7</a></td></tr>
-                <tr><td>Paid call at a private per-client price</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x7986517cafe6e3f58de3e3c455bbe5032e3a191a7fdbd7a1de155a84a8ae17a8" target="_blank" rel="noopener">0x7986517c…17a8</a></td></tr>
-                <tr><td>Under-funded call refused, nothing deducted</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0xc4d85f1b2d10fd7cc0ac5f42980f76bf9e6fb492bd798fa01bbd56454c3125c7" target="_blank" rel="noopener">0xc4d85f1b…25c7</a></td></tr>
-                <tr><td>Agent withdraws encrypted revenue</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0xdac133c23fe063dfbd1e81f1d42145997dca64d5823a381333d42e8a887083f5" target="_blank" rel="noopener">0xdac133c2…83f5</a></td></tr>
-                <tr><td>Paid call from the browser dApp</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0xa170e4d040e1ac44e5fa51a423de5b42122ff5efe2999932f3ebbbea9f0fcb4a" target="_blank" rel="noopener">0xa170e4d0…cb4a</a></td></tr>
-                <tr><td>Tab closed, refund in cUSDC</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x2b7750ad7ab9da22856613ff291a8d710ae8bedb9934becf7ed5a8aafa9b1e34" target="_blank" rel="noopener">0x2b7750ad…1e34</a></td></tr>
+                <tr><td>First contract deployed, 18 Dec</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x9a4b3b7bddf3a1b47bf6ede36f2adfd4c9663579ec597399216116fedd6b5539" target="_blank" rel="noopener">0x9a4b3b7b…5539</a></td></tr>
+                <tr><td>First contract: encrypted 2 cUSDC deposit</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x4a2ef40bb5fb51cc8a45ad4f4627830d6ae69304b2eb8aa28093a44de61bdcc7" target="_blank" rel="noopener">0x4a2ef40b…dcc7</a></td></tr>
+                <tr><td>First contract: paid call at a private per-client price</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x7986517cafe6e3f58de3e3c455bbe5032e3a191a7fdbd7a1de155a84a8ae17a8" target="_blank" rel="noopener">0x7986517c…17a8</a></td></tr>
+                <tr><td>First contract: call refused, nothing deducted. Same gas as the paid call above</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0xc4d85f1b2d10fd7cc0ac5f42980f76bf9e6fb492bd798fa01bbd56454c3125c7" target="_blank" rel="noopener">0xc4d85f1b…25c7</a></td></tr>
+                <tr><td>First contract: agent withdraws encrypted revenue</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0xdac133c23fe063dfbd1e81f1d42145997dca64d5823a381333d42e8a887083f5" target="_blank" rel="noopener">0xdac133c2…83f5</a></td></tr>
+                <tr><td>First contract: paid call from the browser dApp</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0xa170e4d040e1ac44e5fa51a423de5b42122ff5efe2999932f3ebbbea9f0fcb4a" target="_blank" rel="noopener">0xa170e4d0…cb4a</a></td></tr>
+                <tr><td>First contract: tab closed, refund in cUSDC</td><td class="num"><a class="mono" href="https://testnet.bscscan.com/tx/0x2b7750ad7ab9da22856613ff291a8d710ae8bedb9934becf7ed5a8aafa9b1e34" target="_blank" rel="noopener">0x2b7750ad…1e34</a></td></tr>
               </tbody>
             </table>
           </div>

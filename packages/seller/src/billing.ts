@@ -72,6 +72,8 @@ export class Billing<Job> {
   private readonly results: ResultStore;
   private readonly running = new Map<Hex, Promise<PaidBody>>();
   private readonly refusals = new Map<Address, number[]>();
+  /** Per client, the charges that were sent and whose outcome is not known yet. */
+  private readonly undecided = new Map<Address, Promise<void>[]>();
 
   constructor(
     private readonly tab: TabPort,
@@ -120,23 +122,31 @@ export class Billing<Job> {
       mark = Date.now();
     };
 
-    const { charge, resumed } = await this.charge(requestId, purchase, onStage, () => lap("encrypt"));
-    lap("charge");
-    onStage({ stage: "decrypting", chargeTx: charge.txHash });
-    const covered = await this.tab.wasCovered(charge.okHandle).catch((e) => {
-      console.error("[veiltab] the outcome of a charge could not be decrypted", e);
-      throw new BillingError(500, "charge_failed", "The outcome of the charge could not be read. Send the same request again; it is never charged twice.", { requestId, chargeTx: charge.txHash });
-    });
+    const { charge, resumed, decided } = await this.charge(requestId, purchase, onStage, () => lap("encrypt"));
+    let covered: boolean;
+    try {
+      lap("charge");
+      onStage({ stage: "decrypting", chargeTx: charge.txHash });
+      covered = await this.tab.wasCovered(charge.okHandle).catch((e) => {
+        console.error("[veiltab] the outcome of a charge could not be decrypted", e);
+        // Not knowing the outcome is no reason to keep charging, so it counts like a refusal.
+        if (!resumed) this.refused(purchase.client);
+        throw new BillingError(500, "charge_failed", "The outcome of the charge could not be read. Send the same request again; it is never charged twice.", { requestId, chargeTx: charge.txHash });
+      });
+      // Only a new charge moves the count. A paid request can be fetched again for free, and must not wipe refusals.
+      if (!resumed && covered) this.refusals.delete(purchase.client);
+      if (!resumed && !covered) this.refused(purchase.client);
+    } finally {
+      decided();
+    }
     lap("decrypt");
     if (!covered) {
-      if (!resumed) this.refused(purchase.client);
       throw new BillingError(402, "not_covered", "The tab cannot cover this call. Nothing was deducted. Deposit more, then buy again with a new nonce.", {
         requestId,
         charged: false,
         chargeTx: charge.txHash,
       });
     }
-    this.refusals.delete(purchase.client);
 
     onStage({ stage: "serving" });
     let result: Json;
@@ -158,20 +168,28 @@ export class Billing<Job> {
     return body;
   }
 
-  private async charge(requestId: Hex, purchase: Purchase<Job>, onStage: OnStage, onEncrypted: () => void): Promise<{ charge: FoundCharge; resumed: boolean }> {
+  /** `decided` is to be called once the outcome of the charge is known, or cannot be read. */
+  private async charge(requestId: Hex, purchase: Purchase<Job>, onStage: OnStage, onEncrypted: () => void): Promise<{ charge: FoundCharge; resumed: boolean; decided: () => void }> {
     if (await this.tab.isCharged(requestId)) return this.resume(requestId);
     const price = await this.agreedPrice(purchase);
-    this.checkRefusals(purchase.client);
-    if (!(await this.tab.hasTab(purchase.client))) {
-      throw new BillingError(402, "no_tab", "This address has no tab with this seller yet. Deposit into the tab first.", { requestId, charged: false });
-    }
+    const decided = await this.admit(purchase.client);
+    try {
+      if (!(await this.tab.hasTab(purchase.client))) {
+        throw new BillingError(402, "no_tab", "This address has no tab with this seller yet. Deposit into the tab first.", { requestId, charged: false });
+      }
 
-    onStage({ stage: "encrypting" });
-    const encrypted = await this.pool.take(price);
-    onEncrypted();
-    onStage({ stage: "charging" });
-    const charge = await this.tab.charge(purchase.client, encrypted, requestId);
-    return charge ? { charge, resumed: false } : this.resume(requestId);
+      onStage({ stage: "encrypting" });
+      const encrypted = await this.pool.take(price);
+      onEncrypted();
+      onStage({ stage: "charging" });
+      const charge = await this.tab.charge(purchase.client, encrypted, requestId);
+      if (charge) return { charge, resumed: false, decided };
+    } catch (e) {
+      decided();
+      throw e;
+    }
+    decided();
+    return this.resume(requestId);
   }
 
   /** The highest price is checked here, off-chain: the contract cannot see it and charges whatever the agent encrypts. */
@@ -179,8 +197,9 @@ export class Billing<Job> {
     let price: bigint;
     if (quote) {
       price = BigInt(quote.price);
-      const message = quoteMessage({ tab: this.tab.address, client, job: signedJob, price, expires: quote.expires });
-      const signer = await recoverMessageAddress({ message, signature: quote.signature }).catch(() => null);
+      const signer = await Promise.resolve()
+        .then(() => recoverMessageAddress({ message: quoteMessage({ tab: this.tab.address, client, job: signedJob, price, expires: quote.expires }), signature: quote.signature }))
+        .catch(() => null);
       if (!signer || !isAddressEqual(signer, this.tab.agent.address)) throw new BillingError(400, "bad_quote", "This quote was not given to this client for this job.");
       if (quote.expires <= now()) throw new BillingError(400, "bad_quote", "This quote has expired. Ask for a new one.");
     } else {
@@ -192,21 +211,42 @@ export class Billing<Job> {
     return price;
   }
 
-  private async resume(requestId: Hex): Promise<{ charge: FoundCharge; resumed: boolean }> {
+  private async resume(requestId: Hex): Promise<{ charge: FoundCharge; resumed: boolean; decided: () => void }> {
     const charge = await this.tab.findCharge(requestId);
     if (now() - charge.chargedAt > (this.options.retryWindowSeconds ?? 86_400)) {
       throw new BillingError(409, "retry_window_over", "This request was charged too long ago to be served again. Use a new nonce for a new purchase.", { requestId });
     }
-    return { charge, resumed: true };
+    return { charge, resumed: true, decided: () => {} };
   }
 
   private recentRefusals(client: Address): number[] {
     return (this.refusals.get(client) ?? []).filter((at) => Date.now() - at < REFUSAL_WINDOW_MS);
   }
 
-  private checkRefusals(client: Address) {
-    if (this.recentRefusals(client).length < MAX_REFUSALS) return;
-    throw new BillingError(429, "too_many_refusals", `The tab could not cover ${MAX_REFUSALS} calls in a row. Deposit more and try again in ten minutes.`, { charged: false });
+  /**
+   * A client gets at most MAX_REFUSALS charges that were refused lately or are still undecided; a further request
+   * waits for one to be decided. Counting refusals alone would let requests sent at once all be charged before the
+   * first refusal is known. Resolves to the function to call once the outcome of the new charge is known.
+   */
+  private async admit(client: Address): Promise<() => void> {
+    for (;;) {
+      const refusals = this.recentRefusals(client).length;
+      if (refusals >= MAX_REFUSALS) {
+        throw new BillingError(429, "too_many_refusals", `${MAX_REFUSALS} calls in a row were not covered or could not be confirmed. Deposit more and try again in ten minutes.`, { charged: false });
+      }
+      const open = this.undecided.get(client) ?? [];
+      if (refusals + open.length < MAX_REFUSALS) break;
+      await Promise.race(open);
+    }
+    let decide!: () => void;
+    const decision = new Promise<void>((resolve) => (decide = resolve));
+    this.undecided.set(client, [...(this.undecided.get(client) ?? []), decision]);
+    return () => {
+      const left = (this.undecided.get(client) ?? []).filter((d) => d !== decision);
+      if (left.length > 0) this.undecided.set(client, left);
+      else this.undecided.delete(client);
+      decide();
+    };
   }
 
   private refused(client: Address) {

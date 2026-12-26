@@ -8,6 +8,7 @@ import { type PendingCall, sendCall, signCall } from "../../../packages/client/s
 import type { VeilTabError } from "../../../packages/client/src/errors.js";
 import type { Seller } from "../../../packages/client/src/seller.js";
 import { veilTabRouter } from "../src/veiltab/routes.js";
+import { LIMITS } from "../src/veiltab/limits.js";
 import { Trial } from "../src/veiltab/trial.js";
 import { chargeId, OutcomePendingError, requestMessage, type VeilTabAgent } from "../src/veiltab/service.js";
 
@@ -15,7 +16,7 @@ const tab: Address = "0x00000000000000000000000000000000000000aA";
 const [A, B]: Address[] = ["0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82", "0x55d398326f99059fF775485246999027B3197955"];
 
 /** The routes in front of an agent whose contract is a map from charged id to client. */
-async function serve({ covered = true, credit = numberToHex(1, { size: 32 }) as Hex, gas = 10n ** 18n, block = 100_000n } = {}) {
+async function serve({ covered = true, credit = numberToHex(1, { size: 32 }) as Hex, gas = 10n ** 18n, block = 100_000n, work = async (_c: unknown, _s: unknown, target: Address): Promise<object> => ({ target }) } = {}) {
   const chain = { block, credit, outage: false, delayedSince: null as number | null, charged: new Map<Hex, { client: Address; block: bigint }>() };
   const wallet = privateKeyToAccount(generatePrivateKey());
   const agent = {
@@ -42,7 +43,7 @@ async function serve({ covered = true, credit = numberToHex(1, { size: 32 }) as 
       readContract: async () => chain.credit,
     },
   };
-  const app = express().use("/veiltab", veilTabRouter({ createAgent: () => agent as unknown as VeilTabAgent, work: async (_c, _s, target) => ({ target }) }));
+  const app = express().use("/veiltab", veilTabRouter({ createAgent: () => agent as unknown as VeilTabAgent, work }));
   const server = app.listen(0);
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/veiltab/call`;
   const client = privateKeyToAccount(generatePrivateKey());
@@ -208,5 +209,62 @@ test("a warm-up does not wait for decryption", async () => {
   const s = await serve();
   s.chain.outage = true;
   assert.equal(((await (await fetch(s.api + "/warm")).json()) as { warm: boolean }).warm, true);
+  s.close();
+});
+
+test("calls that arrive together cannot pass the limit together", async () => {
+  const s = await serve();
+  const out = await Promise.all(Array.from({ length: 60 }, (_, i) => s.call(id(i + 1), A!)));
+  assert.equal(s.chain.charged.size, LIMITS.clientPerHour);
+  assert.equal(out.filter((r) => r.body.code === "client_limit").length, 60 - LIMITS.clientPerHour);
+  s.close();
+});
+
+test("one charged request cannot be sent again without end, and it stays finishable", async () => {
+  const s = await serve();
+  const codes: unknown[] = [];
+  for (let i = 0; i < LIMITS.repeatsPerCharge + 2; i++) codes.push((await s.call(id(1), A!)).body.code);
+  assert.deepEqual([codes.at(-2), codes.at(-1), s.chain.charged.size], [undefined, "too_many_retries", 1]);
+  const request = { job: { target: A! }, nonce: id(1) };
+  await assert.rejects(s.buy(request), (e: VeilTabError) => (assert.deepEqual([e.code, e.request?.nonce], ["SELLER_BUSY", id(1)]), true));
+  s.close();
+});
+
+test("when the work fails after the charge, the answer says the tab was charged and how to get the result", async () => {
+  let broken = true;
+  const s = await serve({ work: async (_c, _s, target) => (broken ? Promise.reject(new Error("https://rpc.example/KEY is down")) : { target }) });
+  const first = await s.call(id(1), A!);
+  assert.deepEqual([first.status, first.body.code, Boolean(first.body.chargeTx)], [500, "work_failed", true]);
+  assert.ok(!JSON.stringify(first.body).includes("KEY"));
+  broken = false;
+  const again = await s.call(id(1), A!);
+  assert.deepEqual([again.status, again.body.resumed, s.chain.charged.size], [200, true, 1]);
+  s.close();
+});
+
+test("odd input gets a short JSON answer, never a page or a stack trace", async () => {
+  const s = await serve();
+  const post = async (path: string, body: string) => {
+    const res = await fetch(s.api + path, { method: "POST", headers: { "content-type": "application/json" }, body });
+    return [res.status, Object.keys((await res.json()) as object).join()];
+  };
+  assert.deepEqual(await post("/call", "{bad"), [400, "error"]);
+  assert.deepEqual(await post("/call", JSON.stringify({ target: "x".repeat(200_000) })), [413, "error"]);
+  assert.deepEqual(await post("/call", JSON.stringify({ client: [A!.toLowerCase()], target: A, requestId: id(1), signature: "0x" })), [400, "error"]);
+  assert.deepEqual(await post("/trial", JSON.stringify({ target: [A!.toLowerCase()] })), [400, "error"]);
+  assert.equal(s.chain.charged.size, 0);
+  s.close();
+  const down = express().use("/veiltab", veilTabRouter({ createAgent: () => assert.fail("secret detail") })).listen(0);
+  const res = await fetch(`http://127.0.0.1:${(down.address() as AddressInfo).port}/veiltab/call`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client: A, target: A, requestId: id(1), signature: "0x" }) });
+  assert.deepEqual([res.status, await res.json()], [503, { error: "agent unavailable" }]);
+  down.close();
+});
+
+test("a page on another site can call the agent, but not its admin routes", async () => {
+  const s = await serve();
+  const preflight = await fetch(s.api + "/call", { method: "OPTIONS" });
+  assert.deepEqual([preflight.status, preflight.headers.get("access-control-allow-origin")], [204, "*"]);
+  assert.equal((await fetch(s.api)).headers.get("access-control-allow-origin"), "*");
+  assert.equal((await fetch(s.api + "/admin/auditor", { method: "OPTIONS" })).headers.get("access-control-allow-origin"), null);
   s.close();
 });

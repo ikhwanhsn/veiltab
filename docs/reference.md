@@ -48,13 +48,13 @@ sequenceDiagram
 
 | Data | On-chain form | Who can decrypt |
 | --- | --- | --- |
-| Tab credit per client | `euint64` | the client |
+| Tab credit per client | `euint64` | the client. A refused charge tells the agent that it is below that price |
 | Price of each call (can differ per client) | encrypted input, never stored in clear | the agent (it chose it). A client can work out its own price from its spend |
 | Client's total spend | `euint64` | the client and the agent |
 | Outcome of each charge (covered or not) | `ebool` | the client and the agent |
 | Agent revenue (unwithdrawn and lifetime) | `euint64` | the agent |
 | Revenue of a closed reporting period | `euint64` | the agent, plus the auditor appointed when it was closed, if at least 3 clients paid |
-| Deposits, payouts, refunds | ERC-7984 cUSDC transfers | sender and receiver |
+| Deposits, payouts, refunds | ERC-7984 cUSDC transfers | sender and receiver, and anyone the owner of cUSDC adds as an observer (none on 26 Dec 2026) |
 
 ## Live trial, without a wallet
 
@@ -62,7 +62,7 @@ The home page and the dApp make a real paid call for a visitor who has no wallet
 
 - **The demo clients' keys never leave the server.** They are derived from a signature of the agent's wallet. If they were public, anyone could close a demo tab and take its credit.
 - **The client view is decrypted in the visitor's browser.** Each demo client has delegated its decryption rights on the tab to a public viewer key, through Zama's on-chain access list. That key can read, and cannot sign calls or move money.
-- **Four demo clients have credit and pay one of two prices; the fifth has an empty tab** and shows a refused call. Demo prices are public.
+- **Four demo clients have credit and pay one of two prices; the fifth never made a deposit** and shows a refused call. Demo prices are public.
 - **When a live call is not possible**, the page says why and opens the last real demo call from the chain, or a recorded one if there is none.
 - **The agent sets the trial up itself after a deploy**, see [First setup](#first-setup). Topping up is a command, `pnpm trial-setup`: it refills demo tabs below 100 cUSDC, opens any that are missing and changes nothing else.
 
@@ -77,8 +77,10 @@ An agent buys a check before it trades a token, approves a contract or pays an a
 | Can it be sold again, and what is taken | A small buy and sell in the deepest PancakeSwap V2 or V3 pool, simulated with `eth_call` and [`TradeProbe.sol`](../app/agent/src/veiltab/preflight/TradeProbe.sol). Nothing is deployed or sent. |
 | Liquidity | Pool size, share of V2 pool tokens that is burned or in a known locker, price impact of a 1,000 USD buy |
 | Control | Proxy and upgrade admin, owner, functions to mint, pause, block addresses, change taxes or limits |
-| Source | Whether it is published on Sourcify |
+| Source | Whether it is published on Sourcify, for a proxy also the code it runs |
 | Wallets | Activity on mainnet, EIP-7702 delegation, burn and reserved addresses |
+
+What could not be found out counts as a reason to look closer, never as a good sign: source that is not on Sourcify, powers whose holder cannot be read, a proxy whose code or upgrader is unknown, a tax that could not be measured. If the BSC node fails or is behind, there is no report, and the same request can be sent again without a second charge.
 
 Not covered: holder concentration, scam and sanctions lists, launchpad bonding curves and other exchanges. `proceed` means no red flag was found, which is not a guarantee.
 
@@ -95,6 +97,7 @@ The agent pays for every charge, including refused ones. It counts recent charge
 | More than 40 calls an hour by one client | HTTP 429 |
 | More than 150 calls or 60 demo calls an hour in total | HTTP 429; both limits shrink as gas runs low |
 | More than 8 demo calls in ten minutes from one visitor | HTTP 429 |
+| The same charged request more than 20 times in ten minutes | HTTP 503 with code `too_many_retries`; it can be finished later |
 | Gas for fewer than 40 charges left | Other calls stop with HTTP 503, the demo continues until 5 are left |
 
 Each charge is bound to the client, the request id, the target and the service. A retry of the same request within a day is served again and charged once; the same request id with another target is a new charge.
@@ -106,11 +109,26 @@ Each charge is bound to the client, the request id, the target and the service. 
 **Safety properties**
 
 - Only the agent can charge; each `requestId` can be charged once (`RequestAlreadyCharged`).
-- A charge the tab cannot cover deducts an encrypted zero; nothing reverts on encrypted state, so an observer cannot tell a refusal from a paid call.
+- A charge the tab cannot cover deducts an encrypted zero; nothing reverts on encrypted state. Once a tab has had a deposit, a refused charge looks the same on-chain as a paid one. See [What a refused charge shows](#what-a-refused-charge-shows).
 - The agent only serves after decrypting `ok == true` for that exact charge; retries with the same signed request reuse the existing charge instead of charging again.
 - Requests are signed by the client (EIP-191), so no other client can spend from a tab. The contract does not check that signature: a dishonest agent could charge up to a tab's credit, and the client would see it in its own total.
-- Real custody: deposits, withdrawals and refunds move cUSDC with `confidentialTransferFrom` / `confidentialTransfer`, crediting the amount actually transferred.
+- Real custody: deposits, withdrawals and refunds move cUSDC with `confidentialTransferFrom` / `confidentialTransfer`, crediting the amount actually transferred. They depend on cUSDC, which is Zama's contract: its owner can upgrade it, have it paused or block an address. Read on-chain on 26 Dec 2026: owner `0xE3c1b892FfC56d7653c7F9c76Bc2D91AEe768d17`, not paused, no pauser set, no observers.
 - The agent's Studio wallet signing policy is widened only for Zama's user-decryption permit (`UserDecryptRequestVerification` on the Zama Decryption contract); token approvals stay blocked.
+
+### What a refused charge shows
+
+Measured on 25 Dec 2026 on a local copy of BSC testnet with real Zama inputs. Each pair started from the same chain state with the same request id, once with a price the tab covers and once with one it does not:
+
+| Tab | Covered | Not covered | Events |
+| --- | --- | --- | --- |
+| Has a deposit, first charge | 1,005,268 gas | 1,005,268 gas | the same 30 |
+| Has a deposit, later charge | 965,745 gas | 965,733 to 965,745 gas | the same 31 |
+| Never had a deposit, first charge | not possible | 1,030,375 to 1,030,387 gas | 31 |
+
+- The 12 gas steps come from the calldata: each zero byte in the random ciphertext costs 12 gas less. They don't depend on the outcome.
+- On the first contract, a [paid call](https://testnet.bscscan.com/tx/0x7986517cafe6e3f58de3e3c455bbe5032e3a191a7fdbd7a1de155a84a8ae17a8) and a [refused one](https://testnet.bscscan.com/tx/0xc4d85f1b2d10fd7cc0ac5f42980f76bf9e6fb492bd798fa01bbd56454c3125c7) used the same 718,210 gas.
+- A client without a deposit, or one that closed its tab, is visible from its events alone, so everyone knows its charges were refused. The trial's refused call is such a client.
+- Behaviour can still give a refusal away, for example a deposit right after a charge.
 
 ## Live on BSC testnet
 
@@ -129,6 +147,8 @@ Version 2 of the contract changes only what an auditor receives. It was tested e
 | Step | Tx |
 | --- | --- |
 | Deploy the current contract | [0x852b4af6…](https://testnet.bscscan.com/tx/0x852b4af64247d1e50d8317f6a27f1a5b912022a75f743ddac538fbad7de2e09c) |
+| Paid call by a demo client (24 Dec) | [0x29eff189…](https://testnet.bscscan.com/tx/0x29eff1899ca234e018e1abd04b9bcdd1d5fde302f514cdffe81b325772788661) |
+| Refused call by the demo client that never made a deposit (24 Dec) | [0x8004525e…](https://testnet.bscscan.com/tx/0x8004525e72e30507492dcdcb5d9f94208504f8ec99d09de09030c56a948fe984) |
 | Staging: auditor appointed after the first charge; it can decrypt nothing | [0x7730f4fb…](https://testnet.bscscan.com/tx/0x7730f4fb7f604d8de3995a9662ba0b7639fabc9f4a731f116259da8024971e64) |
 | Staging: period closed after 3 clients paid; the auditor decrypts one total | [0x37370e72…](https://testnet.bscscan.com/tx/0x37370e7288d8583c7b815a086d3038b3ec090f0a02ff614e4495d64b870a0ecc) |
 | Staging: period with 2 paying clients closed; the auditor decrypts 0 and "not released" | [0x603c6f95…](https://testnet.bscscan.com/tx/0x603c6f95944552c0fb4c17d9a6f9b87dde5bfe04ab53a581b451fa214d9ebb53) |
@@ -149,7 +169,7 @@ End-to-end runs on the previous contract (18 Dec 2026):
 | Paid call against the hosted Vercel agent (19 Dec) | [0xf45bf64b…](https://testnet.bscscan.com/tx/0xf45bf64b4ce35558a40bc1f7861a7b467f032a05df241cd59fde12c28395cd84) |
 | ERC-8004 endpoint moved to Vercel | [0x725b5b71…](https://testnet.bscscan.com/tx/0x725b5b718bbb6c6a9d7f6a2b21b2fc4ded8afe0f12f9be0c329795249728a5d6) |
 
-A warm paid call took about 8 s end to end on production on 22 Dec, and 13 to 16 s on staging on 23 Dec, because Zama's decryption took longer that day. When no pre-encrypted price is ready it is slower: 25 to 30 s on production on 24 Dec. See [Speed](#speed).
+A warm paid call took about 8 s end to end on production on 22 Dec, and 13 to 16 s on staging on 23 Dec, because Zama's decryption took longer that day. On production on 25 Dec three calls took 14.6 to 16.6 s, with 13.9 to 15.5 s of that in the decryption. When no pre-encrypted price is ready it is slower: 25 to 30 s on production on 24 Dec. See [Speed](#speed).
 
 ## Auditor view (selective disclosure)
 
@@ -231,8 +251,11 @@ The first run creates a throwaway key in `client/.buyer.env` (gitignored) and pr
 | After, refused charge (HTTP 402), pre-encrypted price ready | 17 of 19 | 7.5–8.4 s |
 | After, refused charge (HTTP 402), no price ready | 2 of 19 | 12.4 s and 24.6 s |
 | After, `GET /veiltab/warm` on a cold instance | 2 | about 22 s |
+| 25 Dec, paid, one call | 1 | 14.6 s, charged after 0.7 s |
+| 25 Dec, paid, two calls at once | 2 | 15.6 s and 16.6 s, charged after about 1 s |
+| 25 Dec, `GET /veiltab/warm` on a new instance, demo prices in the shared cache | 1 | 0.1 s |
 
-Calls were made one at a time. Refused charges run the same encrypt, charge and decrypt stages as paid ones, without the final report. The recorded run started right after a successful `/veiltab/warm`. The 24.6 s call most likely reached a new instance, which starts with an empty price pool. A first call on a cold instance took 28–36 s before and has not been re-measured.
+Until 25 Dec calls were made one at a time. Refused charges run the same encrypt, charge and decrypt stages as paid ones, without the final report. The recorded run started right after a successful `/veiltab/warm`. The 24.6 s call most likely reached a new instance, which starts with an empty price pool. A first call on a cold instance took 28–36 s before and has not been re-measured.
 
 Where the time went and what changed:
 
@@ -240,7 +263,7 @@ Where the time went and what changed:
 - **New instances**: when Vercel starts another instance, it takes a ready demo price from the shared cache instead of making one first. If two instances take the same one, two demo charges can show the same handle, which gives away only that they had the same price, and demo prices are public. A real client's ciphertexts never leave the instance that made them, so such a client's first call on a new instance still waits for the encryption.
 - **Gas price**: BNB Chain's testnet nodes reject offers below 0.1 gwei, but the public node the agent asks sometimes suggests less. On 24 Dec three charges sent at 0.05 to 0.06 gwei waited about 18 s for a block. The agent, the seller package and the buyer SDK now never offer less than 0.1 gwei.
 - **Waiting for the receipt** (up to 4 s): viem's default polling interval; BSC testnet blocks land in under a second, so the agent polls every 250 ms. The separate `simulateContract` round-trip is gone (gas estimation still surfaces `RequestAlreadyCharged` before broadcast).
-- **KMS user-decryption of `covered`** (5 to 14 s in our runs, about 7 s on 22 Dec) is the floor and stays: the agent must learn the outcome before it serves.
+- **KMS user-decryption of `covered`** (5 to 16 s in our December runs: about 7 s on 22 Dec, 13.9 to 15.5 s on 25 Dec) is the floor and stays: the agent must learn the outcome before it serves.
 - **Cold start**: `GET /veiltab/warm` loads the wallet and the agent's decryption permit. It encrypts a batch of prices only when the shared cache is short of demo prices, or when the dApp asks for it (`?for=wallet`) because a wallet is connected. It is public, so it reports only that the agent is ready, nothing about prices. The pages that can start a paid call and `/status` call it in the background, and the dApp shows its status. See [Keeping the agent warm](#keeping-the-agent-warm).
 - **When Zama is late**: a call answers within the 60 s limit of the function whatever happens. If the outcome is not decrypted after 25 s, the answer is 503 `decryption_pending` with the charge transaction, and the same request finishes the call later without a second charge, for a day. Until that value can be read, new calls get 503 `decryption_delayed` before anything is charged. `/veiltab/warm` checks in the background whether the delay is over and never waits for it. This happened on 24 Dec 2026, when Zama's coprocessor for BNB testnet [fell behind](https://status.zama.org/incident/1165879): values from before the delay were readable, new ones were not.
 - **Progress**: `POST /veiltab/call` with `Accept: application/x-ndjson` streams one line per real stage (`encrypting`, `charging`, `decrypting`, `serving`, then `done` with the usual status and body). The dApp turns it into a five-step tracker with per-step timings; plain JSON clients are unchanged and now also get a `timings` object.
@@ -256,7 +279,7 @@ Where the time went and what changed:
 | [`packages/mcp/`](../packages/mcp) | `@veiltab/mcp`: an MCP server for AI apps, read-only until its owner turns on one capped paying tool |
 | [`examples/`](../examples) | The runnable samples that the docs pages show |
 | [`client/`](../client) | CLI client (fund, call, status, close) and the autonomous buyer agent (`pnpm demo`) |
-| [`web/`](../web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`, two real payments with their prices barred, and the trial), `how-it-works.html` (with a tab statement read as public, client, agent or auditor), `security.html`, `roadmap.html` (roadmap and about; `about.html` redirects there), `demo.html` (recorded buyer-agent run), `status.html` (live measurements), `auditor.html` (auditor decrypts one total per closed period), and the dApp (`app.html`, `@zama-fhe/sdk` web: browser wallet or throwaway key, fund, pay, decrypt, close, observer feed). Shared nav/footer live in `web/partials/`, design tokens in `web/src/styles/base.css`. `vite dev` and `vite preview` proxy `/veiltab` to a local agent, or to the one in `VEILTAB_API` |
+| [`web/`](../web) | Vite multi-page site served by the agent at `/veiltab/app/`: landing (`index.html`, two real payments with their prices under seals, and the trial), `how-it-works.html` (with a tab statement read as public, client, agent or auditor), `security.html`, `roadmap.html` (roadmap and about; `about.html` redirects there), `demo.html` (recorded buyer-agent run), `status.html` (live measurements), `auditor.html` (auditor decrypts one total per closed period), and the dApp (`app.html`, `@zama-fhe/sdk` web: browser wallet or throwaway key, fund, pay, decrypt, close, observer feed). Shared nav/footer live in `web/partials/`, design tokens in `web/src/styles/base.css`. `vite dev` and `vite preview` proxy `/veiltab` to a local agent, or to the one in `VEILTAB_API` |
 | [`shared/`](../shared) | ABI + bytecode export and the testnet deployment record |
 
 ## Run it
@@ -265,7 +288,7 @@ Requirements: Node 22+, pnpm 10, `npm i -g @bnbagent/studio-cli` (bag 0.0.17).
 
 ```bash
 pnpm install                       # agent, client, web
-(cd contracts && npm install && npx hardhat test)   # 32 tests on the FHE mock
+(cd contracts && npm install && npx hardhat test)   # 41 tests on the FHE mock
 
 # agent wallet (encrypted keystore under .studio/, never committed)
 cd app/agent && bag wallet new --generate-password && bag wallet show
@@ -339,7 +362,7 @@ An idle function is shut down. The next demo call takes a ready price from the s
 
 One encryption takes about 15 s of CPU, so an instance makes a batch only when fewer than four of a demo price are left in the shared cache, or when a real client is about to pay. The dApp asks for that batch when a wallet connects. A client that calls the API directly on an instance without a batch still waits about 25 to 30 s for its first call.
 
-## Demo script (3 minutes)
+## Walkthrough
 
 1. Open `/app` on the live site (or `http://localhost:9000/veiltab/app/app.html` locally), click **Use a throwaway key** and send its address about 0.002 tBNB.
 2. **Fund my tab**: shield 5 USDC in public, set the operator, deposit an encrypted 1 cUSDC of it.
@@ -362,7 +385,7 @@ pnpm veiltab close        # refund the rest
 ## Path to mainnet
 
 - Zama Protocol mainnet on BSC is planned for Q1 2027; `ZamaMultiChainConfig` already resolves chain 56, so the current contract can be deployed against cUSDT/cUSDC wrappers. Some planned features below need a new version of it.
-- Swap the throwaway-key flows for the Zama React SDK permit UX, and move the agent behind `bag deploy`.
+- Move the agent behind `bag deploy`.
 - Next: batch charges per block to cut gas, encrypted usage caps per client, and an ERC-8183 job adapter so Agent Studio buyers can pay through VeilTab natively.
 
 ## Tests

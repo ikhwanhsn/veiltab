@@ -1,4 +1,4 @@
-import { type Address, getAddress, type Hex, zeroAddress } from "viem";
+import { type Address, getAddress, type Hex, isAddressEqual, zeroAddress } from "viem";
 import { registryAbi } from "./abi.js";
 import { NO_IDENTITY } from "./registry.js";
 import type { Tab } from "./tab.js";
@@ -22,7 +22,7 @@ export class Books {
     return { unpaid: BigInt(unpaid ?? 0n), lifetime: BigInt(lifetime ?? 0n) };
   }
 
-  /** What one client has spent in total. The agent cannot read how much credit a client has left. */
+  /** What one client has spent in total. The agent cannot read how much credit a client has left, only that a refused charge was above it. */
   async spentBy(client: Address): Promise<bigint> {
     const [spent] = await this.tab.decrypt([await this.tab.read("spentOf", client)]);
     return BigInt(spent ?? 0n);
@@ -30,6 +30,10 @@ export class Books {
 
   /** Pay all unpaid revenue out in cUSDC. */
   async withdraw(to: Address = this.tab.agent.address): Promise<{ txHash: Hex }> {
+    // The contract would accept these, and nothing can move cUSDC out of them again.
+    for (const locked of [this.tab.address, this.registry, await this.tab.read("token")]) {
+      if (isAddressEqual(to, locked)) throw new Error(`revenue paid out to ${to} would be locked there for good; pay it out to a wallet`);
+    }
     const { txHash } = await this.tab.send("withdrawRevenue", [to]);
     return { txHash };
   }

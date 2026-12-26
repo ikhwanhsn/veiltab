@@ -68,22 +68,27 @@ interface DecodedLog {
  * Lives under the gitignored .studio/ folder; prices only ever reach the chain encrypted.
  */
 export function priceFor(client: Address): bigint {
-  const file =
-    process.env.VEILTAB_PRICEBOOK ?? resolve(here, "../../../../.studio/veiltab-pricebook.json");
+  const book = priceBook();
+  const entry = [...book].find(([k]) => k.toLowerCase() === client.toLowerCase());
+  return entry?.[1] ?? book.get("default") ?? DEFAULT_PRICE;
+}
+
+/** Errors name the problem only: the parser's own messages quote the text, and prices must not reach the log. */
+function priceBook(): Map<string, bigint> {
+  const file = process.env.VEILTAB_PRICEBOOK ?? resolve(here, "../../../../.studio/veiltab-pricebook.json");
   const raw = process.env.VEILTAB_PRICEBOOK_JSON ?? (existsSync(file) ? readFileSync(file, "utf8") : null);
-  if (!raw) return DEFAULT_PRICE;
-  const book = JSON.parse(raw) as Record<string, string>;
-  const entry = Object.entries(book).find(([k]) => k.toLowerCase() === client.toLowerCase());
-  return BigInt(entry?.[1] ?? book.default ?? DEFAULT_PRICE);
+  if (!raw) return new Map();
+  try {
+    return new Map(Object.entries(JSON.parse(raw) as Record<string, string>).map(([k, v]) => [k, BigInt(v)]));
+  } catch {
+    throw new Error("the price book is not a JSON object of whole numbers in base units");
+  }
 }
 
 /** Every distinct price in the private book, default first, then the demo clients' public ones, for pre-encryption. */
 export function knownPrices(): bigint[] {
-  const file =
-    process.env.VEILTAB_PRICEBOOK ?? resolve(here, "../../../../.studio/veiltab-pricebook.json");
-  const raw = process.env.VEILTAB_PRICEBOOK_JSON ?? (existsSync(file) ? readFileSync(file, "utf8") : null);
-  const book = raw ? (JSON.parse(raw) as Record<string, string>) : {};
-  return [...new Set([BigInt(book.default ?? DEFAULT_PRICE), ...Object.values(book).map(BigInt), ...TRIAL_PRICES])];
+  const book = priceBook();
+  return [...new Set([book.get("default") ?? DEFAULT_PRICE, ...book.values(), ...TRIAL_PRICES])];
 }
 
 /** What a client signs. The service line is there only when the request names one. */
@@ -334,7 +339,8 @@ export class VeilTabAgent {
     const [chargedFor, { enc, shared }] = await Promise.all([this.read<Address>("chargedRequest", [requestId]), this.takePrice(price, demo)]);
     onEncrypted();
     if (BigInt(chargedFor) !== 0n) {
-      this.pool.put(price, enc);
+      // Another instance may hold the same shared one, and here it could go to a real client next.
+      if (!shared) this.pool.put(price, enc);
       return this.resumeCharge(client, requestId);
     }
     onStage("charging");

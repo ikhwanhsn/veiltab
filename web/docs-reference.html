@@ -54,7 +54,7 @@
             <table class="deflist">
               <thead><tr><th scope="col">Method</th><th scope="col">What it does</th></tr></thead>
               <tbody>
-                <tr><th scope="row"><code>findSeller(ref?)</code></th><td>By <code>{ agentId }</code> (default 3319), <code>{ tab }</code> or <code>{ url }</code>. Checks on-chain that the tab belongs to the agent and uses cUSDC. <code>codeVerified</code> is true when the directory deployed the contract.</td></tr>
+                <tr><th scope="row"><code>findSeller(ref?)</code></th><td>By <code>{ agentId }</code> (default 3319), <code>{ tab }</code> or <code>{ url }</code>. Checks on-chain that the tab belongs to the agent and uses cUSDC. <code>codeVerified</code> is true when the contract's code is an unmodified VeilTab.</td></tr>
                 <tr><th scope="row"><code>listSellers()</code></th><td>Current listings in the directory.</td></tr>
                 <tr><th scope="row"><code>tab(seller)</code></th><td>Your tab with that seller. With only an address you can read, fund and close it, but not buy.</td></tr>
                 <tr><th scope="row"><code>balance()</code></th><td>Your cUSDC outside any tab.</td></tr>
@@ -71,7 +71,7 @@
             <table class="deflist">
               <thead><tr><th scope="col">Method</th><th scope="col">What it does</th></tr></thead>
               <tbody>
-                <tr><th scope="row"><code>fund({ deposit, shield? })</code></th><td>Deposits an encrypted amount. Shields test USDC first if the wallet holds too little cUSDC. Lets the tab contract pull cUSDC for one hour.</td></tr>
+                <tr><th scope="row"><code>fund({ deposit, shield?, allowUnknownContract? })</code></th><td>Deposits an encrypted amount. Shields test USDC first if the wallet holds too little cUSDC. Lets the tab contract pull cUSDC for one hour. A contract that is not an unmodified VeilTab could take all of it, so <code>fund</code> refuses one unless you set <code>allowUnknownContract</code>.</td></tr>
                 <tr><th scope="row"><code>quote(job)</code></th><td>Your price for a job. Only for <code>veiltab/2</code> sellers.</td></tr>
                 <tr><th scope="row"><code>call(job, options?)</code></th><td>Buys one job. Options: <code>topUp</code>, <code>quote</code>, <code>maxPrice</code>, <code>checkPrice</code>, <code>attempts</code>, <code>timeoutMs</code>, <code>signal</code>.</td></tr>
                 <tr><th scope="row"><code>prepare(job, options?)</code></th><td>A purchase as plain JSON, not sent yet. Store it to survive a crash.</td></tr>
@@ -156,7 +156,7 @@
               </tbody>
             </table>
           </div>
-          <p>Events: <code>TabFunded</code>, <code>Charged</code>, <code>TabClosed</code>, <code>RevenueWithdrawn</code>, <code>AuditorSet</code>, <code>PeriodClosed</code>. A refused charge emits the same <code>Charged</code> event as a paid one.</p>
+          <p>Events: <code>TabFunded</code>, <code>Charged</code>, <code>TabClosed</code>, <code>RevenueWithdrawn</code>, <code>AuditorSet</code>, <code>PeriodClosed</code>. A refused charge emits the same <code>Charged</code> event as a paid one, with an encrypted outcome.</p>
           <p class="note">The contract does not check a client's signature and does not know a highest price. It trusts the agent to charge what was asked for, up to the credit on the tab.</p>
           </section>
 

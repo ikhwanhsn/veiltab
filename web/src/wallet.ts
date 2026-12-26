@@ -1,4 +1,4 @@
-import { type Address, type EIP1193Provider, getAddress } from "viem";
+import { type Address, type EIP1193Provider, getAddress, type Hex, type PublicClient } from "viem";
 
 /** Connecting a browser wallet, for every page that needs one. */
 
@@ -44,6 +44,17 @@ export async function connectAccount(eth: EIP1193Provider): Promise<Address> {
   if (!account) throw new Error("Your wallet shared no account. Choose one and connect again.");
   await switchToTestnet(eth);
   return getAddress(account);
+}
+
+/** Waits for a transaction and returns the hash it was mined under, which differs when the wallet sped it up. */
+export async function confirmed(client: Pick<PublicClient, "waitForTransactionReceipt">, hash: Hex, what: string): Promise<Hex> {
+  let dropped = false;
+  const receipt = await client.waitForTransactionReceipt({ hash, onReplaced: ({ reason }) => (dropped = reason !== "repriced") }).catch((cause) => {
+    throw new Error(`The transaction ${hash} is not confirmed yet and may still go through. Check it on BscScan before you try again.`, { cause });
+  });
+  if (dropped) throw new Error("The transaction was cancelled or replaced in your wallet, so this step did not happen.");
+  if (receipt.status !== "success") throw new Error(`${what} reverted`);
+  return receipt.transactionHash;
 }
 
 /** Ends the site's permission where the wallet supports it, so that the next connection starts clean. */
