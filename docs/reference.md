@@ -77,8 +77,10 @@ An agent buys a check before it trades a token, approves a contract or pays an a
 | Can it be sold again, and what is taken | A small buy and sell in the deepest PancakeSwap V2 or V3 pool, simulated with `eth_call` and [`TradeProbe.sol`](../app/agent/src/veiltab/preflight/TradeProbe.sol). Nothing is deployed or sent. |
 | Liquidity | Pool size, share of V2 pool tokens that is burned or in a known locker, price impact of a 1,000 USD buy |
 | Control | Proxy and upgrade admin, owner, functions to mint, pause, block addresses, change taxes or limits |
-| Source | Whether it is published on Sourcify |
+| Source | Whether it is published on Sourcify, for a proxy also the code it runs |
 | Wallets | Activity on mainnet, EIP-7702 delegation, burn and reserved addresses |
+
+What could not be found out counts as a reason to look closer, never as a good sign: source that is not on Sourcify, powers whose holder cannot be read, a proxy whose code or upgrader is unknown, a tax that could not be measured. If the BSC node fails or is behind, there is no report, and the same request can be sent again without a second charge.
 
 Not covered: holder concentration, scam and sanctions lists, launchpad bonding curves and other exchanges. `proceed` means no red flag was found, which is not a guarantee.
 
@@ -95,6 +97,7 @@ The agent pays for every charge, including refused ones. It counts recent charge
 | More than 40 calls an hour by one client | HTTP 429 |
 | More than 150 calls or 60 demo calls an hour in total | HTTP 429; both limits shrink as gas runs low |
 | More than 8 demo calls in ten minutes from one visitor | HTTP 429 |
+| The same charged request more than 20 times in ten minutes | HTTP 503 with code `too_many_retries`; it can be finished later |
 | Gas for fewer than 40 charges left | Other calls stop with HTTP 503, the demo continues until 5 are left |
 
 Each charge is bound to the client, the request id, the target and the service. A retry of the same request within a day is served again and charged once; the same request id with another target is a new charge.
