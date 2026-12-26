@@ -48,7 +48,7 @@ SELLER_PRIVATE_KEY=0x… TAB_ADDRESS=0x… pnpm --filter @veiltab/seller example
 | `serverless` | `{ waitUntil, maxDurationMs }` for platforms that suspend an instance after its answer. |
 | `basePath`, `rpcUrl`, `registry`, `exampleJob` | See the types. |
 
-`seller.books` has the seller's own side: `revenue`, `spentBy`, `withdraw`, `setAuditor`, `closePeriod`, `list`, `renew`, `unlist`. These sign with the agent's key. Call them from your own code only; never expose them as a tool for a language model or on a public route.
+`seller.books` has the seller's own side: `revenue`, `spentBy`, `withdraw`, `setAuditor`, `closePeriod`, `list`, `renew`, `unlist`. These sign with the agent's key. Call them from your own code only; never expose them as a tool for a language model or on a public route. `withdraw(to)` refuses the tab, the directory and the token as `to`: the contract would accept them, and nothing could move the money out again.
 
 ## What a client sends
 
@@ -75,7 +75,7 @@ SELLER_PRIVATE_KEY=0x… TAB_ADDRESS=0x… pnpm --filter @veiltab/seller example
 - **Timing.** A call is faster when its price is already encrypted. A client could notice that and guess that a price is in use by others. Answers never say so.
 - **The agent's key** charges clients, reads all revenue and pays it out. The contract has no separate owner, so whoever has the server's key has the tab.
 
-Refused charges cost the seller gas and the client nothing. An address without a tab is turned away before any gas is spent, and a client with three refusals in ten minutes has to wait. Both counts are kept per instance.
+Refused charges cost the seller gas and the client nothing. An address without a tab is turned away before any gas is spent, and a client with three refusals in ten minutes has to wait. A charge whose outcome cannot be read counts like a refusal, and so does one that is still undecided: of a client with two refusals only one request is charged at a time, and the others wait. Both counts are kept per instance.
 
 ## Development
 
