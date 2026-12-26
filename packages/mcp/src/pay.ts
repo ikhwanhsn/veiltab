@@ -141,14 +141,15 @@ export async function payCall({ home, reader, key = readKey, fetch: send = (url,
     const funded = [...states.values()].reduce((sum, s) => sum + s.spent + s.credit, 0n);
     if (funded > BigInt(policy.cap)) throw new ToolError("CAP_REACHED", `${cusdc(funded)} have been put on the allowed tabs, above the owner's cap of ${cusdc(BigInt(policy.cap))}`);
     const before = states.get(pinned.id)!;
-    if (before.credit === 0n) throw new ToolError("PAYMENT_REQUIRED", "there is no credit on this tab; only the owner can add some, outside this server");
+    const all = home.read<Pending[]>(PENDING_FILE) ?? [];
+    const isThis = (p: Pending) => p.seller === pinned.id && p.target === target;
+    const earlier = all.find(isThis);
+    // An unfinished purchase may be the one that took the last credit, and finishing it costs nothing more.
+    if (before.credit === 0n && !earlier) throw new ToolError("PAYMENT_REQUIRED", "there is no credit on this tab; only the owner can add some, outside this server");
 
     const account = key(policy.keyFile);
     if (account.address.toLowerCase() !== policy.address.toLowerCase()) throw new ToolError("KEY_FILE", "the key file now holds a different wallet; the owner can run `veiltab-mcp pay enable` again");
 
-    const all = home.read<Pending[]>(PENDING_FILE) ?? [];
-    const isThis = (p: Pending) => p.seller === pinned.id && p.target === target;
-    const earlier = all.find(isThis);
     const seller: Seller = { ...pinned, service: "", codeVerified: false };
     let allowed: LocalAccount | undefined;
     const veiltab = createVeilTab({
@@ -158,7 +159,9 @@ export async function payCall({ home, reader, key = readKey, fetch: send = (url,
     });
     try {
       const tab = veiltab.tab(seller);
-      const call = earlier?.call ?? tab.prepare(fillJob(pinned.job, target), pinned.protocol === "veiltab/2" ? { maxPrice: BigInt(policy.maxPrice) } : {});
+      const limit = pinned.protocol === "veiltab/2" ? { maxPrice: policy.maxPrice } : {};
+      // The owner may have changed the highest price since. The seller finds an earlier charge by its nonce, whatever the price.
+      const call: PendingCall = earlier ? { ...earlier.call, ...limit } : { ...tab.prepare(fillJob(pinned.job, target)), ...limit };
       allowed = callOnlyAccount(account, seller, call);
       const log = (event: LogLine["event"], details: object = {}) => home.append(LOG_FILE, { at: new Date(now()).toISOString(), event, seller: pinned.id, target, nonce: call.nonce, ...details });
       const settle = () => home.write(PENDING_FILE, (home.read<Pending[]>(PENDING_FILE) ?? []).filter((p) => !isThis(p)));

@@ -239,3 +239,42 @@ test("refusals before any charge are told apart from failures", async () => {
   world.faults.push({ answer: { status: 503, body: { code: "busy", retryAfterSeconds: 0.01 } } });
   await tab.call(TARGET, fast);
 });
+
+test("a deposit that was cancelled in the wallet is not reported as done", async () => {
+  const { world, tab } = await setup();
+  world.wallet = 300_000n;
+  world.replaceNext = "cancelled";
+  await assert.rejects(tab.fund({ deposit: "0.3" }), fails("TRANSACTION_FAILED", (e) => assert.match(e.message, /cancelled/)));
+  assert.equal(world.credit, 0n);
+});
+
+test("a transaction that is not confirmed in time is not called failed", async () => {
+  const { world, veiltab, tab } = await setup();
+  world.wallet = 300_000n;
+  world.operatorUntil = 2 ** 40;
+  veiltab.publicClient.waitForTransactionReceipt = async () => {
+    throw new Error("Timed out while waiting for transaction");
+  };
+  await assert.rejects(tab.fund({ deposit: "0.3" }), fails("TRANSACTION_FAILED", (e) => assert.match(e.message, /may still go through/)));
+});
+
+test("a refund that went through is reported as done when the check after it fails", async () => {
+  const { veiltab, tab } = await setup({ budget: "0.5" });
+  await tab.fund({ deposit: "0.3" });
+  (veiltab.sdk.decryption as { decryptValues: unknown }).decryptValues = async () => {
+    throw Object.assign(new Error("no"), { name: "SigningRejectedError" });
+  };
+  assert.match(await tab.close(), /^0x/);
+});
+
+test("a deposit that was never sent does not use up the budget", async () => {
+  const { world, veiltab, tab } = await setup({ budget: "0.5" });
+  world.wallet = 1_000_000n;
+  world.operatorUntil = 2 ** 40;
+  world.sendError = "insufficient funds for gas * price + value";
+  await assert.rejects(tab.fund({ deposit: "0.3" }), fails("INSUFFICIENT_GAS"));
+  assert.equal(await veiltab.budgetLeft(), 500_000n);
+  world.sendError = "";
+  await tab.fund({ deposit: "0.5" });
+  assert.equal(await veiltab.budgetLeft(), 0n);
+});

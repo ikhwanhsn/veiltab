@@ -18,7 +18,7 @@ import { type Amount, defaultShield, formatAmount, toUnits } from "./amount.js";
 import { type CallResult, firstJob, type Job, type ProtocolEvent, sendCall, type SendOptions, signCall } from "./call.js";
 import { CHAIN_ID, CUSDC, cusdcAbi, DEFAULT_RPC_URL, DIRECTORY, tabAbi, USDC, usdcAbi } from "./chain.js";
 import { type PendingCall, VeilTabError } from "./errors.js";
-import { type PermitStorage, readBalance, readTab, type TabState, zama } from "./fhe.js";
+import { needsPerson, type PermitStorage, readBalance, readTab, type TabState, zama } from "./fhe.js";
 import { getQuote, type Quote } from "./quote.js";
 import { type Fetch, findSeller, listSellers, type Seller, type SellerRef } from "./seller.js";
 
@@ -186,14 +186,22 @@ export class VeilTab {
   /** @internal */
   async send(step: TransactionStep, request: { address: Address; abi: readonly unknown[]; functionName: string; args: readonly unknown[] }): Promise<Hex> {
     let hash: Hex | undefined;
+    let settled = false;
     try {
       hash = await this.#wallet.writeContract({ ...request, account: this.#account, chain: bscTestnet } as never);
-      const receipt = await this.publicClient.waitForTransactionReceipt({ hash });
+      let dropped = false;
+      const receipt = await this.publicClient.waitForTransactionReceipt({ hash, onReplaced: ({ reason }) => (dropped = reason !== "repriced") });
+      settled = true;
+      if (dropped) throw new Error("it was cancelled or replaced in the wallet");
+      hash = receipt.transactionHash;
       if (receipt.status !== "success") throw new Error("reverted");
     } catch (cause) {
       const text = String((cause as { shortMessage?: string }).shortMessage ?? (cause as Error).message).split("\n")[0];
-      if (/insufficient funds|exceeds the balance/i.test(String((cause as Error).message))) {
+      if (!hash && /insufficient funds|exceeds the balance/i.test(String((cause as Error).message))) {
         throw new VeilTabError("INSUFFICIENT_GAS", `${this.address} needs tBNB for gas`, { cause });
+      }
+      if (hash && !settled) {
+        throw new VeilTabError("TRANSACTION_FAILED", `the ${step} transaction ${hash} is not confirmed yet and may still go through; check it before you try again: ${text}`, { cause });
       }
       throw new VeilTabError("TRANSACTION_FAILED", `the ${step} transaction failed${hash ? ` (${hash})` : ""}: ${text}`, { cause });
     }
@@ -270,8 +278,12 @@ export class Tab {
       userAddress: v.address,
     });
     // Counted before it is sent: if the outcome is unknown, the budget must assume it went through.
-    if (v.budget !== null) (await v.ledger(this.address)).exposure += deposit;
-    const hash = await v.send("deposit", { address: this.address, abi: tabAbi, functionName: "deposit", args: [encryptedValues[0], inputProof] });
+    const ledger = v.budget === null ? null : await v.ledger(this.address);
+    if (ledger) ledger.exposure += deposit;
+    const hash = await v.send("deposit", { address: this.address, abi: tabAbi, functionName: "deposit", args: [encryptedValues[0], inputProof] }).catch((e: VeilTabError) => {
+      if (ledger && (e.code === "INSUFFICIENT_GAS" || needsPerson(e))) ledger.exposure -= deposit;
+      throw e;
+    });
     this.#deposits++;
     return hash;
   }
@@ -378,9 +390,13 @@ export class Tab {
       await v.assertChain();
       const hash = await v.send("close", { address: this.address, abi: tabAbi, functionName: "closeTab", args: [] });
       if (v.budget !== null) {
-        const ledger = await v.ledger(this.address);
-        const state = await readTab(v.publicClient, v.sdk, this.address, v.address);
-        if (state.credit === 0n) ledger.exposure = state.spent - ledger.spentBefore;
+        try {
+          const ledger = await v.ledger(this.address);
+          const state = await readTab(v.publicClient, v.sdk, this.address, v.address);
+          if (state.credit === 0n) ledger.exposure = state.spent - ledger.spentBefore;
+        } catch {
+          // The refund went through. Until the tab can be read, the budget keeps counting the old credit.
+        }
       }
       return hash;
     });

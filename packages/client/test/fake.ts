@@ -41,6 +41,10 @@ export async function fakeWorld(options: Omit<VeilTabOptions, "account"> & { pri
     quoteSigner: agentAccount,
     listing: undefined as { endpoint: string; expiresAt: bigint } | undefined,
     operatorUntil: 0,
+    /** What the wallet did to the next transaction instead of sending it as it was. */
+    replaceNext: undefined as "cancelled" | undefined,
+    /** What the node says instead of taking a transaction. */
+    sendError: "",
     agent: AGENT,
     token: CUSDC as Address,
     tokenURI: "",
@@ -53,6 +57,8 @@ export async function fakeWorld(options: Omit<VeilTabOptions, "account"> & { pri
   };
   let sealed = { credit: world.credit ? seal(world.credit) : (zeroHash as Hex), spent: zeroHash as Hex, ok: zeroHash as Hex };
   const receipts = new Map<Hex, object>();
+  const transactions = new Map<Hex, object>();
+  let replacement: object | undefined;
   const receipt = (hash: Hex, to: Address) => ({ transactionHash: hash, blockHash: hash, blockNumber: "0x1", transactionIndex: "0x0", status: "0x1", logs: [], gasUsed: "0x1", cumulativeGasUsed: "0x1", effectiveGasPrice: "0x1", type: "0x0", from: account.address, to });
 
   const read = (to: string, data: Hex): Hex => {
@@ -102,23 +108,38 @@ export async function fakeWorld(options: Omit<VeilTabOptions, "account"> & { pri
     let raw = "";
     req.on("data", (c) => (raw += c)).on("end", () => {
       const { id, method, params } = JSON.parse(raw) as { id: number; method: string; params: any[] };
-      const block = { number: "0x1", timestamp: "0x1", baseFeePerGas: null, transactions: [], hash: zeroHash };
+      const block = { number: "0x1", timestamp: "0x1", baseFeePerGas: null, transactions: replacement ? [replacement] : [], hash: zeroHash };
       const run = (): unknown => {
         if (method === "eth_chainId") return "0x61";
         if (method === "eth_call") return read(params[0].to.toLowerCase(), params[0].data);
         if (method === "eth_sendRawTransaction") {
           const tx = parseTransaction(params[0]);
+          if (world.sendError) throw new Error(world.sendError);
           const hash = keccak256(params[0]);
+          if (world.replaceNext) {
+            world.replaceNext = undefined;
+            const cancel = keccak256(hash);
+            const base = { from: account.address, nonce: numberToHex(tx.nonce ?? 0), gas: "0x1", gasPrice: "0x1", type: "0x0", blockHash: hash, blockNumber: "0x1", transactionIndex: "0x0" };
+            transactions.set(hash, { ...base, blockHash: null, blockNumber: null, transactionIndex: null, hash, to: tx.to, value: "0x0", input: tx.data });
+            replacement = { ...base, hash: cancel, to: account.address, value: "0x0", input: "0x" };
+            receipts.set(cancel, receipt(cancel, account.address));
+            return hash;
+          }
           write(tx.to!.toLowerCase(), tx.data!);
           receipts.set(hash, receipt(hash, tx.to!));
           return hash;
         }
         if (method === "eth_getTransactionReceipt") return receipts.get(params[0]) ?? null;
+        if (method === "eth_getTransactionByHash") return transactions.get(params[0]) ?? null;
         if (method === "eth_getBlockByNumber") return block;
         return "0x1";
       };
       res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify({ jsonrpc: "2.0", id, result: run() }));
+      try {
+        res.end(JSON.stringify({ jsonrpc: "2.0", id, result: run() }));
+      } catch (e) {
+        res.end(JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32000, message: (e as Error).message } }));
+      }
     });
   });
   await new Promise<void>((r) => rpc.listen(0, "127.0.0.1", r));
