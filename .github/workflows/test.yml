@@ -50,4 +50,5 @@ jobs:
       - run: pnpm --filter @veiltab/mcp test
       - run: pnpm --filter veiltab-examples typecheck
       - run: pnpm --filter veiltab-client typecheck
+      - run: pnpm --filter veiltab-web test
       - run: pnpm --filter veiltab-web build

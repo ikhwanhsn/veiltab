@@ -48,13 +48,13 @@ sequenceDiagram
 
 | Data | On-chain form | Who can decrypt |
 | --- | --- | --- |
-| Tab credit per client | `euint64` | the client |
+| Tab credit per client | `euint64` | the client. A refused charge tells the agent that it is below that price |
 | Price of each call (can differ per client) | encrypted input, never stored in clear | the agent (it chose it). A client can work out its own price from its spend |
 | Client's total spend | `euint64` | the client and the agent |
 | Outcome of each charge (covered or not) | `ebool` | the client and the agent |
 | Agent revenue (unwithdrawn and lifetime) | `euint64` | the agent |
 | Revenue of a closed reporting period | `euint64` | the agent, plus the auditor appointed when it was closed, if at least 3 clients paid |
-| Deposits, payouts, refunds | ERC-7984 cUSDC transfers | sender and receiver |
+| Deposits, payouts, refunds | ERC-7984 cUSDC transfers | sender and receiver, and anyone the owner of cUSDC adds as an observer (none on 26 Dec 2026) |
 
 ## Live trial, without a wallet
 
@@ -112,7 +112,7 @@ Each charge is bound to the client, the request id, the target and the service. 
 - A charge the tab cannot cover deducts an encrypted zero; nothing reverts on encrypted state. Once a tab has had a deposit, a refused charge looks the same on-chain as a paid one. See [What a refused charge shows](#what-a-refused-charge-shows).
 - The agent only serves after decrypting `ok == true` for that exact charge; retries with the same signed request reuse the existing charge instead of charging again.
 - Requests are signed by the client (EIP-191), so no other client can spend from a tab. The contract does not check that signature: a dishonest agent could charge up to a tab's credit, and the client would see it in its own total.
-- Real custody: deposits, withdrawals and refunds move cUSDC with `confidentialTransferFrom` / `confidentialTransfer`, crediting the amount actually transferred.
+- Real custody: deposits, withdrawals and refunds move cUSDC with `confidentialTransferFrom` / `confidentialTransfer`, crediting the amount actually transferred. They depend on cUSDC, which is Zama's contract: its owner can upgrade it, have it paused or block an address. Read on-chain on 26 Dec 2026: owner `0xE3c1b892FfC56d7653c7F9c76Bc2D91AEe768d17`, not paused, no pauser set, no observers.
 - The agent's Studio wallet signing policy is widened only for Zama's user-decryption permit (`UserDecryptRequestVerification` on the Zama Decryption contract); token approvals stay blocked.
 
 ### What a refused charge shows

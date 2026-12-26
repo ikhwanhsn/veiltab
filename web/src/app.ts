@@ -20,14 +20,14 @@ import {
   isAddress,
   parseAbi,
   parseEther,
-  parseUnits,
   type WalletClient,
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { BAD_AMOUNT, cusdcUnits } from "./amount.js";
 import { moveFocus, type Outcome, paidCall, remembered, secs, stageTracker } from "./paidCall.js";
 import { RUN } from "./recorded.js";
 import { esc, reportHtml } from "./report.js";
-import { connectAccount, FAUCET, forgetSite, injectedWallet, RPC, SCAN, switchToTestnet, walletProblem } from "./wallet.js";
+import { confirmed, connectAccount, FAUCET, forgetSite, injectedWallet, RPC, SCAN, switchToTestnet, walletProblem } from "./wallet.js";
 
 const USDC: Address = "0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC";
 const CUSDC: Address = "0xbD875FBC6048461f703691793049Da082CeF9e78";
@@ -81,6 +81,12 @@ function say(scope: Scope, html: string, tone: Tone = "") {
 const stepEl = (scope: Scope) => $(`step-${scope}`);
 function setStep(scope: Scope, state: StepState) {
   stepEl(scope).dataset.state = state;
+}
+
+/** Raised whenever another account takes over, so that work started for the earlier one stops. */
+let session = 0;
+function sameAccount(since: number) {
+  if (since !== session) throw new Error("Your wallet changed while this was running, so it stopped here. Anything already sent belongs to the earlier account.");
 }
 
 const addr = () => (typeof account === "string" ? account : account!.address) as Address;
@@ -163,6 +169,7 @@ function needWallet() {
 }
 
 function setup(wc: WalletClient, acct: Account | Address, kind: "browser wallet" | "throwaway key") {
+  session++;
   walletClient = wc;
   account = acct;
   const fheChain = { ...fheBscTestnet, network: RPC } as const satisfies FheChain;
@@ -199,10 +206,12 @@ function kv(id: string, rows: [string, string][]) {
 
 async function showWallet() {
   const a = addr();
+  const at = session;
   const [bnb, usdc] = await Promise.all([
     publicClient.getBalance({ address: a }),
     publicClient.readContract({ address: USDC, abi: usdcAbi, functionName: "balanceOf", args: [a] }),
   ]);
+  if (at !== session) return;
   kv("wallet", [
     ["Address", `<a href="${SCAN}/address/${a}" target="_blank" rel="noopener">${a}</a>`],
     ["Gas", `${formatEther(bnb)} tBNB`],
@@ -227,9 +236,7 @@ async function send(address: Address, abi: readonly unknown[], functionName: str
     account: account as never,
     chain: bscTestnet,
   });
-  const r = await publicClient.waitForTransactionReceipt({ hash });
-  if (r.status !== "success") throw new Error(`${functionName} reverted`);
-  return hash;
+  return confirmed(publicClient, hash, functionName);
 }
 
 /** A browser wallet can change network at any time; say so instead of letting the next transaction fail. */
@@ -247,6 +254,7 @@ async function checkChain() {
 }
 
 function disconnect(why: string) {
+  session++;
   walletClient = null;
   account = null;
   sdk = null;
@@ -343,6 +351,7 @@ $("wallet-forget").onclick = () =>
 
 $("wallet-refresh").onclick = () =>
   busy("wallet-refresh", "wallet", async () => {
+    if (msgEl("wallet").dataset.tone === "bad") say("wallet", "");
     await showWallet();
     setStep("wallet", "done");
     openNext();
@@ -368,21 +377,14 @@ function fundStep(name: FundStep, state: "todo" | "active" | "done" | "failed", 
   li.querySelector("em")!.innerHTML = note;
 }
 
-function fundAmounts() {
-  // Text fields, because a number field shows 1,5 in some browser languages. Phones there may only offer a comma.
-  const read = (id: string) => {
-    const value = $<HTMLInputElement>(id).value.trim().replace(",", ".") || "0";
-    return /^(\d+\.?\d*|\.\d+)$/.test(value) ? parseUnits(value, 6) : -1n;
-  };
-  return { shield: read("shield"), deposit: read("amount") };
-}
+const fundAmounts = () => ({ shield: cusdcUnits($<HTMLInputElement>("shield").value), deposit: cusdcUnits($<HTMLInputElement>("amount").value) });
 
 /** Says what the two amounts give away together, before anything is sent. */
 function fundHint() {
   const { shield, deposit } = fundAmounts();
   $("fund-hint").textContent =
     shield < 0n || deposit < 0n
-      ? "Enter amounts of zero or more, like 1.5."
+      ? BAD_AMOUNT
       : shield === 0n
       ? "Nothing new to shield: the deposit comes from cUSDC already in your wallet and no amount is published."
       : shield === deposit
@@ -403,8 +405,9 @@ $("fund").onclick = () =>
   busy("fund", "fund", async () => {
     needWallet();
     const { shield, deposit: units } = fundAmounts();
-    if (units <= 0n) throw new Error("Enter a deposit above zero.");
-    if (shield < 0n) throw new Error("Enter zero or more to shield.");
+    if (shield < 0n || units < 0n) throw new Error(BAD_AMOUNT);
+    if (units === 0n) throw new Error("Enter a deposit above zero.");
+    const at = session;
     if ((await publicClient.getBalance({ address: addr() })) < minGas()) throw new Error("insufficient funds");
     if (shield < units) {
       say("fund", "Checking that your wallet holds enough cUSDC for this deposit…", "wait");
@@ -415,7 +418,10 @@ $("fund").onclick = () =>
     FUND_STEPS.forEach((s) => fundStep(s, "todo"));
     say("fund", injected ? "Confirm each transaction in your wallet as it appears." : "Sending up to five transactions. Keep this page open.", "wait");
     let current: FundStep = "mint";
-    const enter = (s: FundStep, note: string) => fundStep((current = s), "active", note);
+    const enter = (s: FundStep, note: string) => {
+      sameAccount(at);
+      fundStep((current = s), "active", note);
+    };
     try {
       if (shield > 0n) {
         enter("mint", "waiting for the transaction…");
@@ -440,9 +446,10 @@ $("fund").onclick = () =>
         contractAddress: info!.tab,
         userAddress: addr(),
       });
-      fundStep("deposit", "active", "waiting for the transaction…");
+      enter("deposit", "waiting for the transaction…");
       const h = await send(info!.tab, tabAbi, "deposit", [encryptedValues[0], inputProof]);
       fundStep("deposit", "done", tx(h));
+      sameAccount(at);
       hasTab = true;
       say("fund", `Tab funded. The deposit ${tx(h)} carries a sealed value instead of an amount.`, "ok");
       say("call", `Your tab is funded. Open the <a href="${SCAN}/tx/${h}" target="_blank" rel="noopener">deposit</a>: there is no amount in it.`, "ok");
@@ -479,33 +486,40 @@ function refusalText(status: number, body: Record<string, any>, charge: string):
   if (body.code === "unchanged_since_refusal") return `<b>Refused: your tab cannot cover this call</b>Your tab has not changed since it was last refused, so the agent sent no new charge. <a href='#step-fund' data-to-fund>Put money in it</a>, then try again.${charge.replace("Charge transaction", "Last charge")}`;
   if (status === 402) return `<b>Refused: your tab cannot cover this call</b>Nothing was deducted (HTTP 402). <a href='#step-fund' data-to-fund>Put money in it</a>, then try again.${charge} Once a tab has had a deposit, a refused charge looks the same on-chain as a paid one.`;
   if (body.code === "decryption_pending") return `<b>Charged, result not here yet</b>Zama's decryption service is delayed, so the agent does not know yet whether your tab covered this call.${charge} Try again in a few minutes, or come back within a day: this call is not charged twice. <button class="btn btn--sm" type="button" data-finish-call>Finish this call</button>`;
-  if (status === 429 || status === 503) return `<b>The agent is not taking this call right now</b>${esc(body.error ?? "")}${body.retryAfterSeconds ? ` Try again in about ${Math.ceil(body.retryAfterSeconds / 60)} min.` : ""}`;
+  if (status === 429 || status === 503) return `<b>The agent is not taking this call right now</b>${esc(body.error ?? "")}${body.retryAfterSeconds ? ` Try again in about ${Math.ceil(body.retryAfterSeconds / 60)} min.` : ""}${ownUnfinished() ? ' <button class="btn btn--sm" type="button" data-finish-call>Finish this call</button>' : ""}`;
+  if (status >= 500) return `<b>The call did not finish (HTTP ${status})</b>It may have been charged already.${charge} Finish it here instead of paying again: it is charged once at most. <button class="btn btn--sm" type="button" data-finish-call>Finish this call</button>`;
   return `<b>The call failed (HTTP ${status})</b>${esc(body.error ?? "The agent returned an error.")}`;
 }
 
-/** A call that was charged while decryption was delayed: the signed request that finishes it, without a new charge. */
+/** Signed requests that were sent and have no result yet. Sending one again finishes it and never charges it twice. */
 type PaidRequest = { client: Address; target: Address; requestId: Hex; signature: Hex; service: string };
-const unfinished = remembered<PaidRequest>("veiltab-unfinished-call");
-function ownUnfinished(): PaidRequest | null {
-  const call = unfinished.get();
-  return call && account && call.client === addr() ? call : null;
+type Unfinished = { request: PaidRequest; charged: boolean };
+const kept = remembered<{ calls: Unfinished[] }>("veiltab-unfinished-calls");
+const unfinishedCalls = () => kept.get()?.calls ?? [];
+/** Keeps a request, or with `charged` null forgets it. */
+function keep(request: PaidRequest, charged: boolean | null) {
+  const others = unfinishedCalls().filter((c) => c.request.requestId !== request.requestId);
+  const calls = charged === null ? others : [...others, { request, charged }].slice(-20);
+  kept.set(calls.length ? { calls } : null);
 }
+const ownUnfinished = (target?: Address) => (account ? unfinishedCalls().filter((c) => c.request.client === addr() && (!target || c.request.target === target)).at(-1) : undefined);
 
 /** Tells a visitor who has not connected the paying wallet that the call exists, and offers to finish it to one who has. */
 function showUnfinished() {
-  const call = unfinished.get();
+  const call = ownUnfinished() ?? unfinishedCalls().at(-1);
   $("unfinished-alert").hidden = !call || Boolean(ownUnfinished());
   if (!call) return;
-  $("unfinished-text").textContent = `It was charged while Zama's decryption was delayed. ${account ? "This is another wallet: connect" : "Connect"} ${shortHex(call.client)}, the wallet that paid, to finish it. It is not charged twice.`;
+  const why = call.charged ? "It was charged while Zama's decryption was delayed." : "It was sent, but this page never got the answer, so it may have been charged.";
+  $("unfinished-text").textContent = `${why} ${account ? "This is another wallet: connect" : "Connect"} ${shortHex(call.request.client)}, the wallet that signed it, to finish it. It is not charged twice.`;
   if (!$("result").querySelector("[data-finish-call]"))
-    $("result").innerHTML = `<div class="result__verdict"><b>A call is waiting for its result</b>It was charged while Zama's decryption was delayed. <button class="btn btn--sm" type="button" data-finish-call>Finish this call</button></div>`;
+    $("result").innerHTML = `<div class="result__verdict"><b>A call is waiting for its result</b>${why} Finishing it never charges it twice. <button class="btn btn--sm" type="button" data-finish-call>Finish this call</button></div>`;
 }
 showUnfinished();
 
 $("result").addEventListener("click", (e) => {
   const earlier = ownUnfinished();
-  if (unfinished.get() && !earlier) $("unfinished-alert").scrollIntoView({ block: "center" });
-  if (earlier && (e.target as HTMLElement).closest("[data-finish-call]")) void busy("call", "call", () => sendPaid(earlier));
+  if (unfinishedCalls().length && !earlier) $("unfinished-alert").scrollIntoView({ block: "center" });
+  if (earlier && (e.target as HTMLElement).closest("[data-finish-call]")) void busy("call", "call", () => sendPaid(earlier.request));
   if (!(e.target as HTMLElement).closest("[data-to-fund]")) return;
   e.preventDefault();
   openStep("fund");
@@ -518,13 +532,17 @@ $("call").onclick = () =>
     const raw = $<HTMLInputElement>("target").value.trim();
     if (!isAddress(raw)) throw new Error("Enter the address of a token, contract or wallet on BNB Chain.");
     const target = getAddress(raw);
+    // The same check was already sent and may be paid: finish that one instead of paying again.
+    const earlier = ownUnfinished(target);
+    if (earlier) return sendPaid(earlier.request);
+    const client = addr();
     const bytes = crypto.getRandomValues(new Uint8Array(32));
     const requestId = `0x${[...bytes].map((b) => b.toString(16).padStart(2, "0")).join("")}` as Hex;
     const message = `VeilTab call\ntab: ${getAddress(info!.tab)}\nrequest: ${requestId}\ntarget: ${target}\nservice: preflight`;
     await sendPaid(async () => {
       say("call", injected ? "Confirm the signature in your wallet." : "Signing the request…", "wait");
       const signature = await walletClient!.signMessage({ account: account as never, message });
-      return { client: addr(), target, requestId, signature, service: "preflight" };
+      return { client, target, requestId, signature, service: "preflight" };
     });
   });
 
@@ -538,16 +556,19 @@ async function sendPaid(request: PaidRequest | (() => Promise<PaidRequest>)) {
     const signed = typeof request === "function" ? await request() : request;
     const started = performance.now(); // the time you took to confirm is not the agent's
     say("call", "Request sent. Most of the wait is Zama decrypting the outcome.", "wait");
+    // Kept before it is sent, so that a reload or a lost connection cannot lose a call that was charged.
+    if (typeof request === "function") keep(signed, false);
     const { status, body } = await paidCall("/veiltab/call", signed, (stage) => stages.enter(stage));
     const held = typeof request === "function" && (status === 429 || status === 503) && body.code !== "decryption_pending";
     outcome = status === 200 ? "served" : status === 402 ? "refused" : held ? "uncharged" : "failed";
-    if (body.code === "decryption_pending") unfinished.set(signed);
-    else if (signed.requestId === unfinished.get()?.requestId && status !== 503) unfinished.set(null);
+    if (body.code === "decryption_pending") keep(signed, true);
+    else if ((status < 500 && status !== 429) || held) keep(signed, null);
     renderResult(outcome, status, performance.now() - started, body);
     say("call", outcome === "served" ? "Now press Decrypt my tab: only you can read what this cost." : "", "ok");
     setStep("call", outcome === "served" ? "done" : outcome === "failed" ? "error" : outcome);
   } finally {
     stages.finish(outcome);
+    if (!$("result").hasChildNodes()) showUnfinished();
     await showPublic().catch(() => {});
     void loadEvents();
   }
@@ -558,6 +579,7 @@ const sealed = (h: Hex) => (BigInt(h) === 0n ? `<span class="muted">none yet</sp
 async function showPublic() {
   if (!info || !account) return;
   const a = addr();
+  const at = session;
   const read = (fn: "creditOf" | "spentOf" | "lastChargeOk") => publicClient.readContract({ address: info!.tab, abi: tabAbi, functionName: fn, args: [a] });
   const [credit, spent, lastOk, count, held] = await Promise.all([
     read("creditOf"),
@@ -566,6 +588,7 @@ async function showPublic() {
     publicClient.readContract({ address: info.tab, abi: tabAbi, functionName: "chargeCount", args: [a] }),
     publicClient.readContract({ address: CUSDC, abi: cTokenAbi, functionName: "confidentialBalanceOf", args: [a] }),
   ]);
+  if (at !== session) return;
   hasTab = BigInt(credit) !== 0n;
   $("pub-credit").innerHTML = sealed(credit);
   $("pub-spent").innerHTML = sealed(spent);
@@ -584,6 +607,7 @@ $("decrypt").onclick = () =>
   busy("decrypt", "tab", async () => {
     needWallet();
     const a = addr();
+    const at = session;
     const handles = await Promise.all(
       (["creditOf", "spentOf", "lastChargeOk"] as const).map((fn) =>
         publicClient.readContract({ address: info!.tab, abi: tabAbi, functionName: fn, args: [a] }),
@@ -596,6 +620,7 @@ $("decrypt").onclick = () =>
     const entries: { encryptedValue: Hex; contractAddress: Address }[] = live.map((encryptedValue) => ({ encryptedValue, contractAddress: info!.tab }));
     if (BigInt(held) !== 0n) entries.push({ encryptedValue: held, contractAddress: CUSDC });
     const clear = (await sdk!.decryption.decryptValues(entries)) as Record<string, unknown>;
+    sameAccount(at);
     const fmt = (h: Hex) => (BigInt(h) === 0n ? "0" : `${formatUnits(BigInt(clear[h] as bigint), 6)} cUSDC`);
     const ok = BigInt(handles[2]) === 0n ? "n/a" : String(clear[handles[2]]);
     $("prv-credit").innerHTML = `<span class="clear">${fmt(handles[0])}</span>`;
@@ -610,6 +635,8 @@ $("decrypt").onclick = () =>
 $("close").onclick = () =>
   busy("close", "close", async () => {
     needWallet();
+    const credit = await publicClient.readContract({ address: info!.tab, abi: tabAbi, functionName: "creditOf", args: [addr()] });
+    if (BigInt(credit) === 0n) throw new Error("This wallet has never put money in this tab, so there is nothing to take back.");
     say("close", injected ? "Confirm the transaction in your wallet." : "Waiting for the transaction…", "wait");
     const h = await send(info!.tab, tabAbi, "closeTab", []);
     say("close", `Tab closed. The remaining credit is back in your wallet as cUSDC: ${tx(h)}. Decrypt your tab to see the balance.`, "ok");

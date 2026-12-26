@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -60,7 +60,7 @@ async function setup(over: Partial<Policy> = {}, credit = 500_000n) {
   const fetch = async (url: string, init?: RequestInit) => {
     const body = JSON.parse(String(init!.body)) as Record<string, string>;
     world.sent.push({ url, body });
-    const id = body.requestId as Hex;
+    const id = (body.requestId ?? body.nonce) as Hex;
     const price = world.greedy ? world.credit : world.price;
     const covered = price <= world.credit;
     if (!world.charged.has(id) && covered) {
@@ -195,6 +195,26 @@ test("a call that failed after the charge is finished later and not paid twice",
   assert.deepEqual(home.lines<{ event: string }>(LOG_FILE).map((l) => l.event), ["attempt", "failed", "attempt", "paid", "attempt", "paid"]);
 });
 
+test("a paid call that used up the last credit can still be finished", async () => {
+  const { world, pay } = await setup({}, 50_000n);
+  world.fail = 2;
+  assert.match((await pay({ address: target(1) })).text, /CALL_FAILED/);
+  assert.equal(world.credit, 0n);
+  assert.equal((await pay({ address: target(1) })).error, false);
+  assert.equal(world.spent, 50_000n);
+});
+
+test("finishing an earlier call never uses a higher price than the owner allows now", async () => {
+  const seller = { id: "7", name: "Reports", api: "https://seller.test/veiltab", protocol: "veiltab/2" as const, tab: TAB, agent: EVIL, job: "$address" };
+  const s = await setup({ maxPrice: "400000", sellers: [seller] });
+  s.world.fail = 2;
+  assert.match((await s.pay({ address: target(1) })).text, /CALL_FAILED/);
+  s.home.write(POLICY_FILE, { ...s.policy, maxPrice: "60000" });
+  await s.pay({ address: target(1) });
+  assert.deepEqual(s.world.sent.map((c) => c.body.maxPrice), ["400000", "400000", "60000"]);
+  assert.equal(new Set(s.world.sent.map((c) => c.body.nonce)).size, 1);
+});
+
 test("refuses a key file others can open, a swapped key and a damaged policy", async () => {
   const { home, policy, world, pay } = await setup();
   chmodSync(policy.keyFile, 0o644);
@@ -205,6 +225,30 @@ test("refuses a key file others can open, a swapped key and a damaged policy", a
   home.write(POLICY_FILE, { ...policy, extra: true });
   assert.throws(() => loadPolicy(home), { code: "PAY_DISABLED" });
   assert.equal(world.sent.length, 0);
+});
+
+test("takes a key the way MetaMask exports it, without 0x", () => {
+  const dir = mkdtempSync(join(tmpdir(), "veiltab-key-"));
+  for (const text of [KEY, KEY.slice(2), `KEY=${KEY.slice(2)}\n`]) {
+    writeFileSync(join(dir, "key"), text, { mode: 0o600 });
+    assert.equal(readKey(join(dir, "key")).address, buyer.address);
+  }
+  writeFileSync(join(dir, "key"), `${KEY}ab`, { mode: 0o600 });
+  assert.throws(() => readKey(join(dir, "key")), { code: "KEY_FILE" });
+});
+
+test("a call that runs long keeps its lock", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const home = openHome(mkdtempSync(join(tmpdir(), "veiltab-lock-")));
+  const lock = join(home.dir, "pay.lock");
+  let done = () => {};
+  const running = home.exclusive(() => new Promise<void>((r) => (done = r)));
+  utimesSync(lock, 0, 0);
+  t.mock.timers.tick(60_000);
+  assert.ok(Date.now() - statSync(lock).mtimeMs < 10_000);
+  done();
+  await running;
+  assert.equal(existsSync(lock), false);
 });
 
 test("the chosen address only lands where the owner put the slot", () => {

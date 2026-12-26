@@ -48,7 +48,7 @@
 
           <section id="architecture">
             <h2>Architecture</h2>
-            <p>There are three parties and one coprocessor. The agent cannot read a client's balance, and a client cannot read the agent's revenue. The client does trust the agent not to charge more than agreed, up to the credit on its tab. The contract enforces the rules on ciphertexts, and Zama's relayer and threshold KMS release a cleartext only to an address that the contract's access list allows.</p>
+            <p>There are three parties and one coprocessor. The agent cannot read a client's balance, though a refused charge tells it that the balance is below that price, and a client cannot read the agent's revenue. The client does trust the agent not to charge more than agreed, up to the credit on its tab. The contract enforces the rules on ciphertexts, and Zama's relayer and threshold KMS release a cleartext only to an address that the contract's access list allows.</p>
             <div class="arch scroll-x" data-live tabindex="0" role="img" aria-label="Architecture: the client sends a signed request to the VeilTab agent. The client deposits an encrypted amount into the VeilTab contract on BSC testnet, and the agent charges it with an encrypted price. Decryption goes through the Zama relayer and KMS and is gated by the contract's access list.">
               <svg viewBox="0 0 760 344" width="100%" aria-hidden="true">
                 <defs>
@@ -106,7 +106,7 @@
               <li><b>Request.</b> The client signs <code>VeilTab call · tab · requestId · target</code> and posts it to the agent.</li>
               <li><b>Charge.</b> The agent looks up the client's private rate, encrypts it and calls <code>charge(client, price, proof, requestId)</code>. The contract computes <code>ok = price ≤ credit</code>, then <code>debit = select(ok, price, 0)</code>.</li>
               <li><b>Decide.</b> The agent decrypts only <code>ok</code> from the <code>Charged</code> event through the relayer. It starts the job right away to save time and holds the result back until then. True: it returns the result. False: HTTP 402, nothing deducted.</li>
-              <li><b>Settle.</b> The agent withdraws encrypted revenue in cUSDC whenever it likes. The client can call <code>closeTab()</code> for a refund of whatever is left.</li>
+              <li><b>Settle.</b> The agent withdraws encrypted revenue in cUSDC whenever it likes. The client can call <code>closeTab()</code> for a refund of whatever is left. Both depend on cUSDC, Zama's token: <a href="./security.html#trust">what you rely on</a>.</li>
             </ol>
             <p>The charge takes about a second. Most of the rest is Zama's testnet decrypting one yes or no, which takes longer on some days. The decryption took 5 to 16 seconds in our December runs. A new client's first call can also wait about 20 seconds while the agent encrypts its price. The <a href="./demo.html#latency">recorded run</a> times every step.</p>
           </section>

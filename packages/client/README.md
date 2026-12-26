@@ -23,7 +23,7 @@ process.exit();
 
 The key needs a little tBNB for gas. The client mints the test USDC.
 
-- **Find a seller** by ERC-8004 id, by its tab in the public directory (`listSellers()`), or by URL. The client checks on-chain that the tab belongs to the agent and uses cUSDC.
+- **Find a seller** by ERC-8004 id, by its tab in the public directory (`listSellers()`), or by URL. The client checks on-chain that the tab belongs to the agent and uses cUSDC. It only funds a contract whose code is an unmodified VeilTab, because any other could take all the cUSDC in your wallet.
 - **Budget.** The credit on the tabs you use plus what this client deposits never goes above `budget`.
 - **Paid at most once.** After a lost connection or a failed job, `tab.resume(error.request)` finishes the same purchase.
 - **Quotes and highest price** work with `veiltab/2` sellers, those built with `@veiltab/seller`. The first VeilTab agent speaks `veiltab/1` and has neither.

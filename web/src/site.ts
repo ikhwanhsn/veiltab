@@ -52,7 +52,7 @@ function statement() {
   const notes: Record<string, string> = {
     public: note.textContent ?? "",
     client: "The client decrypts its own credit and spend with an EIP-712 permit and learns whether each charge was covered. It cannot decrypt the price handle or the agent's revenue.",
-    agent: "The agent knows the prices it set and decrypts one yes or no per charge. It can read what this client has spent in total, but not how much credit the client has left.",
+    agent: "The agent knows the prices it set and decrypts one yes or no per charge. It can read what this client has spent in total, but not how much credit the client has left. A refused charge tells it only that the credit is below that price.",
     auditor: "An auditor opens nothing here, not even the running revenue: its change after one charge would be that client's price. It gets one total per closed period, and only if at least three clients paid.",
   };
   const set = (who: string) => {
@@ -98,7 +98,7 @@ function board() {
   const text: Record<string, string> = {
     public: line.textContent ?? "",
     client: "A client reads its own credit and spend, and whether each charge was covered. That tells it its own price. It never sees another client's.",
-    agent: "The agent knows the prices it set and what each client has spent. It cannot see how much credit a client has left.",
+    agent: "The agent knows the prices it set and what each client has spent. It cannot see how much credit a client has left, only that it is below the price when a charge is refused.",
     auditor: "An auditor gets one number per closed period: the total. Never a single price, spend or balance.",
   };
   const set = (who: string) => {

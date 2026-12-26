@@ -1,6 +1,7 @@
 import { type Json, PROTOCOL } from "@veiltab/seller/protocol";
-import { IDENTITY_REGISTRY, type Listing, readListings, registryAbi } from "@veiltab/seller/registry";
+import { IDENTITY_REGISTRY, type Listing, readListings } from "@veiltab/seller/registry";
 import { type Address, getAddress, isAddress, isAddressEqual, type PublicClient } from "viem";
+import { isVeilTabCode } from "./code.js";
 import { CUSDC, DEFAULT_AGENT_ID, identityAbi, tabAbi } from "./chain.js";
 import { VeilTabError } from "./errors.js";
 
@@ -20,8 +21,8 @@ export interface Seller {
   /** Its id in the ERC-8004 registry, when it was found there. */
   agentId?: bigint;
   /**
-   * True when the VeilTab directory deployed this tab, so its code is an unmodified VeilTab. False when unknown: such a
-   * contract could be written to misuse the hour in which it may pull cUSDC from your wallet, so fund it with care.
+   * True when the tab's on-chain code is an unmodified VeilTab. Any other contract could take all the cUSDC in your
+   * wallet during the hour in which it may pull from it, so `fund()` refuses it.
    */
   codeVerified: boolean;
 }
@@ -150,10 +151,6 @@ export async function findSeller(publicClient: PublicClient, fetch: Fetch, direc
     service: String(info.service ?? ""),
     ...(info.exampleJob !== undefined && { exampleJob: info.exampleJob as Json }),
     ...(agentId !== undefined && { agentId }),
-    codeVerified: listing?.createdHere ?? (await createdByDirectory(publicClient, directory, tab)),
+    codeVerified: await isVeilTabCode(publicClient, tab),
   };
-}
-
-async function createdByDirectory(publicClient: PublicClient, directory: Address, tab: Address): Promise<boolean> {
-  return publicClient.readContract({ address: directory, abi: registryAbi, functionName: "createdHere", args: [tab] }).catch(() => false);
 }

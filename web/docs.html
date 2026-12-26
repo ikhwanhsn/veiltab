@@ -88,7 +88,7 @@
                 <tr><th scope="row">Tab</th><td>A client's prepaid balance with one seller, held by the seller's VeilTab contract.</td></tr>
                 <tr><th scope="row">cUSDC</th><td>Test USDC in confidential form: an ERC-7984 token whose balances and transfers are encrypted.</td></tr>
                 <tr><th scope="row">Shield</th><td>Turn public test USDC into cUSDC. The amount is public.</td></tr>
-                <tr><th scope="row">Credit</th><td>What is left on a tab. Only the client can decrypt it.</td></tr>
+                <tr><th scope="row">Credit</th><td>What is left on a tab. Only the client can decrypt it. A refused charge tells the seller that it is below that price.</td></tr>
                 <tr><th scope="row">Handle</th><td>The public pointer to an encrypted value. It says nothing about the amount.</td></tr>
                 <tr><th scope="row">Read permit</th><td>A signature that lets its holder decrypt your values until it expires. It cannot spend.</td></tr>
               </tbody>

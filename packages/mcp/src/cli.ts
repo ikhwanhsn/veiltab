@@ -14,7 +14,7 @@ import { parseArgs } from "node:util";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { type Address, createReader, DEFAULT_AGENT_ID, formatAmount, grantReadPermit, type Hex, type Job, type LocalAccount, privateKeyToAccount, type Seller, type SellerRef, toUnits, VeilTabError } from "@veiltab/client";
 import { openHome } from "./home.js";
-import { ADDRESS_SLOT, loadPolicy, LOG_FILE, type Policy, POLICY_FILE, readKey, registerPay } from "./pay.js";
+import { ADDRESS_SLOT, findKey, loadPolicy, LOG_FILE, type Policy, POLICY_FILE, readKey, registerPay } from "./pay.js";
 import { createServer, quote } from "./server.js";
 
 const USAGE = `usage:
@@ -46,9 +46,9 @@ const rpcUrl = process.env.VEILTAB_RPC_URL;
 
 function ownerKey(): Hex {
   const text = values["key-file"] ? readFileSync(values["key-file"], "utf8") : (process.env.BUYER_PRIVATE_KEY ?? "");
-  const key = /0x[0-9a-fA-F]{64}(?![0-9a-fA-F])/.exec(text)?.[0];
+  const key = findKey(text);
   if (!key) throw new Error("no private key found: set BUYER_PRIVATE_KEY or pass --key-file, never the key itself as an argument");
-  return key as Hex;
+  return key;
 }
 
 const directory = process.env.VEILTAB_DIRECTORY as Address | undefined;

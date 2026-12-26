@@ -26,13 +26,13 @@
             <table class="deflist">
               <thead><tr><th scope="col">Value</th><th scope="col">Who can decrypt it</th></tr></thead>
               <tbody>
-                <tr><th scope="row">Each client's tab credit</th><td>Only that client.</td></tr>
+                <tr><th scope="row">Each client's tab credit</th><td>Only that client. The agent can still narrow it down: a refused charge costs the client nothing and tells the agent that the credit is below that price. Each try adds to the client's public charge count.</td></tr>
                 <tr><th scope="row">The price of every call, including per-client negotiated rates</th><td>Only the agent, which sets it. Prices never reach the chain in clear. A client can work out its own price from its spend.</td></tr>
                 <tr><th scope="row">Each client's total spend</th><td>The client and the agent.</td></tr>
                 <tr><th scope="row">Whether a given charge was covered</th><td>The client and the agent.</td></tr>
                 <tr><th scope="row">The agent's revenue, unwithdrawn and lifetime</th><td>Only the agent.</td></tr>
                 <tr><th scope="row">The revenue of a closed reporting period</th><td>The agent, and the auditor appointed when it was closed, if at least three clients paid in it. Try it on the <a href="./auditor.html">auditor view</a>.</td></tr>
-                <tr><th scope="row">Deposit, payout and refund amounts</th><td>Sender and receiver. These are ERC-7984 transfers. Shielding public USDC into cUSDC beforehand, and unshielding it afterwards, are in clear.</td></tr>
+                <tr><th scope="row">Deposit, payout and refund amounts</th><td>Sender and receiver, unless the owner of cUSDC <a href="#trust">lets others read them</a>. These are ERC-7984 transfers. Shielding public USDC into cUSDC beforehand, and unshielding it afterwards, are in clear.</td></tr>
               </tbody>
             </table>
           </div>
@@ -103,6 +103,7 @@
               <li>Zama's threshold KMS releases cleartexts only to addresses on a handle's ACL; no single operator can decrypt.</li>
               <li><b>The agent charges what it agreed to.</b> The contract checks neither the client's signature nor the price, so a dishonest agent could charge up to the credit on a tab. The client sees that in its own spend and can close the tab. Deposit only what you are ready to spend.</li>
               <li><b>The seller's own code respects the highest price.</b> The seller package never charges above the price a client set. The contract doesn't know that price, so an agent running other code can ignore it.</li>
+              <li><b>The owner of cUSDC leaves it alone.</b> Deposits, refunds and payouts depend on it: cUSDC is Zama's contract, not ours, and its owner can upgrade it, have it paused or block an address. The owner can also let others read cUSDC balances and transfer amounts. On 26 Dec 2026 it was not paused, and nobody had that access.</li>
               <li><b>The agent delivers.</b> Like any service, delivery is off-chain. The client sees every charge and can close the tab.</li>
               <li><b>A directory listing is not a recommendation.</b> It doesn't prove who runs an agent or that it is honest.</li>
               <li>The agent keeps its private price book secret. Prices never reach the chain in clear.</li>

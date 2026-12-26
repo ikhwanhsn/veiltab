@@ -5,7 +5,7 @@ import { web } from "@zama-fhe/sdk/web";
 import { type Account, type Address, createPublicClient, createWalletClient, custom, type Hex, http, type WalletClient } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "../chain.js";
-import { connectAccount, injectedWallet, RPC } from "../wallet";
+import { confirmed, connectAccount, injectedWallet, RPC } from "../wallet";
 
 const KEY_SLOT = "veiltab-test-seller";
 
@@ -32,9 +32,7 @@ function session(wallet: WalletClient, account: Account | Address, kind: Session
       // Simulated first, so that a refusal by the contract is reported by name and costs no gas.
       await publicClient.simulateContract(call);
       const hash = await wallet.writeContract({ ...(call as object), chain: bscTestnet } as never);
-      const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      if (receipt.status !== "success") throw new Error(`${functionName} reverted`);
-      return hash;
+      return confirmed(publicClient, hash, functionName);
     },
   };
 }

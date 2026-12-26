@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Address, PermitStorage } from "@veiltab/client";
@@ -99,9 +99,18 @@ export function openHome(dir = resolve(process.env.VEILTAB_HOME ?? join(homedir(
           await new Promise((r) => setTimeout(r, 200));
         }
       }
+      // A call can outlast the limit when decryption is slow. While it runs, the lock stays fresh, so nobody takes it for abandoned.
+      const alive = setInterval(() => {
+        try {
+          utimesSync(lock, new Date(), new Date());
+        } catch {
+          // The folder was removed by hand.
+        }
+      }, LOCK_STALE_MS / 5);
       try {
         return await fn();
       } finally {
+        clearInterval(alive);
         rmSync(lock, { recursive: true, force: true });
       }
     },

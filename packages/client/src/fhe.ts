@@ -44,7 +44,8 @@ export function zama(
 }
 
 const names = (e: unknown): string[] => (e instanceof Error ? [e.name, ...names(e.cause)] : []);
-const needsPerson = (e: unknown) => names(e).some((n) => /^(Signing|Signer|Wallet|UserRejected)/.test(n));
+/** Whether a wallet refused to sign, so that nothing was signed or sent. */
+export const needsPerson = (e: unknown) => names(e).some((n) => /^(Signing|Signer|Wallet|UserRejected)/.test(n));
 
 /** Handles written a moment ago take a few seconds to reach the key service, so failed decryptions are tried again. */
 export async function decrypt(sdk: ZamaSDK, contractAddress: Address, handles: Hex[], tries = 15): Promise<Record<Hex, unknown>> {

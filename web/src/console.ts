@@ -3,6 +3,7 @@ import "./auditor.css";
 import "./console.css";
 import { checkEndpoint, NO_IDENTITY, registryAbi, veilTabAbi } from "@veiltab/seller/registry";
 import { type Address, BaseError, ContractFunctionRevertedError, formatEther, formatUnits, getAddress, type Hex, isAddress, isAddressEqual, parseEther, parseEventLogs, zeroAddress } from "viem";
+import live from "../../shared/deployments/bsc-testnet.json";
 import registryRecord from "../../shared/deployments/bsc-testnet-registry.json";
 import { type Clear, decrypt, findClients, read } from "./seller/tabdata";
 import { $, addressLink, day, esc, kv, sealed, short, txLink } from "./seller/ui";
@@ -10,6 +11,7 @@ import { connectBrowserWallet, connectTestKey, hasBrowserWallet, publicClient, t
 import { FAUCET, walletProblem } from "./wallet";
 
 const REGISTRY = getAddress(registryRecord.registry);
+const CUSDC = getAddress(live.token);
 const LISTING_TTL_DAYS = 90;
 const MAX_REPORTS = 12;
 
@@ -197,7 +199,11 @@ function end(why: string) {
 $("connect-injected").onclick = () =>
   busy("connect-injected", "wallet", async () => {
     say("wallet", "Your wallet asks for up to two approvals: BSC testnet first, then your account.", "wait");
-    await start(await connectBrowserWallet(() => end("Your wallet changed its account or network. Connect again to continue.")));
+    let mine: Session | null = null;
+    mine = await connectBrowserWallet(() => {
+      if (me === mine) end("Your wallet changed its account or network. Connect again to continue.");
+    });
+    await start(mine);
   });
 $("connect-test").onclick = () => busy("connect-test", "wallet", () => start(connectTestKey()));
 $("wallet-refresh").onclick = () => busy("wallet-refresh", "wallet", showGas);
@@ -228,10 +234,22 @@ async function openTab(address: Address) {
   clients = [];
   clear = new Map();
   for (const s of ["list", "audit", "payout", "books", "serve"] as const) say(s, "");
+  for (const id of ["list-name", "list-endpoint", "list-id"]) $<HTMLInputElement>(id).value = "";
   await loadState();
   $("step-tab").dataset.state = "done";
   say("tab", `Tab ${addressLink(address)} is open. Everything on this page refers to it.`, "ok");
   void loadClients();
+}
+
+/** Reads the tab again after a transaction. That can fail while the transaction is done, so it must not look like a failure of it. */
+async function reload(): Promise<string> {
+  try {
+    await loadState();
+    return "";
+  } catch (e) {
+    console.error(e);
+    return " The transaction is done, but this page could not read the new state yet. Press Refresh in your books.";
+  }
 }
 
 async function loadState() {
@@ -277,9 +295,19 @@ $("create-tab").onclick = () =>
     say("tab", "Creating your tab. This is one transaction.", "wait");
     const period = BigInt(document.querySelector<HTMLInputElement>('input[name="period"]:checked')!.value);
     const hash = await w.send(REGISTRY, registryAbi, "createTab", [period]);
-    const { logs } = await publicClient.getTransactionReceipt({ hash });
+    const { logs } = await publicClient.waitForTransactionReceipt({ hash });
     const [created] = parseEventLogs({ abi: registryAbi, logs, eventName: "TabCreated" });
-    await loadTabs(created!.args.tab);
+    const at = created!.args.tab;
+    // The node that answers next may not have the new contract yet.
+    for (let i = 1; ; i++) {
+      try {
+        await loadTabs(at);
+        break;
+      } catch (e) {
+        if (i === 5) throw new Error(`Your tab ${at} was created, but this page could not read it yet. Do not create another: reload the page.`, { cause: e });
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
     say("tab", `Tab created: ${txLink(hash)}. Next, start your server with it.`, "ok");
   });
 
@@ -315,9 +343,9 @@ $("list").onclick = () =>
     say("list", "Checking your endpoint, then sending one transaction.", "wait");
     const check = endpoint.startsWith("https://") ? await checkEndpoint({ endpoint, tab: at, agent: wallet().address }) : null;
     const hash = await wallet().send(REGISTRY, registryAbi, "list", [at, name, endpoint, id ? BigInt(id) : NO_IDENTITY]);
-    await loadState();
+    const note = await reload();
     const warning = check?.state === "confirmed" ? "" : ` The directory will show it as unconfirmed, because ${esc(check?.reason ?? "the endpoint was not checked")}.`;
-    say("list", `Listed for ${LISTING_TTL_DAYS} days: ${txLink(hash)}. <a href="./agents.html">See the directory</a>.${warning}`, warning ? "wait" : "ok");
+    say("list", `Listed for ${LISTING_TTL_DAYS} days: ${txLink(hash)}. <a href="./agents.html">See the directory</a>.${warning}${note}`, warning ? "wait" : "ok");
   });
 for (const [id, action, done] of [
   ["renew", "renew", "Listing renewed"],
@@ -326,8 +354,8 @@ for (const [id, action, done] of [
   $(id).onclick = () =>
     busy(id, "list", async () => {
       const hash = await wallet().send(REGISTRY, registryAbi, action, [chosen().tab]);
-      await loadState();
-      say("list", `${done}: ${txLink(hash)}.`, "ok");
+      const note = await reload();
+      say("list", `${done}: ${txLink(hash)}.${note}`, "ok");
     });
 
 // ---------- 5. auditor and reports ----------
@@ -337,8 +365,8 @@ $("set-auditor").onclick = () =>
     const auditor = addressField("auditor", "the auditor");
     if (isAddressEqual(auditor, wallet().address)) throw new Error("The agent can already read everything an auditor gets. Enter another address.");
     const hash = await wallet().send(chosen().tab, veilTabAbi, "setAuditor", [auditor]);
-    await loadState();
-    say("audit", `Auditor appointed: ${txLink(hash)}. It gets the total of each period you close from now on, and nothing before.`, "ok");
+    const note = await reload();
+    say("audit", `Auditor appointed: ${txLink(hash)}. It gets the total of each period you close from now on, and nothing before.${note}`, "ok");
   });
 
 $("close-period").onclick = () =>
@@ -351,8 +379,8 @@ $("close-period").onclick = () =>
       throw new Error(`${paid} of ${s.minClients} clients have paid in this period. Closing it now would report zero, so it stays open. Nothing was sent.`);
     }
     const hash = await wallet().send(at, veilTabAbi, "closePeriod", []);
-    await loadState();
-    say("audit", `Period closed: ${txLink(hash)}. The auditor can now decrypt its total.`, "ok");
+    const note = await reload();
+    say("audit", `Period closed: ${txLink(hash)}. The auditor can now decrypt its total.${note}`, "ok");
   });
 
 // ---------- 6. payout ----------
@@ -360,9 +388,10 @@ $("close-period").onclick = () =>
 $("withdraw").onclick = () =>
   busy("withdraw", "payout", async () => {
     const to = field("payout-to") ? addressField("payout-to", "the receiver") : wallet().address;
+    if ([chosen().tab, REGISTRY, CUSDC].some((contract) => isAddressEqual(contract, to))) throw new Error("That is a VeilTab or cUSDC contract. Revenue sent there could never be taken out again. Enter a wallet.");
     const hash = await wallet().send(chosen().tab, veilTabAbi, "withdrawRevenue", [to]);
-    await loadState();
-    say("payout", `Paid out to ${addressLink(to)}: ${txLink(hash)}. Only you and the receiver can read the amount.`, "ok");
+    const note = await reload();
+    say("payout", `Paid out to ${addressLink(to)}: ${txLink(hash)}. Only you and the receiver can read the amount.${note}`, "ok");
   });
 
 // ---------- books ----------

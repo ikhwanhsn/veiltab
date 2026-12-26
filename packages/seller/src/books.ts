@@ -22,7 +22,7 @@ export class Books {
     return { unpaid: BigInt(unpaid ?? 0n), lifetime: BigInt(lifetime ?? 0n) };
   }
 
-  /** What one client has spent in total. The agent cannot read how much credit a client has left. */
+  /** What one client has spent in total. The agent cannot read how much credit a client has left, only that a refused charge was above it. */
   async spentBy(client: Address): Promise<bigint> {
     const [spent] = await this.tab.decrypt([await this.tab.read("spentOf", client)]);
     return BigInt(spent ?? 0n);
