@@ -168,6 +168,8 @@ export function controlFindings(c: Control): Finding[] {
     }
   } else if (c.ownerType === "wallet") {
     out.push({ id: "owner_wallet", level: "caution", title: "One wallet owns this contract", detail: "None of the owner functions this check knows by name were found, but the owner may have others. Read the source code to see what it can do." });
+  } else if (c.ownerType === "contract") {
+    out.push({ id: "owner_contract", level: "info", title: "Another contract owns this one", detail: "None of the owner functions this check knows by name were found, but the owner may have others. Who controls the owning contract was not checked." });
   }
   return out;
 }

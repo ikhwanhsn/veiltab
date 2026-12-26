@@ -81,6 +81,7 @@ test("what could not be found out is never a proceed", () => {
   assert.equal(level({ powers, ownerType: "renounced", roleBased: true }), "review");
   assert.equal(level({ powers, ownerType: "contract" }), "proceed");
   assert.equal(level({ ownerType: "wallet" }), "review");
+  assert.equal(controlFindings({ ...none, ownerType: "contract" })[0]?.id, "owner_contract");
   assert.equal(level({ upgradeable: true }), "review");
   assert.equal(level({ upgradeable: true, upgradeAdminType: "renounced" }), "proceed");
   assert.equal(level({ unknownProxy: true }), "review");
