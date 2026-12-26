@@ -183,7 +183,7 @@ function mount(root: HTMLElement) {
         moveFocus(part("msg"), receipt);
         return;
       }
-      if (earlier && status !== 503) unfinished.set(null);
+      if (earlier && status < 500) unfinished.set(null);
       if (body.code) {
         await load().catch(() => {});
         await fallBack(body.code === "visitor_limit" ? `${esc(body.error)} You can make another in about ${Math.ceil(body.retryAfterSeconds / 60)} min.` : (reason(body.code) ?? esc(body.error)), receipt);
