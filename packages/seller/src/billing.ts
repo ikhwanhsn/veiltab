@@ -123,25 +123,22 @@ export class Billing<Job> {
     };
 
     const { charge, resumed, decided } = await this.charge(requestId, purchase, onStage, () => lap("encrypt"));
-    lap("charge");
-    onStage({ stage: "decrypting", chargeTx: charge.txHash });
-    // Only a new charge moves the count. A paid request can be fetched again for free, and must not wipe refusals.
-    const covered = await this.tab
-      .wasCovered(charge.okHandle)
-      .then(
-        (covered) => {
-          if (!resumed && covered) this.refusals.delete(purchase.client);
-          if (!resumed && !covered) this.refused(purchase.client);
-          return covered;
-        },
-        (e) => {
-          console.error("[veiltab] the outcome of a charge could not be decrypted", e);
-          // Not knowing the outcome is no reason to keep charging, so it counts like a refusal.
-          if (!resumed) this.refused(purchase.client);
-          throw new BillingError(500, "charge_failed", "The outcome of the charge could not be read. Send the same request again; it is never charged twice.", { requestId, chargeTx: charge.txHash });
-        },
-      )
-      .finally(decided);
+    let covered: boolean;
+    try {
+      lap("charge");
+      onStage({ stage: "decrypting", chargeTx: charge.txHash });
+      covered = await this.tab.wasCovered(charge.okHandle).catch((e) => {
+        console.error("[veiltab] the outcome of a charge could not be decrypted", e);
+        // Not knowing the outcome is no reason to keep charging, so it counts like a refusal.
+        if (!resumed) this.refused(purchase.client);
+        throw new BillingError(500, "charge_failed", "The outcome of the charge could not be read. Send the same request again; it is never charged twice.", { requestId, chargeTx: charge.txHash });
+      });
+      // Only a new charge moves the count. A paid request can be fetched again for free, and must not wipe refusals.
+      if (!resumed && covered) this.refusals.delete(purchase.client);
+      if (!resumed && !covered) this.refused(purchase.client);
+    } finally {
+      decided();
+    }
     lap("decrypt");
     if (!covered) {
       throw new BillingError(402, "not_covered", "The tab cannot cover this call. Nothing was deducted. Deposit more, then buy again with a new nonce.", {
