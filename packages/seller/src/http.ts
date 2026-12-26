@@ -79,7 +79,7 @@ export function createHandler<Job>(o: HttpOptions<Job>) {
     const { body, job } = await checked<{ client: Address; job: Json; replyKey: Hex; expires: number; signature: Hex }>(
       req,
       (b) => isHex(b.replyKey) && size(b.replyKey) === 65,
-      (b) => quoteRequestMessage({ tab: o.tab.address, ...b }),
+      (b) => quoteRequestMessage({ ...b, tab: o.tab.address }),
     );
     const signed = await o.billing.quote(body.client, body.job, job);
     const sealed = await sealQuote(signed, body.replyKey).catch(() => {
@@ -122,7 +122,13 @@ export function createHandler<Job>(o: HttpOptions<Job>) {
 
   return function handler(req: Req, res: ServerResponse, next?: Next): void {
     const startedAt = Date.now();
-    const path = new URL(req.url ?? "/", "http://seller").pathname.replace(/\/+$/, "");
+    let path: string;
+    try {
+      path = new URL(req.url ?? "/", "http://seller").pathname.replace(/\/+$/, "");
+    } catch {
+      // A request line like `GET //` is not a URL. Thrown from here it would end a plain Node server.
+      return send(res, 400, { error: "The request path is malformed.", code: "bad_request" } satisfies ErrorBody);
+    }
     const route = path.startsWith(o.basePath) ? path.slice(o.basePath.length) : path;
     // Requests carry a signature and never a cookie, so any site may call.
     res.setHeader("access-control-allow-origin", "*");
