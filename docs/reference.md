@@ -288,7 +288,7 @@ Requirements: Node 22+, pnpm 10, `npm i -g @bnbagent/studio-cli` (bag 0.0.17).
 
 ```bash
 pnpm install                       # agent, client, web
-(cd contracts && npm install && npx hardhat test)   # 32 tests on the FHE mock
+(cd contracts && npm install && npx hardhat test)   # 41 tests on the FHE mock
 
 # agent wallet (encrypted keystore under .studio/, never committed)
 cd app/agent && bag wallet new --generate-password && bag wallet show

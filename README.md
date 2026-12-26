@@ -104,7 +104,7 @@ git clone https://github.com/ikhwanhsn/veiltab && cd veiltab && pnpm install
 pnpm --filter @veiltab/seller test
 ```
 
-179 automated tests run on every pull request.
+229 automated tests run on every pull request.
 
 | Folder | What |
 | --- | --- |
