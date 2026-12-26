@@ -162,7 +162,7 @@ export async function preflight(target: Address, client: PublicClient = mainnetC
   };
   const [token, control, trade] = await Promise.all([
     unlessGasBurned(readToken(client, target), null, burned),
-    readControl(client, target, code),
+    unlessGasBurned(readControl(client, target, code), UNREAD, burned),
     unlessGasBurned(readTrade(client, target, blockNumber), null, burned),
   ]);
   const source = await readSource(target, control, minimalProxyTarget(code));
@@ -237,6 +237,8 @@ async function accountType(client: PublicClient, address: Address | null): Promi
   const code = await client.getCode({ address });
   return code && !delegatedTo(code) ? "contract" : "wallet";
 }
+
+const UNREAD: Control = { owner: null, ownerType: "none", upgradeable: false, implementation: null, upgradeAdmin: null, upgradeAdminType: "none", powers: [], roleBased: false };
 
 async function readControl(client: PublicClient, address: Address, code: Hex): Promise<Control> {
   const slot = async (key: keyof typeof SLOT) => {
