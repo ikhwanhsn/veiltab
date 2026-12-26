@@ -57,12 +57,18 @@ export function loadPolicy(home: Home): Policy | null {
   return parsed.data;
 }
 
+/** The private key in a text, with or without 0x: MetaMask exports it without. */
+export const findKey = (text: string): Hex | null => {
+  const hex = /(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])/.exec(text)?.[0];
+  return hex ? `0x${hex}` : null;
+};
+
 /** The buyer's key, from a file that only its owner may open. */
 export function readKey(file: string): LocalAccount {
   if (process.platform !== "win32" && (statSync(file).mode & 0o077) !== 0) throw new ToolError("KEY_FILE", `other users can open ${file}; run chmod 600 on it`);
-  const key = /0x[0-9a-fA-F]{64}(?![0-9a-fA-F])/.exec(readFileSync(file, "utf8"))?.[0];
+  const key = findKey(readFileSync(file, "utf8"));
   if (!key) throw new ToolError("KEY_FILE", `${file} holds no private key`);
-  return privateKeyToAccount(key as Hex);
+  return privateKeyToAccount(key);
 }
 
 /** The same key, reduced to signing the call request of one purchase. Transactions and permits are refused. */

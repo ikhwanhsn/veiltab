@@ -351,6 +351,7 @@ $("wallet-forget").onclick = () =>
 
 $("wallet-refresh").onclick = () =>
   busy("wallet-refresh", "wallet", async () => {
+    if (msgEl("wallet").dataset.tone === "bad") say("wallet", "");
     await showWallet();
     setStep("wallet", "done");
     openNext();

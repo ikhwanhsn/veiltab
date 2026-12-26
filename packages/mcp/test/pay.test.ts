@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -225,6 +225,30 @@ test("refuses a key file others can open, a swapped key and a damaged policy", a
   home.write(POLICY_FILE, { ...policy, extra: true });
   assert.throws(() => loadPolicy(home), { code: "PAY_DISABLED" });
   assert.equal(world.sent.length, 0);
+});
+
+test("takes a key the way MetaMask exports it, without 0x", () => {
+  const dir = mkdtempSync(join(tmpdir(), "veiltab-key-"));
+  for (const text of [KEY, KEY.slice(2), `KEY=${KEY.slice(2)}\n`]) {
+    writeFileSync(join(dir, "key"), text, { mode: 0o600 });
+    assert.equal(readKey(join(dir, "key")).address, buyer.address);
+  }
+  writeFileSync(join(dir, "key"), `${KEY}ab`, { mode: 0o600 });
+  assert.throws(() => readKey(join(dir, "key")), { code: "KEY_FILE" });
+});
+
+test("a call that runs long keeps its lock", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const home = openHome(mkdtempSync(join(tmpdir(), "veiltab-lock-")));
+  const lock = join(home.dir, "pay.lock");
+  let done = () => {};
+  const running = home.exclusive(() => new Promise<void>((r) => (done = r)));
+  utimesSync(lock, 0, 0);
+  t.mock.timers.tick(60_000);
+  assert.ok(Date.now() - statSync(lock).mtimeMs < 10_000);
+  done();
+  await running;
+  assert.equal(existsSync(lock), false);
 });
 
 test("the chosen address only lands where the owner put the slot", () => {
