@@ -43,6 +43,9 @@ test("visitors are told apart by address, and IPv6 by /64", () => {
   assert.equal(from("203.0.113.7, 10.0.0.1"), "203.0.113.7");
   assert.equal(from("2001:db8:1:2:aaaa::1"), from("2001:db8:1:2:bbbb::9"));
   assert.notEqual(from("2001:db8:1:2::1"), from("2001:db8:1:3::1"));
+  assert.equal(from("2001:db8::aaaa:0:0:1"), from("2001:db8::bbbb:0:0:9"));
+  assert.equal(from("2001:db8::1"), from("2001:0DB8:0:0:1::"));
+  assert.equal(from("::ffff:203.0.113.7"), "203.0.113.7");
 });
 
 test("one visitor gets a fixed number of demo calls, and another visitor is not affected", async () => {
@@ -53,4 +56,26 @@ test("one visitor gets a fixed number of demo calls, and another visitor is not 
   assert.equal(refusal?.code, "visitor_limit");
   assert.ok(refusal!.retryAfter > 500 && refusal!.retryAfter <= 600);
   assert.equal(await from("198.51.100.2"), null);
+});
+
+test("a visitor who sends many demo calls at the same moment gets no more than one who waits", async () => {
+  const guard = new Guard({ tab: "0x02" } as never);
+  const out = await Promise.all(Array.from({ length: 30 }, () => guard.visitor({ headers: { "x-forwarded-for": "198.51.100.9" }, socket: {} } as never)));
+  assert.equal(out.filter((r) => r === null).length, LIMITS.trialPerVisitor);
+});
+
+test("a charge that is not in the log yet still counts after the log was read again, and only once when it is", async () => {
+  const [client, id] = ["0x55d398326f99059fF775485246999027B3197955", `0x${"01".repeat(32)}`] as const;
+  let mined: unknown[] = [];
+  const publicClient = { getBlockNumber: async () => 9_000n, getLogs: async () => mined, getBalance: async () => 10n ** 18n, getGasPrice: async () => 10n ** 8n };
+  const guard = new Guard({ tab: "0x03", abi: [], account: { address: client }, publicClient } as never);
+  assert.equal(await guard.reserve("direct", client, id, []), null);
+  const later = async () => {
+    Object.assign(guard, { log: null });
+    await new Promise((r) => setTimeout(r, 5));
+    return (await guard.usage(client, [])).byClient;
+  };
+  assert.equal(await later(), 1);
+  mined = [{ blockNumber: 9_000n, args: { client, requestId: id } }];
+  assert.equal(await later(), 1);
 });

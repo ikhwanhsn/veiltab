@@ -55,3 +55,8 @@ test("a new instance checks once whether decryption works, then no more", async 
   await a.recheck();
   assert.deepEqual(net.asked, ["0x5a"]);
 });
+
+test("an answer without a value is not taken for a no", async () => {
+  const answers = [undefined, true];
+  assert.equal(await new Decryption(async () => answers.shift(), async () => "0x5a", "test-delay:empty", 3_000, 2_000).read("0x01"), true);
+});

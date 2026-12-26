@@ -61,7 +61,8 @@ let entered: string | null = null;
 
 /** One request with the secret in its Authorization header. Exits with the agent's reason when refused. */
 export async function adminPost<T>(url: string, body: object): Promise<T> {
-  if (!/^https:|^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(url)) throw new Error("the admin secret is only sent over HTTPS");
+  const { protocol, hostname } = new URL(url);
+  if (protocol !== "https:" && !(protocol === "http:" && ["localhost", "127.0.0.1"].includes(hostname))) throw new Error("the admin secret is only sent over HTTPS");
   const secret = (entered ??= await readSecret("VEILTAB_ADMIN_SECRET (hidden): "));
   if (secret.length < 32) throw new Error("the admin secret must be at least 32 characters");
   const res = await fetch(url, {

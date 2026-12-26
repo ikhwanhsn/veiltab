@@ -19,6 +19,8 @@ export const LIMITS = {
   trialPerHour: 60,
   /** Demo calls one network address can make in TRIAL_WINDOW_S. */
   trialPerVisitor: 8,
+  /** How often one charged request can be sent again in TRIAL_WINDOW_S. Every time costs a decryption and the work. */
+  repeatsPerCharge: 20,
   /** Below this many affordable charges, other calls stop and only the demo keeps running. */
   directReserve: 40,
   /** Below this many, the demo stops too. */
@@ -42,7 +44,7 @@ export interface Usage {
   direct: number;
   trial: number;
 }
-export type Refusal = { status: 429 | 503; code: "client_limit" | "busy" | "visitor_limit" | "low_gas" | "not_set_up" | "decryption_delayed"; error: string; retryAfter: number };
+export type Refusal = { status: 429 | 503; code: "client_limit" | "busy" | "visitor_limit" | "low_gas" | "not_set_up" | "decryption_delayed" | "too_many_retries"; error: string; retryAfter: number };
 
 export const gasLevel = (chargesLeft: number): GasLevel => (chargesLeft < LIMITS.trialReserve ? "empty" : chargesLeft < LIMITS.warnBelow ? "low" : "ok");
 
@@ -66,6 +68,7 @@ interface ChargeLog {
   at: number;
   toBlock: bigint;
   clients: Address[];
+  ids: Set<Hex>;
   lastBlock: bigint | null;
 }
 
@@ -78,8 +81,10 @@ export class Guard {
   private logAt = 0;
   private gas: Promise<{ wei: bigint; chargesLeft: number }> | null = null;
   private gasAt = 0;
-  /** Charges sent from here that the cached log may not contain yet. */
-  private own: { client: Address; at: number }[] = [];
+  /** Charges let through here in the last minute. Those the log does not show yet count as well. */
+  private own: { client: Address; id: Hex; at: number }[] = [];
+  /** When each visitor called and each charged request was sent again, as this instance saw it. */
+  private readonly seen = new Map<string, number[]>();
 
   constructor(private readonly agent: Pick<VeilTabAgent, "publicClient" | "tab" | "abi" | "account">) {}
 
@@ -116,17 +121,49 @@ export class Guard {
     const toBlock = await this.agent.publicClient.getBlockNumber();
     const event = this.agent.abi.find((x) => x.type === "event" && x.name === "Charged");
     const logs = await this.agent.publicClient.getLogs({ address: this.agent.tab, event: event as never, fromBlock: toBlock > HOUR_BLOCKS ? toBlock - HOUR_BLOCKS : 0n, toBlock });
-    const charged = logs as unknown as { blockNumber: bigint; args: { client: Address } }[];
-    return { at, toBlock, clients: charged.map((l) => l.args.client), lastBlock: charged.at(-1)?.blockNumber ?? null };
+    const charged = logs as unknown as { blockNumber: bigint; args: { client: Address; requestId: Hex } }[];
+    return { at, toBlock, clients: charged.map((l) => l.args.client), ids: new Set(charged.map((l) => l.args.requestId)), lastBlock: charged.at(-1)?.blockNumber ?? null };
   }
 
-  note(client: Address) {
-    this.own = [...this.own.filter((c) => Date.now() - c.at < 60_000), { client, at: Date.now() }];
+  /**
+   * Whether this new charge fits, and if so it is counted at once. Nothing may wait between the two, or calls that arrive
+   * together would all see the same free place.
+   */
+  async reserve(lane: Lane, client: Address, id: Hex, trialClients: Address[]): Promise<Refusal | null> {
+    const [log, { chargesLeft }] = await Promise.all([this.charges(), this.gasLeft()]);
+    const refusal = admit(lane, this.count(client, trialClients, log, chargesLeft));
+    if (!refusal) this.own = [...this.own.filter((c) => Date.now() - c.at < 60_000 && c.id !== id), { client, id, at: Date.now() }];
+    return refusal;
+  }
+
+  /** The same charged request again: it costs no gas, but it does cost a decryption and the work. */
+  repeat(id: Hex): Refusal | null {
+    const calls = this.recent(id);
+    if (calls.length >= LIMITS.repeatsPerCharge) {
+      return { status: 503, code: "too_many_retries", error: "This request was sent again too often. It stays charged once; send it again later to get its result.", retryAfter: TRIAL_WINDOW_S };
+    }
+    this.mark(id, calls);
+    return null;
+  }
+
+  private recent(key: string): number[] {
+    return (this.seen.get(key) ?? []).filter((t) => Date.now() - t < TRIAL_WINDOW_S * 1000);
+  }
+
+  private mark(key: string, calls: number[]): number[] {
+    if (this.seen.size >= 5_000) for (const k of this.seen.keys()) if (this.recent(k).length === 0) this.seen.delete(k);
+    const now = [...calls, Date.now()];
+    this.seen.set(key, now);
+    return now;
   }
 
   async usage(client: Address | null, trialClients: Address[]): Promise<Usage> {
     const [log, { chargesLeft }] = await Promise.all([this.charges(), this.gasLeft()]);
-    const clients = [...log.clients, ...this.own.filter((c) => c.at > log.at).map((c) => c.client)];
+    return this.count(client, trialClients, log, chargesLeft);
+  }
+
+  private count(client: Address | null, trialClients: Address[], log: ChargeLog, chargesLeft: number): Usage {
+    const clients = [...log.clients, ...this.own.filter((c) => Date.now() - c.at < 60_000 && !log.ids.has(c.id)).map((c) => c.client)];
     const demo = new Set(trialClients);
     const trial = clients.filter((c) => demo.has(c)).length;
     return { chargesLeft, byClient: clients.filter((c) => c === client).length, trial, direct: clients.length - trial };
@@ -136,12 +173,14 @@ export class Guard {
   async visitor(req: Request): Promise<Refusal | null> {
     const key = `visitor:${createHash("sha256").update(`${this.agent.tab}|${visitorNetwork(req)}`).digest("hex").slice(0, 32)}`;
     const now = Date.now();
-    const calls = ((await recall<number[]>(key)) ?? []).filter((t) => now - t < TRIAL_WINDOW_S * 1000);
+    const shared = ((await recall<number[]>(key)) ?? []).filter((t) => now - t < TRIAL_WINDOW_S * 1000);
+    const here = this.recent(key);
+    const calls = shared.length > here.length ? shared : here;
     if (calls.length >= LIMITS.trialPerVisitor) {
       const retryAfter = Math.ceil((calls[0]! + TRIAL_WINDOW_S * 1000 - now) / 1000);
       return { status: 429, code: "visitor_limit", error: `You have made ${calls.length} demo calls in ten minutes, which is the limit. Nothing was charged.`, retryAfter };
     }
-    await remember(key, [...calls, now], TRIAL_WINDOW_S);
+    await remember(key, this.mark(key, calls), TRIAL_WINDOW_S);
     return null;
   }
 
@@ -170,5 +209,10 @@ const refusalKey = (client: Address, credit: Hex) => `refused:${client.toLowerCa
 export function visitorNetwork(req: Pick<Request, "headers" | "socket">): string {
   const forwarded = req.headers["x-vercel-forwarded-for"] ?? req.headers["x-forwarded-for"];
   const ip = String(Array.isArray(forwarded) ? forwarded[0] : (forwarded ?? req.socket.remoteAddress ?? "")).split(",")[0]!.trim();
-  return ip.includes(":") && !ip.startsWith("::ffff:") ? ip.split(":").slice(0, 4).join(":") : ip;
+  if (!ip.includes(":")) return ip;
+  const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (v4) return v4[1]!;
+  const [start, end = []] = ip.split("::").map((part) => part.split(":").filter(Boolean));
+  const groups = [...start!, ...Array<string>(Math.max(0, 8 - start!.length - end.length)).fill("0"), ...end];
+  return groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":");
 }
