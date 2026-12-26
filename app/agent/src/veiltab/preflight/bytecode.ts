@@ -63,6 +63,21 @@ export function powersIn(code: Hex): { powers: string[]; roleBased: boolean } {
   return { powers: [...powers], roleBased: selectors.has(GRANT_ROLE) };
 }
 
+/** Longest known proxies are about 2,100 bytes. Bigger contracts use the same instruction for libraries. */
+const PROXY_MAX_BYTES = 3_000;
+
+/** A small contract that can run another contract's code (DELEGATECALL), which is what a proxy is. */
+export function looksLikeProxy(code: Hex): boolean {
+  const bytes = code.slice(2);
+  if (bytes.length / 2 > PROXY_MAX_BYTES) return false;
+  for (let i = 0; i + 1 < bytes.length; i += 2) {
+    const op = parseInt(bytes.slice(i, i + 2), 16);
+    if (op === 0xf4) return true;
+    if (op >= 0x60 && op <= 0x7f) i += (op - 0x5f) * 2;
+  }
+  return false;
+}
+
 /** EIP-1167: a minimal proxy whose whole code forwards to one fixed address. */
 export function minimalProxyTarget(code: Hex): Address | null {
   const m = /^0x363d3d373d3d3d363d73([0-9a-f]{40})5af43d82803e903d91602b57fd5bf3/i.exec(code);

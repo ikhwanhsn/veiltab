@@ -1,6 +1,10 @@
+import { randomBytes } from "node:crypto";
 import {
   type Address,
+  BaseError,
   type BlockTag,
+  ContractFunctionRevertedError,
+  ContractFunctionZeroDataError,
   createPublicClient,
   decodeErrorResult,
   decodeFunctionResult,
@@ -14,11 +18,13 @@ import {
   parseAbi,
   parseEther,
   type PublicClient,
+  RawContractError,
+  toHex,
   zeroAddress,
 } from "viem";
 import { bsc } from "viem/chains";
-import { delegatedTo, minimalProxyTarget, powersIn } from "./bytecode.js";
-import { type AccountType, type Control, controlFindings, decide, type Decision, type Finding, type Trade, tradeFindings, walletFindings } from "./rules.js";
+import { delegatedTo, looksLikeProxy, minimalProxyTarget, powersIn } from "./bytecode.js";
+import { type AccountType, type Control, controlFindings, decide, type Decision, type Finding, type Source, sourceFinding, type Trade, tradeFindings, walletFindings } from "./rules.js";
 import { TRADE_PROBE_CODE } from "./tradeProbeCode.js";
 
 /**
@@ -27,8 +33,8 @@ import { TRADE_PROBE_CODE } from "./tradeProbeCode.js";
  */
 
 const TRADE_VALUE = parseEther("0.05");
-/** Unused address the trade probe runs at, inside eth_call. */
-const PROBE: Address = "0x5E11a81100000000000000000000000000009786";
+/** The trade probe runs at a new address from a new sender every time, or a token could treat the test better than its buyers. */
+const unused = (): Address => getAddress(toHex(randomBytes(20)));
 const DEAD: Address = "0x000000000000000000000000000000000000dEaD";
 const V2_FACTORY: Address = "0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73";
 const V2_ROUTER: Address = "0x10ED43C718714eb63d5aA57B78B54704E256024E";
@@ -57,6 +63,8 @@ const LP_LOCKS: Address[] = [
 /** Below this a pool counts as empty. */
 const MIN_POOL_USD = 50;
 const RECENT_BLOCKS = 5_000n;
+/** A node further behind than this would answer for a chain that no longer exists. */
+const MAX_BLOCK_AGE_S = 180;
 
 const SLOT = {
   implementation: "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
@@ -73,7 +81,7 @@ const tokenAbi = parseAbi([
   "function owner() view returns (address)",
   "function getOwner() view returns (address)",
 ]);
-const beaconAbi = parseAbi(["function implementation() view returns (address)"]);
+const beaconAbi = parseAbi(["function implementation() view returns (address)", "function owner() view returns (address)"]);
 const factoryAbi = parseAbi([
   "function getPair(address,address) view returns (address)",
   "function getPool(address,address,uint24) view returns (address)",
@@ -105,7 +113,7 @@ export interface PreflightReport {
   token?: { name: string; symbol: string; decimals: number; totalSupply: string };
   trade?: Trade | null;
   control?: Control;
-  source?: "verified on Sourcify" | "not on Sourcify" | "unknown";
+  source?: Source;
   wallet?: { transactionsSent: number; balanceBNB: string; runsCodeOf: Address | null };
   limits: string[];
 }
@@ -117,30 +125,52 @@ export function mainnetClient(): PublicClient {
   return shared;
 }
 
+/**
+ * What a contract refuses to answer says something about the contract. What the node could not answer does not, and taking
+ * the one for the other would turn a failing node into a clean report. So node errors are thrown.
+ */
+function contractSaidNo(e: unknown): null {
+  const cause = e instanceof BaseError ? e.walk((x) => x instanceof ContractFunctionRevertedError || x instanceof ContractFunctionZeroDataError || x instanceof RawContractError || /^(AbiDecoding|InvalidAddress|InvalidBytes|PositionOutOfBounds|IntegerOutOfRange|SizeOverflow|RecursiveReadLimit)/.test((x as Error).name)) : null;
+  if (cause) return null;
+  throw e;
+}
+
+type Answer<T> = { status: "success"; result: T; error?: undefined } | { status: "failure"; error: Error; result?: undefined };
+const answer = <T>(a: Answer<T>): T | null => (a.status === "success" ? a.result : contractSaidNo(a.error));
+
+/** A contract can burn all the gas a node allows. Asking again never helps, so that is a finding and not a failed check. */
+async function unlessGasBurned<T>(work: Promise<T>, otherwise: T, burned: () => void): Promise<T> {
+  try {
+    return await work;
+  } catch (e) {
+    if (!/out of gas|gas limit exceeded|gas exhausted/i.test(String((e as BaseError).details ?? (e as Error).message))) throw e;
+    burned();
+    return otherwise;
+  }
+}
+
 export async function preflight(target: Address, client: PublicClient = mainnetClient()): Promise<PreflightReport> {
-  const [blockNumber, code] = await Promise.all([client.getBlockNumber(), client.getCode({ address: target })]);
+  const [{ number: blockNumber, timestamp }, code] = await Promise.all([client.getBlock(), client.getCode({ address: target })]);
+  const age = Date.now() / 1000 - Number(timestamp);
+  if (age > MAX_BLOCK_AGE_S) throw new Error(`the BSC node is ${Math.round(age)} s behind`);
   const base = { service: "preflight", target, network: "bsc-mainnet", blockNumber: blockNumber.toString(), checkedAt: new Date().toISOString() } as const;
   if (!code || delegatedTo(code)) return { ...base, ...(await walletReport(client, target, delegatedTo(code))) };
 
-  const [token, control, source] = await Promise.all([readToken(client, target), readControl(client, target, code), sourcify(target)]);
   const findings: Finding[] = [];
-  let trade: Trade | null | undefined;
-  if (token) {
-    trade = await readTrade(client, target, blockNumber);
-    findings.push(...tradeFindings(trade));
-  }
-  findings.push(...controlFindings(control));
-  if (source === "not on Sourcify") {
-    findings.push({
-      id: "source",
-      level: token ? "info" : "caution",
-      title: "Source code not found on Sourcify",
-      detail: "It may still be published on BscScan, which this check does not read. Without source code nobody can review what the contract does.",
-    });
-  } else if (source === "verified on Sourcify") {
-    findings.push({ id: "source", level: "ok", title: "Source code is published", detail: "The code on the chain matches source code on Sourcify." });
-  }
-  const kind = token ? "token" : "contract";
+  const burned = () => {
+    if (!findings.some((f) => f.id === "unreadable")) findings.push({ id: "unreadable", level: "caution", title: "This contract cannot be read normally", detail: "Reading it uses up all the gas a node allows. Ordinary contracts answer cheaply, so part of this check could not run." });
+  };
+  const [token, control, trade] = await Promise.all([
+    unlessGasBurned(readToken(client, target), null, burned),
+    readControl(client, target, code),
+    unlessGasBurned(readTrade(client, target, blockNumber), null, burned),
+  ]);
+  const source = await readSource(target, control, minimalProxyTarget(code));
+  // Something with a pool can be bought, whatever it leaves out of the token standard.
+  const kind = token || trade ? "token" : "contract";
+  if (kind === "token") findings.push(...tradeFindings(trade));
+  if (!token && trade) findings.push({ id: "incomplete_token", level: "caution", title: "This is not a complete token", detail: "It is traded in a pool, but it does not answer the questions every token should: its decimals, total supply or balances." });
+  findings.push(...controlFindings(control), sourceFinding(source, control.implementation !== null));
   const decision = decide(findings);
   return {
     ...base,
@@ -148,10 +178,10 @@ export async function preflight(target: Address, client: PublicClient = mainnetC
     decision,
     summary: summarize(kind, decision, findings),
     findings: sortFindings(findings),
-    ...(token ? { token, trade } : {}),
+    ...(kind === "token" ? { ...(token && { token }), trade } : {}),
     control,
     source,
-    limits: token
+    limits: kind === "token"
       ? ["Only PancakeSwap V2 and V3 pools are tested.", "Rules can change after this block if someone still controls the contract.", "Who holds the token, and how much, is not checked."]
       : ["This reads who controls the contract. It does not audit what the code does.", "Rules can change after this block if someone still controls the contract."],
   };
@@ -187,7 +217,7 @@ async function walletReport(client: PublicClient, target: Address, runsCodeOf: A
 const clean = (s: string) => s.replace(/[^\p{L}\p{N}\p{P}\p{S} ]/gu, "").trim().slice(0, 32) || "?";
 
 async function readToken(client: PublicClient, address: Address): Promise<PreflightReport["token"] | null> {
-  const [name, symbol, decimals, supply, balance] = await client.multicall({
+  const answers = await client.multicall({
     contracts: [
       { address, abi: tokenAbi, functionName: "name" },
       { address, abi: tokenAbi, functionName: "symbol" },
@@ -196,8 +226,9 @@ async function readToken(client: PublicClient, address: Address): Promise<Prefli
       { address, abi: tokenAbi, functionName: "balanceOf", args: [DEAD] },
     ],
   });
-  if (decimals.status === "failure" || supply.status === "failure" || balance.status === "failure") return null;
-  return { name: clean(name.result ?? "?"), symbol: clean(symbol.result ?? "?"), decimals: decimals.result, totalSupply: formatUnits(supply.result, decimals.result) };
+  const [name, symbol, decimals, supply, balance] = [answer(answers[0]), answer(answers[1]), answer(answers[2]), answer(answers[3]), answer(answers[4])];
+  if (decimals === null || supply === null || balance === null) return null;
+  return { name: clean(name ?? "?"), symbol: clean(symbol ?? "?"), decimals, totalSupply: formatUnits(supply, decimals) };
 }
 
 async function accountType(client: PublicClient, address: Address | null): Promise<AccountType> {
@@ -218,23 +249,27 @@ async function readControl(client: PublicClient, address: Address, code: Hex): P
     slot("beacon"),
     client.multicall({ contracts: [{ address, abi: tokenAbi, functionName: "owner" }, { address, abi: tokenAbi, functionName: "getOwner" }] }),
   ]);
-  const fromBeacon = beacon ? await client.readContract({ address: beacon, abi: beaconAbi, functionName: "implementation" }).catch(() => null) : null;
+  const ownerOf = (contract: Address) => client.readContract({ address: contract, abi: tokenAbi, functionName: "owner" }).catch(contractSaidNo);
+  const fromBeacon = beacon ? await client.readContract({ address: beacon, abi: beaconAbi, functionName: "implementation" }).catch(contractSaidNo) : null;
   const fixed = minimalProxyTarget(code);
   const implementation = implSlot ?? fromBeacon ?? fixed;
-  const owner = owners[0].result ?? owners[1].result ?? null;
+  const owner = answer(owners[0]) ?? answer(owners[1]);
   const [implCode, ownerType, adminOwner] = await Promise.all([
     implementation ? client.getCode({ address: implementation }) : undefined,
     accountType(client, owner),
-    // A ProxyAdmin contract only forwards its own owner's orders, so the owner behind it is the one who counts.
-    admin ? client.readContract({ address: admin, abi: tokenAbi, functionName: "owner" }).catch(() => null) : null,
+    // A ProxyAdmin contract or a beacon only follows its own owner's orders, so the owner behind it is the one who counts.
+    admin ? ownerOf(admin) : beacon ? ownerOf(beacon) : null,
   ]);
-  const upgradeAdmin = adminOwner ?? admin;
+  const upgradeable = Boolean(implementation) && !fixed;
+  // Without an admin of its own, a proxy is replaced by its code, which usually asks for the owner (UUPS).
+  const upgradeAdmin = adminOwner ?? admin ?? (upgradeable && !beacon ? owner : null);
   const own = powersIn(code);
   const impl = powersIn(implCode ?? "0x");
   return {
     owner,
     ownerType,
-    upgradeable: Boolean(implementation) && !fixed,
+    upgradeable,
+    unknownProxy: !implementation && looksLikeProxy(code),
     implementation,
     upgradeAdmin,
     upgradeAdminType: await accountType(client, upgradeAdmin),
@@ -243,7 +278,13 @@ async function readControl(client: PublicClient, address: Address, code: Hex): P
   };
 }
 
-async function sourcify(address: Address): Promise<PreflightReport["source"]> {
+/** A proxy's own source says nothing about the code it runs, so that code has to be published too. A fixed proxy is only that code. */
+async function readSource(target: Address, control: Control, fixed: Address | null): Promise<Source> {
+  const found = await Promise.all([...(fixed ? [] : [target]), ...(control.implementation ? [control.implementation] : [])].map(sourcify));
+  return found.find((s) => s === "not on Sourcify") ?? found.find((s) => s === "unknown") ?? "verified on Sourcify";
+}
+
+async function sourcify(address: Address): Promise<Source> {
   try {
     const res = await fetch(`https://sourcify.dev/server/v2/contract/56/${address}`, { signal: AbortSignal.timeout(4_000) });
     if (res.status === 404) return "not on Sourcify";
@@ -276,14 +317,14 @@ async function deepestPool(client: PublicClient, token: Address): Promise<Pool |
   ]);
   const bnbUsd = Number(formatEther(bnb[1]!));
   const live = wanted.flatMap((w, i) => {
-    const address = found[i]!.result as Address | undefined;
+    const address = answer(found[i]! as Answer<Address>);
     return address && address !== zeroAddress ? [{ ...w, address }] : [];
   });
   if (!live.length) return null;
   const held = await client.multicall({ contracts: live.map((p) => ({ address: p.quote.address, abi: tokenAbi, functionName: "balanceOf", args: [p.address] }) as const) });
   const pools = live.map((p, i) => {
     const quoteUsd = p.quote.address === WBNB ? bnbUsd : 1;
-    return { ...p, quoteUsd, usd: Number(formatEther(held[i]!.result ?? 0n)) * quoteUsd };
+    return { ...p, quoteUsd, usd: Number(formatEther(answer(held[i]!) ?? 0n)) * quoteUsd };
   });
   const best = pools.sort((a, b) => b.usd - a.usd)[0]!;
   return best.usd >= MIN_POOL_USD ? best : null;
@@ -314,10 +355,11 @@ async function readTrade(client: PublicClient, token: Address, block: bigint): P
 }
 
 async function runProbe(client: PublicClient, pool: Pool, token: Address) {
+  const probe = unused();
   const data = encodeFunctionData({ abi: probeAbi, functionName: "run", args: [pool.quote.address, token, pool.fee, TRADE_VALUE] });
   const out = await client.request({
     method: "eth_call",
-    params: [{ from: DEAD, to: PROBE, data }, "latest" as BlockTag, { [PROBE]: { code: TRADE_PROBE_CODE as Hex, balance: "0xde0b6b3a7640000" } }],
+    params: [{ from: unused(), to: probe, data }, "latest" as BlockTag, { [probe]: { code: TRADE_PROBE_CODE as Hex, balance: "0xde0b6b3a7640000" } }],
   });
   return decodeFunctionResult({ abi: probeAbi, functionName: "run", data: out });
 }
@@ -351,9 +393,10 @@ async function priceImpact(client: PublicClient, pool: Pool, token: Address): Pr
       ? ({ address: V2_ROUTER, abi: quoteAbi, functionName: "getAmountsOut", args: [amount, [pool.quote.address, token]] } as const)
       : ({ address: V3_QUOTER, abi: quoteAbi, functionName: "quoteExactInputSingle", args: [{ tokenIn: pool.quote.address, tokenOut: token, amountIn: amount, fee: pool.fee, sqrtPriceLimitX96: 0n }] } as const);
   const [one, thousand] = await client.multicall({ contracts: [quote(small), quote(small * 1000n)] });
-  if (one!.status === "failure" || thousand!.status === "failure") return null;
+  const [cheap, dear] = [answer(one as Answer<readonly unknown[]>), answer(thousand as Answer<readonly unknown[]>)];
+  if (!cheap || !dear) return null;
   const out = (r: readonly unknown[]) => (pool.fee === 0 ? (r[1] as bigint) : (r[0] as bigint));
-  return pct(out(thousand!.result as readonly unknown[]), out(one!.result as readonly unknown[]) * 1000n);
+  return pct(out(dear), out(cheap) * 1000n);
 }
 
 /** Different addresses that got quote currency out of this pool for the token lately, or null if the logs cannot be read. */

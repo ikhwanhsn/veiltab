@@ -4,6 +4,8 @@ export type Level = "danger" | "caution" | "info" | "ok";
 export type Decision = "stop" | "review" | "proceed";
 export type AccountType = "none" | "renounced" | "wallet" | "contract";
 
+export type Source = "verified on Sourcify" | "not on Sourcify" | "unknown";
+
 export interface Finding {
   id: string;
   level: Level;
@@ -15,6 +17,8 @@ export interface Control {
   owner: Address | null;
   ownerType: AccountType;
   upgradeable: boolean;
+  /** It runs some other contract's code, and which one could not be found. */
+  unknownProxy?: boolean;
   implementation: Address | null;
   upgradeAdmin: Address | null;
   upgradeAdminType: AccountType;
@@ -96,6 +100,9 @@ export function tradeFindings(trade: Trade | null): Finding[] {
     out.push({ id: "trade_untested", level: "caution", title: "Buying and selling could not be tested", detail: `The simulation did not get as far as a trade.${why}` });
   }
   for (const [side, tax] of [["buy", trade.buyTaxPct], ["sell", trade.sellTaxPct]] as const) {
+    if (tax === null && (trade[side] === "ok" || trade[side] === "limited")) {
+      out.push({ id: `${side}_tax_unknown`, level: "caution", title: `What is taken on a ${side} could not be measured`, detail: "The trade went through, but the pool gave no price to compare it with." });
+    }
     if (tax === null || tax <= TAX_CAUTION_PCT) continue;
     out.push({
       id: `${side}_tax`,
@@ -107,6 +114,8 @@ export function tradeFindings(trade: Trade | null): Finding[] {
   const impact = trade.priceImpact1000UsdPct;
   if (impact !== null && impact > IMPACT_CAUTION_PCT) {
     out.push({ id: "thin_pool", level: "caution", title: "The pool is thin", detail: `Buying for 1,000 USD would move the price by about ${impact}%.` });
+  } else if (impact === null) {
+    out.push({ id: "impact_unknown", level: "caution", title: "The size of the pool could not be tested", detail: "The pool gave no price for buying 1,000 USD at once. It may be too small for that." });
   }
   const locked = trade.liquidityLockedPct;
   if (locked !== null && locked >= LOCKED_ENOUGH_PCT) {
@@ -114,19 +123,37 @@ export function tradeFindings(trade: Trade | null): Finding[] {
   } else if (trade.quoteInPoolUsd < SMALL_POOL_USD) {
     const known = locked === null ? "Whether it is locked cannot be read for this kind of pool." : `Only ${locked}% of the pool's shares are burned or in a known locker.`;
     out.push({ id: "liquidity_withdrawable", level: "caution", title: "The pool's money may be taken out", detail: `The pool is small, about ${trade.quoteInPoolUsd.toLocaleString("en-US")} USD on the ${trade.quote} side. ${known} If its owner withdraws, the token can't be sold.` });
+  } else {
+    out.push({ id: "liquidity_open", level: "info", title: "The pool's money is not locked", detail: `${locked === null ? "Whether it is locked cannot be read for this kind of pool." : `${locked}% of the pool's shares are burned or in a known locker.`} It holds about ${trade.quoteInPoolUsd.toLocaleString("en-US")} USD on the ${trade.quote} side, and whoever put that in may take it out.` });
   }
   return out;
+}
+
+/** `forwards` is true when the address runs code stored elsewhere, which then had to be published as well. */
+export function sourceFinding(source: Source, forwards: boolean): Finding {
+  if (source === "verified on Sourcify") return { id: "source", level: "ok", title: "Source code is published", detail: "The code on the chain matches source code on Sourcify." };
+  if (source === "unknown") return { id: "source", level: "caution", title: "Source code could not be looked up", detail: "Sourcify did not answer, so whether anyone can review this code is not known. Try again later." };
+  return {
+    id: "source",
+    level: "caution",
+    title: "Source code not found on Sourcify",
+    detail: `${forwards ? "That is the case for this address or for the code it runs. " : ""}It may still be published on BscScan, which this check does not read. Without source code nobody can review what the contract does.`,
+  };
 }
 
 export function controlFindings(c: Control): Finding[] {
   const out: Finding[] = [];
   const held = (type: AccountType) => (type === "wallet" ? "a single wallet" : "a contract, for example a multisig or timelock");
   if (c.upgradeable) {
-    if (c.upgradeAdminType === "wallet" || c.upgradeAdminType === "contract") {
-      out.push({ id: "upgradeable", level: c.upgradeAdminType === "wallet" ? "caution" : "info", title: "The code can be replaced", detail: `This is a proxy, and its upgrade admin is ${held(c.upgradeAdminType)}.` });
+    if (c.upgradeAdminType === "renounced") {
+      out.push({ id: "upgradeable", level: "info", title: "This is a proxy", detail: "It runs code stored at another address. The address that could replace that code is the zero or dead address." });
+    } else if (c.upgradeAdminType === "wallet" || c.upgradeAdminType === "contract") {
+      out.push({ id: "upgradeable", level: c.upgradeAdminType === "wallet" ? "caution" : "info", title: "The code can be replaced", detail: `This is a proxy, and whoever may replace its code is ${held(c.upgradeAdminType)}.` });
     } else {
-      out.push({ id: "upgradeable", level: "info", title: "This is a proxy", detail: "It runs code stored at another address. No upgrade admin was found in the standard slot, so who can replace the code is unknown." });
+      out.push({ id: "upgradeable", level: "caution", title: "Unknown who can replace the code", detail: "This is a proxy: it runs code stored at another address. No upgrade admin or owner was found, so who can replace that code is unknown." });
     }
+  } else if (c.unknownProxy) {
+    out.push({ id: "unknown_proxy", level: "caution", title: "It runs code that was not found", detail: "This small contract can run code stored at another address, and that address is not in a standard place. What it really does, and who can change that, was not checked." });
   }
   if (c.powers.length) {
     const list = c.powers.join(", ");
@@ -135,9 +162,12 @@ export function controlFindings(c: Control): Finding[] {
     } else if (c.ownerType === "wallet") {
       out.push({ id: "owner_powers", level: "caution", title: "One wallet holds special powers", detail: `The code contains functions to ${list}, and the owner is a single wallet.` });
     } else {
-      const who = c.roleBased ? "Access is managed with roles, which this check does not list." : c.ownerType === "contract" ? `The owner is ${held("contract")}.` : "Who may call them could not be read.";
-      out.push({ id: "owner_powers", level: "info", title: "Someone holds special powers", detail: `The code contains functions to ${list}. ${who}` });
+      const known = c.ownerType === "contract" && !c.roleBased;
+      const who = c.roleBased ? "Access is managed with roles, which this check does not list." : known ? `The owner is ${held("contract")}.` : "Who may call them could not be read.";
+      out.push({ id: "owner_powers", level: known ? "info" : "caution", title: known ? "Someone holds special powers" : "Unknown who holds special powers", detail: `The code contains functions to ${list}. ${who}` });
     }
+  } else if (c.ownerType === "wallet") {
+    out.push({ id: "owner_wallet", level: "caution", title: "One wallet owns this contract", detail: "None of the owner functions this check knows by name were found, but the owner may have others. Read the source code to see what it can do." });
   }
   return out;
 }
