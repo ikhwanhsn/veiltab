@@ -53,7 +53,7 @@ The auditor's total is released only if at least three clients paid in that peri
 | --- | --- |
 | **Zama FHE** | The contract could not compare a price with a balance it can't read. Every private price would be public. |
 | **ERC-7984 cUSDC** | Deposits, payouts and refunds would show their amounts. |
-| **Zama's access list** | No way to let the seller read revenue but not a client's credit. |
+| **Zama's access list** | No way to let the seller read revenue but not a client's exact credit. |
 | **BNB Agent Studio** | It runs our seller agent and holds its wallet and signing rules. |
 | **ERC-8004 on BNB Chain** | Buyers find our agent through its on-chain identity, [#3319](https://testnet.bscscan.com/address/0x6b2027a8d303d6eDB45916338A41cbabaaefF84f). |
 
@@ -69,6 +69,8 @@ The auditor's total is released only if at least three clients paid in that peri
 ## Limits
 
 - **You trust the seller up to your credit.** The contract doesn't enforce your maximum price; the seller package does. You can see an overcharge in your own total. Keep the tab small.
+- **The seller can narrow down your credit.** It can't read the amount, but a refused charge costs you nothing and tells it that your credit is below that price.
+- **cUSDC is Zama's token, not ours.** Deposits, refunds and payouts depend on it: its owner can upgrade it, have it paused or block an address. The owner can also let others read cUSDC balances and transfer amounts.
 - **Addresses, timing and call counts are public.** So is the amount of USDC you wrap.
 - **An auditor can learn more over time.** With the same few clients, several reports can be enough to work out prices.
 - **How long a call takes depends on Zama's testnet.** The charge takes about a second. Most of the rest is Zama's testnet decrypting one yes or no, which takes longer on some days. It was 5 to 16 seconds in our December runs, and hours during an outage on 24 December.
