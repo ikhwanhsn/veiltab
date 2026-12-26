@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import express, { type Request, type Response, type Router } from "express";
+import express, { type NextFunction, type Request, type Response, type Router } from "express";
 import { waitUntil } from "@vercel/functions";
 import { type Address, getAddress, type Hex, isAddress, isHex, toHex, verifyMessage } from "viem";
 import { CUSDC, USDC } from "./chain.js";
@@ -40,6 +40,14 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
   const getGuard = () => (guard ??= new Guard(getAgent()));
   const getTrial = () => (trial ??= new Trial(getAgent()));
   const getSetup = () => (setup ??= new Setup(getAgent(), getTrial()));
+
+  // Requests carry a signature and never a cookie, so any site may call. The admin routes stay closed to browsers.
+  router.use((req, res, next) => {
+    if (req.path.startsWith("/admin")) return next();
+    res.set("access-control-allow-origin", "*");
+    if (req.method !== "OPTIONS") return next();
+    res.set({ "access-control-allow-methods": "GET, POST", "access-control-allow-headers": "content-type, accept", "access-control-max-age": "86400" }).status(204).end();
+  });
 
   router.get("/", (_req, res) => {
     try {
@@ -98,7 +106,7 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
    */
   router.post("/call", express.json(), async (req, res) => {
     const { client, target, requestId, signature, service } = (req.body ?? {}) as Record<string, string>;
-    if (!isAddress(client ?? "") || !isAddress(target ?? "") || !isHex(requestId) || requestId.length !== 66 || !isHex(signature)) {
+    if (!isAddressText(client) || !isAddressText(target) || !isHex(requestId) || requestId.length !== 66 || !isHex(signature)) {
       res.status(400).json({ error: "expected { client, target, requestId (bytes32 hex), signature }" });
       return;
     }
@@ -154,7 +162,7 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
    */
   router.post("/trial", express.json(), async (req, res) => {
     const { target, refuse, requestId: earlier } = (req.body ?? {}) as { target?: string; refuse?: boolean; requestId?: string };
-    if (!isAddress(target ?? "") || (earlier !== undefined && (!isHex(earlier) || earlier.length !== 66))) {
+    if (!isAddressText(target) || (earlier !== undefined && (!isHex(earlier) || earlier.length !== 66))) {
       res.status(400).json({ error: "expected { target: address, requestId?: bytes32 of an unfinished call }" });
       return;
     }
@@ -166,7 +174,9 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
         const jobs = (await t.all()).map((demo): Job => ({ client: demo.account.address, target: getAddress(target!), requestId: earlier.toLowerCase() as Hex, service: "preflight", demo }));
         const charged = await Promise.all(jobs.map((job) => a.read<Address>("chargedRequest", [chargeId(job)])));
         const job = jobs.find((_, i) => BigInt(charged[i]!) !== 0n);
-        if (job) await serve(req, res, job);
+        const tooOften = job && g.repeat(chargeId(job));
+        if (tooOften) turnAway(res, tooOften);
+        else if (job) await serve(req, res, job);
         else res.status(404).json({ error: "there is no demo call with this requestId and target; nothing was charged" });
         return;
       }
@@ -179,6 +189,11 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
       await t.use(refuse !== true, async (demo) => {
         const requestId = toHex(crypto.getRandomValues(new Uint8Array(32)));
         const job: Job = { client: demo.account.address, target: getAddress(target!), requestId, service: "preflight", demo };
+        const full = await g.reserve("trial", job.client, chargeId(job), addresses);
+        if (full) {
+          turnAway(res, full);
+          return;
+        }
         const signature = await demo.account.signMessage({ message: requestMessage(a.tab, requestId, job.target, job.service) });
         await serve(req, res, { ...job, signature });
       });
@@ -243,7 +258,11 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
     const a = getAgent();
     const g = getGuard();
     const [chargedFor, credit] = await Promise.all([a.read<Address>("chargedRequest", [chargeId(job)]), a.read<Hex>("creditOf", [job.client])]);
-    if (BigInt(chargedFor) !== 0n) return false;
+    if (BigInt(chargedFor) !== 0n) {
+      const tooOften = g.repeat(chargeId(job));
+      if (tooOften) turnAway(res, tooOften);
+      return tooOften !== null;
+    }
     if (BigInt(credit) === 0n) {
       res.status(402).json({ error: "this client has no tab yet; nothing was charged", code: "no_tab", fundWith: FUND_WITH });
       return true;
@@ -253,7 +272,7 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
       res.status(402).json({ error: "tab cannot cover this call; nothing was deducted", code: "unchanged_since_refusal", chargeTx: known.chargeTx, fundWith: FUND_WITH });
       return true;
     }
-    const refusal = (await delayed()) ?? admit("direct", await g.usage(job.client, await getTrial().addresses()));
+    const refusal = (await delayed()) ?? (await g.reserve("direct", job.client, chargeId(job), await getTrial().addresses()));
     if (refusal) {
       turnAway(res, refusal);
       return true;
@@ -289,8 +308,8 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
     // The work starts now and is held back until the charge is known to be covered, so it adds no waiting time.
     const result = work(a.publicClient, job.service, job.target);
     result.catch(() => {});
+    let paid: Hex | undefined;
     try {
-      g.note(job.client);
       const charge = await a.charge(job.client, chargeId(job), (stage, detail) => emit({ stage, ...detail }), demo?.price);
       if (charge.resumed && (await a.publicClient.getBlockNumber()) - charge.block > RESUME_BLOCKS) {
         finish(409, { error: "requestId already charged" });
@@ -317,9 +336,10 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
         });
         return;
       }
+      paid = charge.txHash;
       emit({ stage: "serving" });
       const t = Date.now();
-      const report = await result;
+      const report = await inTime(result, started + SERVE_BY_MS - t);
       const timings = { ...charge.timings, serve: Date.now() - t, total: Date.now() - started };
       save(timings);
       finish(200, { paid: true, resumed: charge.resumed, chargeTx: charge.txHash, chargeMs: Date.now() - started, timings, result: report, receipt });
@@ -339,7 +359,16 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
         return;
       }
       console.error("[veiltab] call failed", e);
-      finish(500, { error: "charge failed; retry the same request (it is idempotent per requestId)", requestId: job.requestId });
+      if (paid) {
+        finish(500, {
+          error: "Your tab was charged, but the agent could not finish the work. Send the same request again within a day to get the result; it is not charged twice.",
+          code: "work_failed",
+          chargeTx: paid,
+          requestId: job.requestId,
+        });
+        return;
+      }
+      finish(500, { error: "The call did not finish, and its charge may or may not have gone through. Send the same request again; it is never charged twice.", requestId: job.requestId });
     }
   }
 
@@ -355,7 +384,7 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
       return;
     }
     const { auditor } = (req.body ?? {}) as { auditor?: string };
-    if (!isAddress(auditor ?? "")) {
+    if (!isAddressText(auditor)) {
       res.status(400).json({ error: "expected { auditor: address }" });
       return;
     }
@@ -431,9 +460,13 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
     }
   });
 
+  let observed: { at: number; view: ReturnType<VeilTabAgent["observerView"]> } | null = null;
   router.get("/observer", async (_req, res) => {
     try {
-      res.set("cache-control", "public, max-age=0, s-maxage=5").json(await getAgent().observerView());
+      if (!observed || Date.now() - observed.at > 5_000) observed = { at: Date.now(), view: getAgent().observerView() };
+      const { view } = observed;
+      view.catch(() => observed?.view === view && (observed = null));
+      res.set("cache-control", "public, max-age=0, s-maxage=5").json(await view);
     } catch (e) {
       fail(res, 500, "observer view unavailable", e);
     }
@@ -441,8 +474,18 @@ export function veilTabRouter({ createAgent = () => new VeilTabAgent(), work = d
 
   router.use("/app", express.static(process.env.VEILTAB_WEB_DIR ?? resolve(here, "../../../../web/dist")));
 
+  // Express would answer with an HTML page, and outside production with a stack trace.
+  router.use((e: { status?: number }, _req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) return next(e);
+    if (e.status && e.status >= 400 && e.status < 500) res.status(e.status).json({ error: e.status === 413 ? "the request body is too large" : "the request could not be read; send a JSON object" });
+    else fail(res, 503, "agent unavailable", e);
+  });
+
   return router;
 }
+
+/** JSON can hold anything, and viem's isAddress accepts a list with one address in it and then throws. */
+const isAddressText = (v: unknown): v is Address => typeof v === "string" && isAddress(v);
 
 interface Job {
   client: Address;
@@ -462,9 +505,17 @@ const DELAYED: Refusal = {
 };
 /** How long after a charge the same request can still be fetched: a day of BSC testnet blocks, so that it outlives an outage at Zama. */
 const RESUME_BLOCKS = 192_000n;
+/** The platform ends a request at 60 s without an answer, so work that is still missing by then is given up before. */
+const SERVE_BY_MS = 56_000;
 /** Setup starts no step after the first and waits for nothing after the second; the invocation ends at 60 s. */
 const SETUP_START_MS = 45_000;
 const SETUP_END_MS = 54_000;
+
+function inTime<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout;
+  const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error("the work took too long")), Math.max(0, ms))));
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
 
 function turnAway(res: Response, r: Refusal) {
   res.status(r.status).set("retry-after", String(r.retryAfter)).json({ error: r.error, code: r.code, retryAfterSeconds: r.retryAfter });

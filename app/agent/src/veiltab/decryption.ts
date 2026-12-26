@@ -80,7 +80,9 @@ export class Decryption {
     let last = "";
     while (!signal.aborted) {
       try {
-        return await this.decrypt(handle, signal);
+        const value = await this.decrypt(handle, signal);
+        if (value === undefined) throw new Error("the answer has no value for this handle");
+        return value;
       } catch (e) {
         if (!signal.aborted && last !== (last = (e as Error).message)) console.warn("[veiltab] decryption failed, trying again", last);
         await new Promise((r) => setTimeout(r, 1_000));

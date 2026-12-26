@@ -15,7 +15,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { loadStudioEnv } from "./env.js";
 
 loadStudioEnv();
-const { CUSDC, chain, deploymentFile, veilTabArtifact } = await import("../src/veiltab/chain.js");
+const { CUSDC, chain, deploymentFile, gasPriceOf, veilTabArtifact } = await import("../src/veiltab/chain.js");
 const { clients } = await import("../src/veiltab/zama.js");
 
 const { values: opts } = parseArgs({
@@ -40,7 +40,7 @@ const hash = await walletClient.deployContract({
   account,
   chain,
   type: "legacy",
-  gasPrice: await publicClient.getGasPrice(),
+  gasPrice: await gasPriceOf(publicClient),
 });
 console.log(`deploy tx: ${hash}`);
 const receipt = await publicClient.waitForTransactionReceipt({ hash });
