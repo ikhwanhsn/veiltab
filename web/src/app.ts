@@ -486,7 +486,7 @@ function refusalText(status: number, body: Record<string, any>, charge: string):
   if (body.code === "unchanged_since_refusal") return `<b>Refused: your tab cannot cover this call</b>Your tab has not changed since it was last refused, so the agent sent no new charge. <a href='#step-fund' data-to-fund>Put money in it</a>, then try again.${charge.replace("Charge transaction", "Last charge")}`;
   if (status === 402) return `<b>Refused: your tab cannot cover this call</b>Nothing was deducted (HTTP 402). <a href='#step-fund' data-to-fund>Put money in it</a>, then try again.${charge} Once a tab has had a deposit, a refused charge looks the same on-chain as a paid one.`;
   if (body.code === "decryption_pending") return `<b>Charged, result not here yet</b>Zama's decryption service is delayed, so the agent does not know yet whether your tab covered this call.${charge} Try again in a few minutes, or come back within a day: this call is not charged twice. <button class="btn btn--sm" type="button" data-finish-call>Finish this call</button>`;
-  if (status === 429 || status === 503) return `<b>The agent is not taking this call right now</b>${esc(body.error ?? "")}${body.retryAfterSeconds ? ` Try again in about ${Math.ceil(body.retryAfterSeconds / 60)} min.` : ""}`;
+  if (status === 429 || status === 503) return `<b>The agent is not taking this call right now</b>${esc(body.error ?? "")}${body.retryAfterSeconds ? ` Try again in about ${Math.ceil(body.retryAfterSeconds / 60)} min.` : ""}${ownUnfinished() ? ' <button class="btn btn--sm" type="button" data-finish-call>Finish this call</button>' : ""}`;
   if (status >= 500) return `<b>The call did not finish (HTTP ${status})</b>It may have been charged already.${charge} Finish it here instead of paying again: it is charged once at most. <button class="btn btn--sm" type="button" data-finish-call>Finish this call</button>`;
   return `<b>The call failed (HTTP ${status})</b>${esc(body.error ?? "The agent returned an error.")}`;
 }
@@ -562,7 +562,7 @@ async function sendPaid(request: PaidRequest | (() => Promise<PaidRequest>)) {
     const held = typeof request === "function" && (status === 429 || status === 503) && body.code !== "decryption_pending";
     outcome = status === 200 ? "served" : status === 402 ? "refused" : held ? "uncharged" : "failed";
     if (body.code === "decryption_pending") keep(signed, true);
-    else if (status < 500 || held) keep(signed, null);
+    else if ((status < 500 && status !== 429) || held) keep(signed, null);
     renderResult(outcome, status, performance.now() - started, body);
     say("call", outcome === "served" ? "Now press Decrypt my tab: only you can read what this cost." : "", "ok");
     setStep("call", outcome === "served" ? "done" : outcome === "failed" ? "error" : outcome);

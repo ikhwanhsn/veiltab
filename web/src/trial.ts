@@ -183,7 +183,13 @@ function mount(root: HTMLElement) {
         moveFocus(part("msg"), receipt);
         return;
       }
-      if (earlier && status < 500) unfinished.set(null);
+      if (status === 500 && body.requestId && body.chargeTx) {
+        unfinished.set({ target: address, refuse: refused, requestId: body.requestId });
+        say(finishOffer(`<b>Charged, but the check did not finish.</b> Charge transaction: ${txLink(body.chargeTx)}. Finish it here within a day: this call is not charged twice.`), "bad");
+        moveFocus(part("msg"), receipt);
+        return;
+      }
+      if (earlier && status < 500 && status !== 429) unfinished.set(null);
       if (body.code) {
         await load().catch(() => {});
         await fallBack(body.code === "visitor_limit" ? `${esc(body.error)} You can make another in about ${Math.ceil(body.retryAfterSeconds / 60)} min.` : (reason(body.code) ?? esc(body.error)), receipt);
