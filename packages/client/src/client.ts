@@ -17,6 +17,7 @@ import { bscTestnet } from "./bsc.js";
 import { type Amount, defaultShield, formatAmount, toUnits } from "./amount.js";
 import { type CallResult, firstJob, type Job, type ProtocolEvent, sendCall, type SendOptions, signCall } from "./call.js";
 import { CHAIN_ID, CUSDC, cusdcAbi, DEFAULT_RPC_URL, DIRECTORY, tabAbi, USDC, usdcAbi } from "./chain.js";
+import { isVeilTabCode } from "./code.js";
 import { type PendingCall, VeilTabError } from "./errors.js";
 import { needsPerson, type PermitStorage, readBalance, readTab, type TabState, zama } from "./fhe.js";
 import { getQuote, type Quote } from "./quote.js";
@@ -56,6 +57,11 @@ export interface FundOptions {
    * deposit. Default: nothing if the wallet already holds enough cUSDC, else a round amount at least twice the deposit.
    */
   shield?: Amount;
+  /**
+   * Fund a contract that is not an unmodified VeilTab. For the next hour it can take all the cUSDC in your wallet, not
+   * only the deposit and whatever the budget says, so set this only for a contract you have checked yourself.
+   */
+  allowUnknownContract?: boolean;
 }
 
 export interface CallOptions extends SendOptions {
@@ -257,6 +263,9 @@ export class Tab {
     const deposit = toUnits(options.deposit);
     if (deposit === 0n) throw new VeilTabError("INVALID_ARGUMENT", "deposit more than zero");
     await v.assertChain();
+    if (!options.allowUnknownContract && !(await isVeilTabCode(v.publicClient, this.address))) {
+      throw new VeilTabError("SELLER_INVALID", `${this.address} is not an unmodified VeilTab contract. Funding it would let it take all the cUSDC in your wallet, so nothing was sent`);
+    }
     await v.assertWithinBudget(this.address, deposit);
 
     const held = await v.balance();

@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { type Abi, type Address, decodeFunctionData, encodeFunctionResult, type Hex, keccak256, numberToHex, padHex, parseTransaction, recoverMessageAddress, zeroHash } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
@@ -12,6 +13,10 @@ export const DIRECTORY: Address = "0x4444444444444444444444444444444444444444";
 const agentAccount = privateKeyToAccount(generatePrivateKey());
 export const AGENT: Address = agentAccount.address;
 export const TARGET: Address = "0x3333333333333333333333333333333333333333";
+
+/** What the real VeilTab build leaves on-chain: the creation code from its runtime entry point on, without the constructor's arguments. */
+const creation = (JSON.parse(readFileSync(new URL("../../../shared/veiltab-artifact.json", import.meta.url), "utf8")) as { bytecode: Hex }).bytecode;
+export const TAB_CODE: Hex = `0x${creation.slice(2 + 2342 * 2, 2 + (2342 + 8080) * 2)}`;
 
 type Answer = { status: number; body: Record<string, unknown> } | "drop" | "html";
 
@@ -45,6 +50,7 @@ export async function fakeWorld(options: Omit<VeilTabOptions, "account"> & { pri
     replaceNext: undefined as "cancelled" | undefined,
     /** What the node says instead of taking a transaction. */
     sendError: "",
+    code: TAB_CODE as Hex,
     agent: AGENT,
     token: CUSDC as Address,
     tokenURI: "",
@@ -112,6 +118,7 @@ export async function fakeWorld(options: Omit<VeilTabOptions, "account"> & { pri
       const run = (): unknown => {
         if (method === "eth_chainId") return "0x61";
         if (method === "eth_call") return read(params[0].to.toLowerCase(), params[0].data);
+        if (method === "eth_getCode") return params[0].toLowerCase() === TAB ? world.code : "0x";
         if (method === "eth_sendRawTransaction") {
           const tx = parseTransaction(params[0]);
           if (world.sendError) throw new Error(world.sendError);

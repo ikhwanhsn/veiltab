@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { VeilTabError, type VeilTabErrorCode } from "../src/index.js";
-import { AGENT, fakeWorld, TAB, TARGET } from "./fake.js";
+import type { Hex } from "viem";
+import { AGENT, fakeWorld, TAB, TAB_CODE, TARGET } from "./fake.js";
 
 const open: { close(): Promise<unknown> }[] = [];
 afterEach(async () => {
@@ -277,4 +278,33 @@ test("a deposit that was never sent does not use up the budget", async () => {
   world.sendError = "";
   await tab.fund({ deposit: "0.5" });
   assert.equal(await veiltab.budgetLeft(), 0n);
+});
+
+test("a contract that is not a VeilTab never gets to pull cUSDC, unless the caller asks for it", async () => {
+  const { world, veiltab, seller } = await setup();
+  world.wallet = 500_000n;
+  world.code = `${TAB_CODE.slice(0, -2)}00` as Hex;
+  const found = await seller();
+  assert.equal(found.codeVerified, false);
+  for (const tab of [veiltab.tab(found), veiltab.tab(TAB)]) await assert.rejects(tab.fund({ deposit: "0.3", shield: "1" }), fails("SELLER_INVALID"));
+  assert.deepEqual(world.sent, []);
+  await veiltab.tab(found).fund({ deposit: "0.3", allowUnknownContract: true });
+  assert.deepEqual(world.sent, ["setOperator", "deposit"]);
+});
+
+test("a top-up refuses such a contract too", async () => {
+  const { world, tab } = await setup();
+  world.wallet = 500_000n;
+  world.code = "0x6000";
+  await assert.rejects(tab.call(TARGET, { ...fast, topUp: { deposit: "0.3" } }), fails("SELLER_INVALID"));
+  assert.deepEqual(world.sent, []);
+});
+
+test("a real VeilTab is recognised whoever deployed it and whatever its agent, token and minimum period are", async () => {
+  const { world, seller } = await setup();
+  const word = (hex: string) => hex.padStart(64, "0");
+  let code = TAB_CODE.slice(2);
+  for (const at of [905, 944]) code = code.slice(0, at * 2) + word(AGENT.slice(2).toLowerCase()) + code.slice(at * 2 + 64);
+  world.code = `0x${code}`;
+  assert.equal((await seller()).codeVerified, true);
 });
