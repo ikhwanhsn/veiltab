@@ -73,3 +73,17 @@ test("a reverted transaction is reported, not repeated", async () => {
   await assert.rejects(new TxSender(account, chain.node()).send(call(1)), TransactionRevertedError);
   assert.equal(chain.mined.size, 1);
 });
+
+test("leaves room above the gas estimate, since an earlier charge can make this one dearer", async () => {
+  const chain = fakeChain();
+  const node = chain.node();
+  const limits: bigint[] = [];
+  const broadcast = node.sendRawTransaction;
+  node.sendRawTransaction = (async (args: { serializedTransaction: Hex }) => {
+    limits.push(parseTransaction(args.serializedTransaction).gas ?? 0n);
+    return broadcast(args);
+  }) as typeof node.sendRawTransaction;
+  await new TxSender(account, node).send(call(1));
+  // On BSC testnet a client's second charge of a period took 20,281 gas more than the first one's estimate of 809,428.
+  assert.deepEqual(limits, [25_200n]);
+});
