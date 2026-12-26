@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { connect } from "node:net";
 import { test } from "node:test";
 import type { Address, Hex } from "viem";
 import { Books } from "../src/books.js";
+import { CUSDC, REGISTRY } from "../src/index.js";
+import { CHAIN_ID } from "../src/protocol.js";
+import { IDENTITY_REGISTRY } from "../src/registry.js";
 import { quoteRequestMessage, replyKeyPair } from "../src/protocol.js";
 import { Tab } from "../src/tab.js";
 import { account, inTenMinutes, signCall, signQuote, startSeller, TAB } from "./fake.js";
@@ -130,4 +134,11 @@ test("revenue is not paid out to an address that would lock it", async () => {
   const other = account().address;
   await books.withdraw(other);
   assert.deepEqual(sent, [[agent.address], [other]]);
+});
+
+test("the addresses built into the package are the deployed ones", () => {
+  const record = (file: string) => JSON.parse(readFileSync(new URL(`../../../shared/deployments/${file}`, import.meta.url), "utf8"));
+  const [tab, registry] = [record("bsc-testnet.json"), record("bsc-testnet-registry.json")];
+  assert.deepEqual([registry.registry, registry.token, registry.identities, registry.chainId], [REGISTRY, CUSDC, IDENTITY_REGISTRY, CHAIN_ID]);
+  assert.deepEqual([tab.token, tab.chainId], [CUSDC, CHAIN_ID]);
 });
